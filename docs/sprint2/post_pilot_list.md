@@ -17,3 +17,15 @@ Items deferred from the pilot, each with its source. None of them blocks the mer
 7. **Cumulative per-document cost enforcement.** For the pilot the owner approved the cap per document invocation ($2; register `pilot_document_cap`, 2026-10-23), so a re-extracted paper starts a new $2. After the pilot: enforce a cap per paper across all its invocations.
 8. **Pipeline view (R13)**, cut from the pilot by the owner.
 9. **An additive H2 bundle for the live database** (owner, 2026-10-23). The first bundle was loaded into empty pilot tables, and the loader refuses non-empty ones by design. For the pilot, the H2 inventory is reported locally, for the note. The live `/pilot/h2` page shows the counts by cause with no paper read.
+
+## From the midway submission (owner, 2026-11-02)
+
+10. **The slope without the plan, from the system itself** (plan it with the spall work). The owner computed it outside
+    the app from run 12's records CSV: all 212 records give 195 ± 45 MPa·µm^0.5 (153 usable, 27 alloys, 40 papers),
+    against the plan's 419.7 ± 62.3. Reproduce it with the app's own statistics code as a **descriptive comparison,
+    not a new sensitivity set**: it never changes the verdict and is labelled as not the plan's test, so the final report
+    can cite it from the system. Open before planning: what "usable" means here (the owner's 153 against the 212
+    stored), and where the number is shown (run page, workbook or a report table).
+11. **`scripts/publish/public_copy.sh --push`** uses the Codespace token, which cannot write to `hypocurate-public`.
+    Make it push with the owner's own GitHub sign-in (`env -u GITHUB_TOKEN … gh auth git-credential`), as done by hand
+    for the re-sync of 2026-11-02.
