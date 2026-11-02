@@ -32,7 +32,12 @@ panel, on-screen cleanup, README) is described in [midway_screens.md](midway_scr
   if two people press it at the same moment); wait and reload. The README had said the button is refused.
 - 552bdb6: README. Re-running the main result costs about $0.08 (run 12 cost $0.080). The owner made this edit in the
   public copy first. It is made here so that a re-sync keeps it.
-- Whole suite locally: 2619 passed (46:41).
+- Whole suite locally: 2619 passed (46:41). GitHub suite step on `main`: 39:19. Render deployed 552bdb6 at 13:20 UTC
+  (schema 0010 at head; signed-out checks as above).
+- Re-sync: the copy of 552bdb6 scanned clean and replaced 44ec311 in the public repository (8c98237, same README
+  text). Public CI on 8c98237: green, suite step 41:23.
+- The `--push` option of `public_copy.sh` uses the Codespace token, which cannot write to the public repository; the
+  push was made by hand with the owner's sign-in. The script is to be corrected with the next change.
 
 ## Housekeeping
 - Disk: the screenshot tools and two scratch databases removed (owner's list). Disk 92%.
