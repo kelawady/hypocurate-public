@@ -25,7 +25,8 @@ def record(index, label, **values):
 
 
 def trace(label, use, pullback=300.0, slope=1000.0, eye=None, follows=True):
-    feats = {"pullback": pullback, "unloading_slope": slope, "recovers_after_minimum": use != "no_recovery"}
+    feats = {"pullback": pullback, "unloading_slope": slope, "recovery": 0.8 * pullback,
+             "recovers_after_minimum": use != "no_recovery"}
     return {"label": label, "from_this_paper": True, "rgb": [0, 0, 0], "style": "solid", "n_points": 900,
             "method": "anchor, solid followed", "hidden": 0, "anchor": None,
             "features": None if use == "by_eye" and not follows is False else feats, "by_eye": eye,
@@ -33,11 +34,22 @@ def trace(label, use, pullback=300.0, slope=1000.0, eye=None, follows=True):
 
 
 def reading(traces, label_quantity="sample name"):
-    return TR.TraceReading("P_fig4", "read", "", {"x": {"title": "time (µs)"}, "y": {"title": "velocity (km/s)"}},
-                           label_quantity, traces, len(traces), len(traces), [0, 1, 0, 1], 0.0)
+    axes = {"x": {"a": 0.0, "b": 0.01, "log": False, "title": "time (µs)"},
+            "y": {"a": 0.8, "b": -0.002, "log": False, "title": "velocity (km/s)"}}   # 0.8 km/s at row 0, 0 at 400
+    return TR.TraceReading("P_fig4", "read", "", axes, label_quantity, traces, len(traces), len(traces),
+                           [0, 300, 0, 400], 0.0)
 
 
-def test_a_measured_trace_gives_its_pullback_and_the_formulas_from_it():
+def test_by_default_a_trace_gives_its_pullback_only():
+    recs = [record(0, "FY16-47", initial_density=7.85, bulk_sound_speed=4570.0)]
+    vals, _ = FP.trace_values(reading([trace("FY16-47", "measured", pullback=0.301, slope=1.0)]), 5, recs, PROFILE,
+                              RULES)
+    assert [v.field for _, v in vals] == ["spall_pullback_velocity"]
+    assert vals[0][1].measurement["unloading_slope_m_s_per_us"] == pytest.approx(1000.0)
+
+
+def test_a_measured_trace_gives_its_pullback_and_the_formulas_from_it(monkeypatch):
+    monkeypatch.setattr(FP, "FIGURE_FORMULAS", True)
     recs = [record(0, "FY16-47", initial_density=7.85, bulk_sound_speed=4570.0, spall_pullback_velocity=298.0,
                    spall_strength=5.5)]
     vals, counts = FP.trace_values(reading([trace("FY16-47", "measured", pullback=0.301, slope=1.0)]), 5, recs,
@@ -51,6 +63,8 @@ def test_a_measured_trace_gives_its_pullback_and_the_formulas_from_it():
     assert got["spall_strength"].measurement["formula"] == "spall_acoustic"
     assert got["strain_rate"].value == pytest.approx(1000.0 * 1e6 / (2 * 4570))     # 1 km/s per µs
     assert {v.figure for _, v in vals} == {"P_fig4"}
+    assert got["spall_pullback_velocity"].measurement["field_axis_range"] == {"range": pytest.approx(800.0),
+                                                                               "log": False}
 
 
 def test_by_eye_is_its_own_tag_and_no_recovery_gives_no_value():

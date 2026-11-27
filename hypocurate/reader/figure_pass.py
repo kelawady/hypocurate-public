@@ -14,10 +14,10 @@ For each data plot and velocity trace the locator finds (`figures.locate`):
 - velocity traces (`figures.traces.read_traces`): each trace matched by its printed label (a sample ID, or the
   quantity the labels state); its pullback velocity a figure value when code's measurement is used, the Figure
   Reader's by-eye pullback tagged `figure_by_eye` when the measurement failed or was vetoed (never merged), and no
-  value when the trace shows no rise after its minimum. From a used pullback and unloading slope, with the record's
-  stated density and bulk sound speed, the named formulas `spall_acoustic` and `strain_rate_from_unloading`
-  (`formulas.LIBRARY`) give the spall strength and the strain rate, tagged as figure values (a figure input), with the
-  formula and its inputs in the measurement record.
+  value when the trace shows no rise after its minimum. Only when `FIGURE_FORMULAS` is on (off until the owner
+  decides): from a used pullback and unloading slope, with the record's stated density and bulk sound speed, the named
+  formulas `spall_acoustic` and `strain_rate_from_unloading` (`formulas.LIBRARY`) give the spall strength and the
+  strain rate, tagged as figure values, with the formula and its inputs in the measurement record.
 
 Every figure value that has a stated (or calculated) value of the same field on its record is compared with it: both
 values and the gap are recorded, and a gap above the profile's scoring tolerance is a disagreement (owner,
@@ -42,6 +42,11 @@ CONFIGURATION = "text_formulas_figures"
 MATERIAL_POOL = True     # a series whose legend names a material is matched among that material's records only
 TEXT_TAGS = ("stated", "calculated")
 TRACE_FORMULAS = {"spall_pullback_velocity": "spall_acoustic", "unloading_slope": "strain_rate_from_unloading"}
+# Off until the owner decides (freeze report): on the development papers the plain acoustic form from a figure
+# pullback read 10-30% below several papers' stated spall strengths (their own corrected or two-speed forms), and
+# strain rates differed by paper (0.64-1.21 of the stated). With this off, a trace gives its pullback only; its
+# unloading slope stays in the measurement record.
+FIGURE_FORMULAS = False
 
 
 @dataclass
@@ -101,6 +106,18 @@ def _pool(records: list, series_name: str) -> tuple[list, bool]:
     return (narrowed, True) if narrowed else (every, False)
 
 
+def _field_span(reading, axis: str, f_name: str, title: str, rules: Mapping) -> dict:
+    """The axis's range across the frame, in the field's unit (a log axis: in decades, `log` true)."""
+    a = reading.axes[axis]
+    x0, x1, y0, y1 = reading.frame
+    lo, hi = (x0, x1) if axis == "x" else (y1, y0)
+    if a["log"]:
+        return {"range": abs(a["b"] * (hi - lo)), "log": True}
+    v0, v1 = a["a"] + a["b"] * lo, a["a"] + a["b"] * hi
+    return {"range": abs(L.to_field_unit(v1, f_name, title, rules) - L.to_field_unit(v0, f_name, title, rules)),
+            "log": False}
+
+
 def plot_values(reading: L.PlotReading, page: int, records: list, profile: Mapping, rules: Mapping) -> tuple[list, dict]:
     """[(record index, CheckedValue)] and the figure's counts."""
     fields = {f["name"]: f for f in profile["fields"]}
@@ -134,12 +151,14 @@ def plot_values(reading: L.PlotReading, page: int, records: list, profile: Mappi
                     "material_pool": narrowed, "pixel": [q["col"], q["row"]],
                     "second_reading": [q["x2"], q["y2"]], "axis_range": {"x": L.axis_range(reading, "x"),
                                                                          "y": L.axis_range(reading, s["axis"])}}
-            wanted = [(yf, L.to_field_unit(q["y"], yf, yt, rules) if yf else None)]
+            wanted = [(yf, L.to_field_unit(q["y"], yf, yt, rules) if yf else None, s["axis"], yt)]
             if how != "x":
-                wanted.append((xf, q["x"]))
-            for f_name, val in wanted:
+                wanted.append((xf, q["x"], "x", xt))
+            for f_name, val, axis, title in wanted:
                 if f_name and f_name in fields and val is not None:
-                    out.append((rid, _value(f_name, val, "figure", reading.name, page, meas, fields)))
+                    span = _field_span(reading, axis, f_name, title, rules)
+                    out.append((rid, _value(f_name, val, "figure", reading.name, page, {**meas, "field_axis_range": span},
+                                            fields)))
                     counts["values"] += 1
     return out, counts
 
@@ -187,12 +206,14 @@ def trace_values(reading: TR.TraceReading, page: int, records: list, profile: Ma
         rid, how = m
         counts["matched"][how] = counts["matched"].get(how, 0) + 1
         meas = {"kind": "velocity_trace", "trace": t["label"], "match": how, "method": t["method"],
+                "field_axis_range": _field_span(reading, "y", "spall_pullback_velocity", yt, rules),
                 "hidden_points": t["hidden"], "points": t["n_points"], "inspection": t.get("inspection"),
                 "cross_check": t.get("cross_check"), "use": t["use"]}
         if t["use"] == "measured":
             f = t["features"]
             got = {"spall_pullback_velocity": f["pullback"] * unit,
                    "unloading_slope": None if f["unloading_slope"] is None else f["unloading_slope"] * unit}
+            meas = {**meas, "unloading_slope_m_s_per_us": got["unloading_slope"], "recovery_m_s": f["recovery"] * unit}
             tag = "figure"
         elif t["use"] == "by_eye":
             got, tag = {"spall_pullback_velocity": t["by_eye"]["pullback"] * unit, "unloading_slope": None}, \
@@ -204,7 +225,7 @@ def trace_values(reading: TR.TraceReading, page: int, records: list, profile: Ma
                                     meas, fields)))
             counts["values"] += 1
         stated = text_values(by_index[rid])
-        for inp, name in TRACE_FORMULAS.items():
+        for inp, name in (TRACE_FORMULAS.items() if FIGURE_FORMULAS else ()):
             if got.get(inp) is None or name not in allowed:
                 continue
             formula = F.LIBRARY[name]
