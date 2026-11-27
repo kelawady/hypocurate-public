@@ -112,3 +112,44 @@ def test_the_frozen_text_only_reader_is_untouched():
     from hypocurate.reader.freeze import fingerprints
     from test_reader_freeze import FROZEN
     assert fingerprints(PROFILE) == FROZEN
+
+
+# --- The additive formula pass ---------------------------------------------------------------------------------
+
+def base_reading():
+    from hypocurate.reader import records as R
+    stated = R.CheckedValue("material", "Cu", "", "stated", 2, "", "q", None, "verified")
+    bad = R.CheckedValue("strain_rate", "1e5", "s-1", "stated", 2, "", "q", None, "quote_not_found")
+    rec = R.CheckedRecord(0, "S1", [stated, bad])
+    return {"records": [rec.as_dict()], "paper": {"non_ambient_tests": "no"}, "fingerprints": {"prompt": "p"}}
+
+
+def additions(*items):
+    return json.dumps({"additions": [{"record": r, "field": f, "calculation": c} for r, f, c in items], "notes": ""})
+
+
+def run_pass(paper, tmp_path, *outcomes):
+    sdk = FakeSDK(*outcomes)
+    led = L.Ledger(tmp_path / "ledger.jsonl")
+    r = A.formula_pass(paper, PROFILE, ReaderClient(led, sdk_client=sdk), base_reading(), page_text={"pages": PAGES})
+    return r, sdk
+
+
+def test_the_formula_pass_only_adds_calculated_values(paper, tmp_path):
+    r, sdk = run_pass(paper, tmp_path, ToolMessage([GOOD]),
+                      FakeMessage(additions((0, "spall_strength", "calc-1"), (7, "strain_rate", "calc-1"))))
+    vals = r.records[0].values
+    assert [(v.field, v.tag, v.status) for v in vals] == [("material", "stated", "verified"),
+                                                           ("strain_rate", "stated", "quote_not_found"),
+                                                           ("spall_strength", "calculated", "verified")]
+    assert vals[2].value == pytest.approx(0.5 * 8930 * 3940 * 200 * 1e-9)
+    assert len(r.records) == 1  # an addition to a record that does not exist adds nothing
+
+
+def test_the_formula_pass_sees_the_records_already_read(paper, tmp_path):
+    _, sdk = run_pass(paper, tmp_path, FakeMessage(additions()))
+    shown = sdk.sent[0]["messages"][0]["content"][1]["text"]
+    assert "[0] S1: material = Cu" in shown and "strain_rate" not in shown  # only verified values are shown
+    assert [t["name"] for t in sdk.sent[0]["tools"]] == ["calculate"]
+    from test_profiles import DIRECTION
+    assert DIRECTION.findall(sdk.sent[0]["system"] + shown) == []

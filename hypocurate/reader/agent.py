@@ -258,3 +258,111 @@ def save(result: AgentResult, directory: Path) -> Path:
     path = directory / f"{result.paper_id}.{result.configuration}.json"
     path.write_text(json.dumps(result.as_dict(), ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     return path
+
+
+# --- The additive formula pass (owner, 2026-11-27: additive passes, for Stage A and Stage B) ------------------------
+
+FORMULA_PASS_NOTE = """## This pass
+
+The paper has already been read. Its records are listed below, each with its index, its label and the values already
+recorded from the paper. Your task in this pass is only to add values that the paper does not state but that follow
+from a named formula whose every input the paper states, for the same experiment (for example a spall strength from
+the density, the bulk sound speed and the pullback velocity, a strain rate from the unloading rate of the
+free-surface velocity before spall, or a bulk sound speed or moduli from the sound speeds).
+
+Use the tool `calculate` for each such value. Code does the arithmetic and checks every input's quote against the
+paper; you never compute a value yourself. Give each input exactly as the paper writes it, with its unit, page,
+location and a quote that contains it. Never use as an input a value you calculated, or one you remember from outside
+the paper. For a spall strength from a pullback, quote where the paper shows that the free-surface velocity recovers
+after its minimum (the spall signal comes back); without it the tool refuses.
+
+Then list your additions: for each, the record's index, the field, and the calculation id the tool gave you. Add
+nothing for a field a record already has. If no value can be calculated, return an empty list."""
+
+
+def additions_schema(profile: Mapping) -> dict:
+    names = [f["name"] for f in profile["fields"]]
+    item = {"type": "object", "additionalProperties": False, "required": ["record", "field", "calculation"],
+            "properties": {"record": {"type": "integer"}, "field": {"type": "string", "enum": names},
+                           "calculation": {"type": "string"}}}
+    return {"type": "object", "additionalProperties": False, "required": ["additions", "notes"],
+            "properties": {"additions": {"type": "array", "items": item}, "notes": {"type": "string"}}}
+
+
+def records_text(records: list) -> str:
+    """The records already read, as the formula pass sees them: index, label, and each verified value as written."""
+    lines = []
+    for r in records:
+        vals = "; ".join(f"{v.field} = {v.text} {v.unit}".strip() for v in r.values if v.status == "verified")
+        lines.append(f"[{r.index}] {r.label}: {vals}")
+    return "\n".join(lines)
+
+
+def formula_pass(paper: RD.Paper, profile: Mapping, client: ReaderClient, base: Mapping,
+                 page_text: dict | None = None) -> AgentResult:
+    """Configuration B: the frozen text-only reading `base` (a saved ReadResult) plus calculated values. The base's
+    records and statuses are kept as they are; each addition is appended to its record as a calculated candidate."""
+    F.check_profile(profile)
+    pages = (page_text or RD.pdf_text(paper))["pages"]
+    text = R.PaperText(pages)
+    records = R.from_saved(base["records"])
+    system = "\n\n".join([RD.ROLE, P.instructions(profile), RD.field_definitions(profile), FORMULA_PASS_NOTE])
+    schema = additions_schema(profile)
+    tools = [calculate_tool(profile)]
+    data = base64.standard_b64encode(paper.bytes()).decode("ascii")
+    messages = [{"role": "user", "content": [
+        {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": data},
+         "cache_control": {"type": "ephemeral"}},
+        {"type": "text", "text": "The records already read from this paper:\n\n" + records_text(records)
+                                 + "\n\nAdd the values that can be calculated."}]}]
+    fingerprints = {"pdf": hashlib.sha256(paper.bytes()).hexdigest(), "profile": profile["fingerprint"],
+                    "base": base.get("fingerprints", {}).get("prompt"),
+                    "prompt": hashlib.sha256((system + json.dumps([schema, tools], sort_keys=True)).encode()).hexdigest()}
+    results: dict[str, ToolResult] = {}
+    cost, seconds, request_ids, n = 0.0, 0.0, [], 0
+    for turn in range(1, MAX_TURNS + 1):
+        reply = client.send(model=RD.READER_MODEL, system=system, messages=messages, max_tokens=RD.READER_MAX_TOKENS,
+                            purpose="tool_turn", paper=paper.paper_id, profile=profile["profile"], tools=tools,
+                            note=f"configuration=formula_pass turn={turn}",
+                            output_config={"effort": RD.READER_EFFORT,
+                                           "format": {"type": "json_schema", "schema": schema}})
+        cost += float(reply.cost)
+        seconds += reply.seconds
+        request_ids.append(reply.request_id)
+        if reply.stop_reason == "tool_use":
+            calls = [b for b in reply.content if b.get("type") == "tool_use"]
+            messages.append({"role": "assistant", "content": [{k: v for k, v in b.items() if v is not None}
+                                                              for b in reply.content]})
+            answers = []
+            for b in calls:
+                n += 1
+                t = _run_tool(b, profile, text, n)
+                results[t.id] = t
+                answers.append({"type": "tool_result", "tool_use_id": b["id"], "content": _tool_text(t)})
+            messages.append({"role": "user", "content": answers})
+            continue
+        base_kw = dict(paper_id=paper.paper_id, configuration="text_and_formulas", model=RD.READER_MODEL,
+                       turns=turn, cost=f"{cost:.6f}", seconds=round(seconds, 1), request_ids=request_ids,
+                       fingerprints=fingerprints, calculations=list(results.values()), paper=base.get("paper"))
+        out_text = "".join(b.get("text", "") for b in reply.content if b.get("type") == "text")
+        if reply.stop_reason != "end_turn":
+            return AgentResult(outcome="refused" if reply.stop_reason == "refusal" else "truncated",
+                               records=records, raw_answer=out_text, **base_kw)
+        try:
+            answer = json.loads(out_text)
+        except json.JSONDecodeError:
+            return AgentResult(outcome="unreadable_answer", records=records, raw_answer=out_text, **base_kw)
+        fields = {f["name"]: f for f in profile["fields"]}
+        by_index = {r.index: r for r in records}
+        for a in answer.get("additions", []):
+            rec = by_index.get(a.get("record"))
+            if rec is None:
+                continue  # an index that is not a record: nothing to add to (counted in the notes)
+            rec.values.append(_calculated_value({"field": a.get("field"), "calculation": a.get("calculation"),
+                                                 "page": None, "location": "formula pass"}, results, fields))
+        return AgentResult(outcome="read", records=records, raw_answer=out_text,
+                           notes=str(answer.get("notes", ""))[:2000], **base_kw)
+    return AgentResult(paper_id=paper.paper_id, configuration="text_and_formulas", outcome="too_many_turns",
+                       model=RD.READER_MODEL, turns=MAX_TURNS, cost=f"{cost:.6f}", seconds=round(seconds, 1),
+                       records=records, calculations=list(results.values()), request_ids=request_ids,
+                       fingerprints=fingerprints, paper=base.get("paper"))
