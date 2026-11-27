@@ -132,3 +132,40 @@ The difference from our rules is in two curators' practices:
 
 The development papers are a small sample (two papers carry all the gaps); the test papers may differ, and were not
 opened for this.
+
+## 6. Addition: what each of our rules cost, in core values (development papers)
+
+Owner, 2026-11-27. Diagnosis only. "Core values lost" are values of the profile's core fields (material, spall
+strength, strain rate, pullback velocity, bulk and longitudinal sound speed, impact velocity, peak stress) that a rule
+kept out of configuration C's final records, on records with no other used value of that field. Counted from the saved
+outputs; no model was called. Ranked by core values lost:
+
+| Rank | Rule | Core values lost | Against the human table | Example and location |
+|---|---|---|---|---|
+| 1 | **Figure readings left unmatched** (no single record by the matching rule) | **up to 74**: 57 from 36 plot markers whose axes show core fields, and up to 17 trace pullbacks. An upper bound: some unmatched points may belong to records that exist but matched two candidates (the frozen output kept only counts, not why each was unmatched; UNVERIFIED split) | not comparable (no record) | Paper 3 Fig. 8, peak stress against pullback velocity: 6 markers unmatched |
+| 2 | **A measured pullback with no spall strength or strain rate derived** (formulas from figure inputs kept apart, decision 3) | **24**: 17 spall strengths, 7 strain rates (the "figure_plain_formula" values on records lacking the field) | 16 spall strengths have a human value: 14 agree within 2%; 1 strain rate has a human value and differs; 7 have none | Paper 27 Fig. 4, every followed trace: ½ ρ₀ c_B Δu_pb with ρ₀ and c_B from page 3 |
+| 3 | **Candidates dropped as conflicts** (two candidates of the best tag that disagree) | **15** | in 10, one candidate is within 2% of the human value | Paper 27, every shot: Table 4's 5.5 and 6.8 GPa for AF9628 (page 11) |
+| 4 | **Values refused at the quote check** | **13** (all "number not in quote") | none agrees within 2% as a value: the reader read the range 8–9×10⁴ s⁻¹, and the human table took its lower end, 8×10⁴, which lies inside the reader's range in all 13 | Paper 22, Ma-t-13: quote "a strain rate on unloading of approxi" (page 6, Section V.B), cut before the number |
+| 5 | **Figures not read** (no frame or no calibration) | **not determined; likely 7 or more**: 13 figures. 6 are data plots of quantities outside the profile (grain-boundary statistics, Hugoniots: 0 core values). 7 are velocity traces, each with at least one trace whose pullback was lost; how many traces each holds was not recorded (UNVERIFIED) | not comparable | Paper 22 Fig. 4, velocity traces: no calibration |
+| 6 | **A value stated once for a condition or series and not carried to every shot** | **4** strain rates | the human value is the one stated for the condition | Paper 22, Al-t-27 (Table I, condition b; the value is stated for Al-t-24 in Table II, page 5); Paper 27, the three "no spall" shots of Table 2 |
+| 7 | **Readings withheld or ranked out because by eye or flagged** | **0** | — | Paper 27 Fig. 11, FY16-49: the measured value was flagged and withheld; the record keeps its stated pullback (Table 2) |
+
+- **Figure readings by the Figure Reader for unread figures:** none exists for the 13 (its description of traces runs
+  only after calibration succeeds). One could be taken for the 7 trace figures by a new request (a reading by eye of a
+  figure that code could not calibrate); for the 6 plots it would give no profile value.
+- **A "one record per plotted point" rule** would have created **103 records** from the unmatched points (86 plot
+  markers, 17 traces): 53 carrying at least one profile value and 50 from Hugoniot plots (shock velocity against
+  particle velocity) carrying none. Some would duplicate records that exist (rank 1's caveat).
+- **By eye, ranked out:** 7 by-eye candidates on the development papers; 6 were ranked out by a stated or measured value
+  of the same field on the same record (no value lost), 1 was used.
+- **Overlaps:** ranks 4 and 6 are both "stated once for a series" values (section 2): rank 4 is where the reader carried
+  the value and code refused it; rank 6 is where it was not carried.
+
+**Larger than all seven rules together, and outside them: values the papers do not print.**
+- **Paper 22, 108 core values:** the bulk and longitudinal sound speeds (36 each) are not printed (section 3), and the
+  pullback velocities (36) are not printed either. Every one of the human table's 37 pullbacks for this paper equals the
+  paper's printed spall strength divided by ½ ρ₀ c_B with the table's unprinted sound speed, within 0.5%: the curators
+  back-calculated them. (Seven of them coincide with numbers elsewhere in the text; checked as back-calculated.)
+- **Paper 27, 18 peak stresses:** 12 are not printed; how the curators obtained them (for example by impedance matching
+  from the impact velocity) is UNVERIFIED.
+- **Paper 22, 6 core values** on the record the scorer could not pair ("Ma-1-39"; section 2).
