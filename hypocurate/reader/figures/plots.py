@@ -215,23 +215,31 @@ def to_field_unit(value: float, field_name: str, title: str, rules: Mapping) -> 
 
 def match_markers(points: list, records: list, x_field: str | None, label_field: str | None, x_range: float,
                   x_log: bool) -> list:
-    """Each marker's record, or None, by a quantity the paper states for that record (owner, 2026-11-27):
-    - by its printed label, when the label holds a number equal (within 1%) to exactly one record's stated
+    """Each marker's record and how it was matched, or None (owner, 2026-11-27):
+    - by its printed label as a sample ID: the label, normalized (spaces, case, hyphens: `label_key`), equals exactly
+      one record's sample ID in the paper (`records` entries may carry the ID as a third element);
+    - by its printed label as a quantity, when the label holds a number equal (within 1%) to exactly one record's stated
       `label_field` value;
     - or by its x value, when exactly one record's stated `x_field` value lies within the window
       max(2 × the reading's spread, 1% of the axis range) (in decades on a log axis).
     A marker with no such record, or with several, is unmatched (never assigned by guess); two markers claiming one
-    record: the closer keeps it, the other is unmatched. `records`: [(record id, {field: stated value})]."""
+    record: the closer keeps it, the other is unmatched. `records`: [(record id, {field: stated value}[, sample ID])].
+    The method ("sample_label", "label" or "x") is kept with each match."""
     from hypocurate.reader import values as V
+
+    from hypocurate.scoring.profile_score import label_key
 
     claims = []
     for i, p in enumerate(points):
         hit = None
-        if label_field and p.get("label"):
+        if p.get("label") and any(len(r) > 2 for r in records):  # a printed sample ID (owner, 2026-11-27)
+            ids = [r[0] for r in records if len(r) > 2 and r[2] and label_key(r[2]) == label_key(p["label"])]
+            hit = (ids[0], 0.0, "sample_label") if len(ids) == 1 else None
+        if hit is None and label_field and p.get("label"):
             parsed = V.parse(p["label"])
             if parsed is not None:
-                cands = [rid for rid, vals in records if vals.get(label_field) is not None
-                         and abs(vals[label_field] - parsed.value) <= 0.01 * abs(vals[label_field])]
+                cands = [r[0] for r in records if r[1].get(label_field) is not None
+                         and abs(r[1][label_field] - parsed.value) <= 0.01 * abs(r[1][label_field])]
                 hit = (cands[0], 0.0, "label") if len(cands) == 1 else None
         if hit is None and x_field:
             xr = p["x"]
@@ -239,9 +247,9 @@ def match_markers(points: list, records: list, x_field: str | None, label_field:
             if x_log:
                 spread = abs(np.log10(p["x2"]) - np.log10(xr)) if p.get("x2") else 0.0
             window = max(2 * spread, 0.01 * x_range)
-            dist = [(rid, abs((np.log10(v[x_field]) - np.log10(xr)) if x_log else (v[x_field] - xr)))
-                    for rid, v in records if v.get(x_field) is not None and (not x_log or v[x_field] > 0)]
-            near = [(rid, d) for rid, d in dist if d <= window]
+            dist = [(r[0], abs((np.log10(r[1][x_field]) - np.log10(xr)) if x_log else (r[1][x_field] - xr)))
+                    for r in records if r[1].get(x_field) is not None and (not x_log or r[1][x_field] > 0)]
+            near = [(rid, d) for rid, d in dist if d <= window]  # (rid, distance)
             hit = (near[0][0], near[0][1], "x") if len(near) == 1 else None
         claims.append(hit)
     best: dict = {}

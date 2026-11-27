@@ -60,3 +60,12 @@ def test_two_markers_never_share_a_record():
 def test_the_window_widens_with_the_reading_s_spread():
     assert L.match_markers([pt(4.5, x2=4.3)], RECORDS, "peak_stress", None, x_range=20.0, x_log=False) == [None]
     assert L.match_markers([pt(4.5, x2=4.0)], RECORDS, "peak_stress", None, 20.0, False) == [("r1", "x")]
+
+
+IDS = [("r1", {"peak_stress": 4.0}, "B1150"), ("r2", {"peak_stress": 8.3}, "B-1143"), ("r3", {}, "b 1143")]
+
+
+def test_a_printed_sample_id_matches_exactly_one_record():
+    """Owner, 2026-11-27: spaces, case and hyphens normalized; no match or several stays unmatched."""
+    m = L.match_markers([pt(9.9, "b1150"), pt(9.9, "B1143"), pt(9.9, "B1199")], IDS, "peak_stress", None, 20.0, False)
+    assert m == [("r1", "sample_label"), None, None]   # B1143 equals two records' IDs; B1199 none

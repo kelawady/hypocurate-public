@@ -91,6 +91,23 @@ The record is the high-rate, low-strength point described above. The locked plan
 records stay as they are. The same figure confirms Al-t-50 at about 2.0×10⁵ s⁻¹ and 0.91 GPa, as Table II says, which
 supports reading the human table's 3.3×10⁴ s⁻¹ for that shot as a transcription error.
 
+**Post hoc, descriptive, after seeing the result; not the plan's test** (owner, 2026-11-27). The human-curated
+primary-set fit, rerun with only two values replaced by what the paper's own Fig. 5 shows. The figure tool read these
+in development.
+
+| Shot | Value | Human table | Fig. 5 |
+|---|---|---|---|
+| Al-t-40 (labelled "Al-1-40" in the human table) | spall strength | 0.38 GPa | 1.376 GPa |
+| Al-t-50 | strain rate | 3.3×10⁴ s⁻¹ | 1.96×10⁵ s⁻¹ |
+
+**Result:** 156 records, 19 materials, 14 papers, **k = 0.109 ± 0.035, p = 0.004**, against the plan's
+0.059 ± 0.072, p = 0.21.
+
+**What this does not change:** the locked plan, the verdict (not supported, in the sources searched) and the
+human-curated records. This line was computed after seeing the result, on two values chosen because a figure
+disagreed with them, and it is not a test. It shows how much the human-curated answer depends on these two entries.
+Which value of Al-t-40 is right is UNVERIFIED: the paper's table and its figure disagree.
+
 **So:** in both materials the human-curated strain rates are largely one nominal value entered for many shots, and
 one high-rate, low-strength record sits at the edge of the aluminium's range. Without the paper, k = 0.146 ± 0.029
 (the `without_most_influential_paper` and `drop_explosively_driven` sets). The record-by-record listing (labels,
