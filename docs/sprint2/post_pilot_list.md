@@ -29,3 +29,16 @@ Items deferred from the pilot, each with its source. None of them blocks the mer
 11. **`scripts/publish/public_copy.sh --push`** uses the Codespace token, which cannot write to `hypocurate-public`.
     Make it push with the owner's own GitHub sign-in (`env -u GITHUB_TOKEN … gh auth git-credential`), as done by hand
     for the re-sync of 2026-11-02.
+
+## Stage B list (owner, 2026-11-27, on the A1 description)
+
+12. **The stored grain-size names** (`single_grain_size`, `n_alloys_two_grain_sizes`, `grain_size_range`,
+    `same_alloy_1_at_pct`, `min_grain_sizes`), kept by A1 because they are stored in run results and feed
+    fingerprints. Revisit with a migration and the owner's approval.
+13. **The access layer's grain-size vocabularies** (`access/allowlist.py`: `MODELS`, `TRANSFORMATIONS`,
+    `EXCLUSION_RULES`, `CONDITION_RANGE_FIELDS`, `ALLOY_CLASSES`; `access/vocabulary.py`), untouched in Stage A.
+    A spall plan through the web pipeline needs them generalized (safeguard change).
+
+Done in Stage A: item 10 (C3: the app's code gives 194.73 ± 44.99 on run 12's 212 records, as the owner's 195 ± 45;
+`docs/reviews/stageA_a7_test_three_ways.md`) and item 11 (`public_copy.sh --push` with the owner's own sign-in,
+rehearsed locally; the real push is the owner's).

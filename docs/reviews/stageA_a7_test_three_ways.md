@@ -58,15 +58,56 @@ records do not give one: they are not enough to test.
 
 **For the reader's records:** every set is withheld, because the primary set misses the minimums.
 
+### Diagnostic: Paper 22 in the human-curated primary set (descriptive only; owner, 2026-11-27)
+This changes nothing: the locked plan and the verdict stay as they are. Paper 22 holds 18 of the 157 eligible
+records, all at 20 °C, in two materials.
+
+| Material | Records | Distinct strain rates | Repeated strain rate |
+|---|---|---|---|
+| Al-AD1 | 12 | 8 | 4×10⁴ s⁻¹ on 5 records |
+| Mg-Mg95 | 6 | 4 | 8×10⁴ s⁻¹ on 3 records |
+
+**Al-AD1:**
+- The 5 records at 4×10⁴ s⁻¹ are the paper's room-temperature shots of Table I. The paper gives one rate for them,
+  in its text: "a strain rate on unloading of approximately 4×10⁴ s⁻¹".
+- One record's 3.3×10⁴ s⁻¹ (Al-t-50) is probably the spall thickness, 0.33 mm, read as a strain rate. The paper's
+  Table II gives 2.0×10⁵ s⁻¹ for that shot; see [stageA_a6_two_papers.md](stageA_a6_two_papers.md). This is
+  UNVERIFIED until the owner checks it.
+- The record at the highest rate, 8.8×10⁵ s⁻¹ (Al-t-40, the thin-foil impactor), has the lowest spall strength in
+  the paper, 0.38 GPa against 0.91–1.35 GPa for the others. The reader read the same 0.38 from the paper.
+
+**Mg-Mg95:**
+- The 3 records at 8×10⁴ s⁻¹ are where the paper writes a range, "8–9×10⁴", and the table gives its lower end.
+
+**So:** in both materials the human-curated strain rates are largely one nominal value entered for many shots, and
+one high-rate, low-strength record sits at the edge of the aluminium's range. Without the paper, k = 0.146 ± 0.029
+(the `without_most_influential_paper` and `drop_explosively_driven` sets). The record-by-record listing (labels,
+strain rates, spall strengths) is part of the human-curated table, so it is kept outside the repository, in
+`~/hc-work/spall/reports/a7_paper22_reference_records.tsv`.
+
 ## Calibration
 "Calibration unavailable": the locked plan fixes no smallest effect, and the calibration's effect world needs one.
 CLAUDE.md rule 11: a flag, not a gate.
 
-## C3: the grain-size slope without the plan
-**Not yet run.** `statistics.descriptive_fit` is ready and tested. It needs the owner's run-12 records CSV (the input
-of 195 ± 45, from the live site); the development database holds no run of that shape. See the open item below.
+## C3: the grain-size slope without the plan (post-pilot item 10)
+
+**Input:** the owner's run-12 records CSV (`~/hc-work/spall/c3/`, built by code version cc2f3f2), with 1,550
+records. The 212 that give both a grain size and a yield strength (207 MPA, 5 extracted) were fitted.
+
+**Fit:** the app's own `statistics.descriptive_fit`, with materials as the CSV's alloy label (the same-alloy rule,
+0.1 at.%) and groups as the paper's DOI.
+
+| | Owner, outside the app | The app's code |
+|---|---|---|
+| k | 195 ± 45 MPa·µm^0.5 | **194.73 ± 44.99** MPa·µm^0.5 |
+| Records used / given | 153 / 212 | 153 / 212 |
+| Alloys | 27 | 27 (59 more have a single grain size, not used) |
+| Papers | 40 | 40, all informative |
+| Residual degrees of freedom | | 125 |
+
+**The app's code reproduces the owner's number.** Under the plan, run 12 gives 419.7 ± 62.3. The plan-free figure is
+labelled "descriptive; not the plan's test" and changes no verdict.
 
 ## Open
-1. **C3** waits for run 12's records CSV.
-2. **Same material:** the label after `material_key` (element names as symbols, words in sorted order). The same key
+1. **Same material:** the label after `material_key` (element names as symbols, words in sorted order). The same key
    in two papers counts as one material.
