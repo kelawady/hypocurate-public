@@ -34,10 +34,34 @@ profile is profile 2 (CLAUDE.md rule 6). **Proof that grain size is unchanged** 
 - the six reference-run dumps of step 10a are byte-identical;
 - four mutation checks, each caught.
 
-**No file on the live path changed after 0883608** (`git log 0883608..HEAD -- hypocurate/pipeline
-hypocurate/profiles/__init__.py hypocurate/profiles/grain_size_strengthening.json` is empty), so the proof covers the
-merge head. The deferred parts (the stored grain-size names; the access layer's vocabularies) are Stage B items 12 and
+**After 0883608 the live path changed once:** the duplicate-tolerance fix of section 1a (`pipeline/profile.py`, `profiles/__init__.py`, the grain-size profile). The proofs were re-run on that head and pass (section 1a), so they cover the merge head. The deferred parts (the stored grain-size names; the access layer's vocabularies) are Stage B items 12 and
 13. Appendix A has the diffs.
+
+## 1a. Fix from the owner's packet review: the duplicate tolerance's own key (2026-11-27)
+
+`DUPLICATE_TOLERANCE` (register `values_disagree_tolerance`: the 2% within which two records' values are the same) was
+read from the grain-size profile's `scoring.tolerance_relative`, the scorer's tolerance. **It now has its own key,
+`duplicates.tolerance` (0.02, unchanged)**, in `hypocurate/profiles/grain_size_strengthening.json`; the profile format
+checks the key when a profile has it (`profiles.check`); the spall profile has none and is byte-identical (its
+fingerprint `1dd3cdb5…`, recorded in the locked plan, is unchanged). The register entry names the new key as a second
+setting, pinned by value.
+
+- **Tests:** `tests/test_a1_profiles.py::test_the_duplicate_tolerance_has_its_own_key_not_the_scorer_s` (the module
+  re-imported with the scorer's tolerance changed to 0.07 keeps 0.02; a mutation that reads the scorer's key again is
+  caught) and `test_a_malformed_duplicates_section_is_refused`.
+- **The A1 proofs, re-run on the fixed head** (`144b966`) against the code before A1 (`3498ee0`), every model call to the
+  local stub, fresh test databases and two throwaway copies of the development database (dropped afterwards):
+  1. the A1, statistics, reference-number, plan, register, profile and scoring tests: 253 passed;
+  2. the plan fingerprints pinned by `tests/test_a1_profiles.py` (reference plan `830b5343…`, default plan `c7390f24…`):
+     unchanged;
+  3. **the run-11-shaped rerun: byte-identical**, 9,348,877 bytes, SHA-256 `bb229152…` on both sides, as in A1's proof;
+  4. A1's four mutation checks, each caught again (outcome transformed twice: 2 failing tests; `descriptive_fit`
+     returning a p-value: 1; a grain-size value changed in the profile: 17; analysis reading the predictor from a
+     constant: 1);
+  5. **the six step-10a reference-run dumps: byte-identical** (fixed plan, Planner FCC, Planner BCC, partly sufficient
+     and its narrower question, the reference runs). The dumps and their SHA-256 list are kept in
+     `~/hc-work/a1-run11/proof_duplicate_key/`.
+- The three freezes and the locked spall plan's tests pass unchanged.
 
 ## 2. The register
 
@@ -100,9 +124,9 @@ motivated by a test paper; failures recorded, not fixed and re-read; fixes found
   `predictor` (`tests/test_influential_paper.py`), the constant `MODEL_MIN_GRAIN_SIZES` renamed
   `MIN_DISTINCT_PREDICTOR_VALUES` (same value, 2), and the transformation assertion widened to the three of the
   amended rule 6 (`tests/test_statistics.py::test_the_model_is_the_one_supported_model`; approved with A1).
-- **The whole suite** on head `6fa6c25` (plus this packet, documentation only), in the Codespace's environment:
-  **2871 passed, 0 failed, 0 skipped, in 47:19** (2026-11-27). The first attempt errored at setup because the database
-  container was down after a Codespace restart; it was recreated on its volume (data verified) and the suite rerun.
+- **The whole suite** on head `144b966` (the duplicate-tolerance fix; the packet edits after it are documentation
+  only), in the Codespace's environment: **2873 passed, 0 failed, 0 skipped, in 48:02** (2026-11-27). The earlier run
+  on `6fa6c25` (before the fix) gave 2871 passed in 47:19; the two added tests are the fix's.
 - **GitHub:** the job limit is 60 minutes; the last main run (10b) took 38 minutes. The suite here has grown by about
   280 tests since; the GitHub time is reported after the push.
 
@@ -120,7 +144,7 @@ migration is involved, so nothing in the live database changes either way.
    formula comparison in A11 section 5)?
 4. Are the freezes sound: could any test-paper result have influenced a frozen component?
 
-## Appendix A. The live-path diffs against main
+## Appendix A. The live-path diffs against main (at `144b966`)
 
 ### `hypocurate/pipeline/statistics.py`
 
@@ -302,10 +326,10 @@ index bda86c2..ad3a599 100644
 
 ```diff
 diff --git a/hypocurate/pipeline/profile.py b/hypocurate/pipeline/profile.py
-index e07a7e5..16472c8 100644
+index e07a7e5..c7c8bfc 100644
 --- a/hypocurate/pipeline/profile.py
 +++ b/hypocurate/pipeline/profile.py
-@@ -16,39 +16,49 @@ from __future__ import annotations
+@@ -16,39 +16,50 @@ from __future__ import annotations
  from types import MappingProxyType
  from typing import Mapping
  
@@ -363,11 +387,12 @@ index e07a7e5..16472c8 100644
  # Register 'values_disagree_tolerance': |a - b| / min(|a|, |b|). A matching tolerance for
  # grain size, a duplicate-or-conflict threshold for yield strength.
 -DUPLICATE_TOLERANCE = 0.02
-+DUPLICATE_TOLERANCE = GRAIN["scoring"]["tolerance_relative"]
++# Its own key in the profile (owner, 2026-11-27, merge packet review), not the scorer's tolerance.
++DUPLICATE_TOLERANCE = GRAIN["duplicates"]["tolerance"]
  # Register 'duplicate_survivor_rule', rule 2: the fixed source order.
  SURVIVOR_SOURCE_ORDER = ("mpea", "tamu_fcc", "controlled_duplicates")
  # Register 'assigned_value_statuses': the statuses whose values the default plan accepts.
-@@ -66,22 +76,25 @@ PILOT_SOURCES = MappingProxyType({"extracted_pilot": "paper"})
+@@ -66,22 +77,25 @@ PILOT_SOURCES = MappingProxyType({"extracted_pilot": "paper"})
  PILOT_REREPORT_SURVIVOR = "compilation"
  
  # --- Data sufficiency (PRD 5.8; register 'fixed_minimums', 'sufficiency_options') ---------
