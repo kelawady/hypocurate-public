@@ -78,3 +78,26 @@ def formula_pass_fingerprints(profile: Mapping) -> dict:
              "code": _files(FORMULA_PASS_CODE), "text_only_reader": fingerprints(profile)["text_only_reader"]}
     parts["formula_pass"] = _sha(json.dumps(parts, sort_keys=True).encode("utf-8"))
     return parts
+
+
+FIGURE_TOOL_CODE = ("reader/figure_pass.py", "reader/figures/__init__.py", "reader/figures/figure_worker.py",
+                    "reader/figures/locate.py", "reader/figures/pixels.py", "reader/figures/plots.py",
+                    "reader/figures/reader_model.py", "reader/figures/traces.py")
+
+
+def figure_tool_fingerprints(profile: Mapping) -> dict:
+    """The freeze of the figure tool and the figure pass (configuration C; owner, 2026-11-27: developed and tuned on
+    the 8 development papers' figures only, frozen before any test paper's figure is opened). Covers the Figure
+    Reader's requests (every schema and ask, the system prompt, model, effort, limit), the profile's figure rules
+    (`profiles/<name>.figures.json`, outside the profile's fingerprint) and the code. Pinned in
+    `tests/test_reader_freeze.py` once the owner approves the freeze report."""
+    from hypocurate.reader.figures import reader_model as M
+
+    prompt = {k: getattr(M, k) for k in sorted(dir(M)) if k.endswith(("_SCHEMA", "_ASK")) or k in
+              ("SYSTEM", "FIGURE_MODEL", "FIGURE_EFFORT", "FIGURE_MAX_TOKENS")}
+    rules = (P.HERE / f"{profile['profile']}.figures.json").read_bytes()
+    parts = {"prompt": _sha(json.dumps(prompt, sort_keys=True, ensure_ascii=False).encode("utf-8")),
+             "figure_rules": _sha(rules), "code": _files(FIGURE_TOOL_CODE),
+             "formula_pass": formula_pass_fingerprints(profile)["formula_pass"]}
+    parts["figure_tool"] = _sha(json.dumps(parts, sort_keys=True).encode("utf-8"))
+    return parts
