@@ -48,7 +48,7 @@ merge head. The deferred parts (the stored grain-size names; the access layer's 
 - **Step names:** `assumptions.step_ok` also accepts "stage-a" and "stage-b" (owner's permission, 2026-11-27); the
   build and pilot steps read as before, and the old message text is kept so no existing test changes (new test
   `test_the_final_phase_stages_are_accepted_as_steps`).
-- **Live effect:** the /assumptions page (generated from the file) lists 249 entries instead of 220.
+- **Live effect:** the /assumptions page (generated from the file) lists 250 entries instead of 220 (the 29 Stage A entries and `diagnosed_test_papers`, owner 2026-11-27).
 - A mutation (the material-narrowing setting switched off) is caught by the register test.
 
 ## 3. CLAUDE.md
@@ -108,7 +108,7 @@ motivated by a test paper; failures recorded, not fixed and re-read; fixes found
 
 ## 7. Deploy and revert
 
-A merge to main deploys to Render after the checks pass. Expected live change: the /assumptions page's 29 new entries;
+A merge to main deploys to Render after the checks pass. Expected live change: the /assumptions page's 30 new entries;
 nothing else visible (A1 is byte-identical for grain size). Revert: revert the merge commit on main and push; no
 migration is involved, so nothing in the live database changes either way.
 
