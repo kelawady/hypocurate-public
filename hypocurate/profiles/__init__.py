@@ -161,6 +161,12 @@ def check(p: Mapping) -> None:
     _need(order.index("figure_by_eye") > order.index("figure"),
           "source_priority: a reading by eye ranks below a measured figure value (owner, 2026-11-27)")
 
+    dup = p.get("duplicates")
+    if dup is not None:  # the tolerance within which two records' values are the same (a duplicate), when a profile
+        # defines duplicates; its own setting, not the scorer's tolerance (owner, 2026-11-27)
+        _need(set(dup) == {"tolerance"} and isinstance(dup["tolerance"], float) and 0 < dup["tolerance"] < 1,
+              "duplicates: {tolerance: a fraction}")
+
     sc = p.get("scoring", {})
     _need(isinstance(sc.get("tolerance_relative"), float) and 0 < sc["tolerance_relative"] < 1,
           "scoring.tolerance_relative: a fraction")

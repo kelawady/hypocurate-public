@@ -119,3 +119,43 @@ def test_analysis_reads_the_predictor_the_plan_names():
                for r in records]
     got = sorted(o.predictor for o in analysis.observations(renamed, plan, "primary"))
     assert got == sorted(r["grain_size"] for r in records)
+
+
+def test_the_duplicate_tolerance_has_its_own_key_not_the_scorer_s(monkeypatch):
+    """Owner, 2026-11-27 (merge packet review): DUPLICATE_TOLERANCE is read from the grain-size profile's
+    duplicates.tolerance, never from scoring.tolerance_relative. Re-imported with the scorer's tolerance changed, it
+    keeps its own value."""
+    import importlib
+    import json
+
+    from hypocurate import profiles as P
+    from hypocurate.pipeline import profile as prof
+
+    assert prof.DUPLICATE_TOLERANCE == prof.GRAIN["duplicates"]["tolerance"] == 0.02
+    real = P.load
+
+    def load(name):
+        if name != "grain_size_strengthening":
+            return real(name)
+        raw = json.loads((P.HERE / f"{name}.json").read_text(encoding="utf-8"))
+        raw["scoring"]["tolerance_relative"] = 0.07      # the scorer's tolerance changed; duplicates.tolerance not
+        return raw
+
+    monkeypatch.setattr(P, "load", load)
+    try:
+        assert importlib.reload(prof).DUPLICATE_TOLERANCE == 0.02
+    finally:
+        monkeypatch.setattr(P, "load", real)
+        importlib.reload(prof)
+
+
+def test_a_malformed_duplicates_section_is_refused():
+    import json
+
+    from hypocurate import profiles as P
+
+    for bad in ({"tolerance": 2.0}, {"tolerance": 0.02, "other": 1}, {"tol": 0.02}):
+        p = json.loads((P.HERE / "grain_size_strengthening.json").read_text(encoding="utf-8"))
+        p["duplicates"] = bad
+        with pytest.raises(P.ProfileError):
+            P.check(p)

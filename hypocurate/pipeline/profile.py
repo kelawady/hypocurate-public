@@ -58,7 +58,8 @@ MIN_GRAIN_SIZES_PER_ALLOY = _T["min_distinct_predictor_values"]  # register 'all
 SAME_ALLOY_DECIMALS_DEFAULT = SAME_ALLOY_DECIMALS  # register 'same_alloy_rule': 0.1 at.%
 # Register 'values_disagree_tolerance': |a - b| / min(|a|, |b|). A matching tolerance for
 # grain size, a duplicate-or-conflict threshold for yield strength.
-DUPLICATE_TOLERANCE = GRAIN["scoring"]["tolerance_relative"]
+# Its own key in the profile (owner, 2026-11-27, merge packet review), not the scorer's tolerance.
+DUPLICATE_TOLERANCE = GRAIN["duplicates"]["tolerance"]
 # Register 'duplicate_survivor_rule', rule 2: the fixed source order.
 SURVIVOR_SOURCE_ORDER = ("mpea", "tamu_fcc", "controlled_duplicates")
 # Register 'assigned_value_statuses': the statuses whose values the default plan accepts.

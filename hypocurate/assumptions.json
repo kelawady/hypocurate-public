@@ -343,6 +343,9 @@
         {
           "ref": "python:hypocurate.pipeline.profile:DUPLICATE_TOLERANCE",
           "equals": 0.02
+        },
+        {
+          "ref": "file:hypocurate/profiles/grain_size_strengthening.json:\"duplicates\": {\"tolerance\": 0.02}"
         }
       ],
       "note": "Read from the locked plan (rules.duplicate_tolerance)."
@@ -363,7 +366,8 @@
     ],
     "notes": [
       "Which records are compared is decided by entry 'conflict_pairing_rule' (owner, 2026-10-05): different sources, same paper, alloy, grain size and test conditions.",
-      "Known limit (owner, 2026-10-05): grain size is a matching criterion, not something that can be in conflict. Two records whose grain sizes differ by more than 2% are separate measurements, so a grain-size disagreement between sources can never raise a conflict flag."
+      "Known limit (owner, 2026-10-05): grain size is a matching criterion, not something that can be in conflict. Two records whose grain sizes differ by more than 2% are separate measurements, so a grain-size disagreement between sources can never raise a conflict flag.",
+      "Stage A, owner 2026-11-27 (merge packet review): the value is read from its own key in the grain-size profile, duplicates.tolerance, not from the scorer's scoring.tolerance_relative; the value (0.02) is unchanged."
     ],
     "tests": [
       "tests/test_flags.py::test_exact_duplicate_and_the_tolerance_on_yield_strength",
