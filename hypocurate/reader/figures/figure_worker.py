@@ -8,6 +8,7 @@ by the package; the trusted caller gives it paths and JSON, and it writes images
     <parse python> -I figure_worker.py figures <pdf> <out.json>
     <parse python> -I figure_worker.py numbered <png> <points.json> <out.png>
     <parse python> -I figure_worker.py pages <pdf> <dpi> <out_dir>   (each page with a figure caption, as PNG; JSON list)
+    <parse python> -I figure_worker.py faded <png> <points.json> <out.png>   (one trace over the faded figure)
 
 `marks.json`: {"x": [col, ...], "y": [row, ...], "frame": [x0, x1, y0, y1]}: code's tick candidates, drawn as numbered
 markers (x candidates numbered from 1 below the frame, y candidates from 101 left of it) so the Figure Reader can say
@@ -113,6 +114,23 @@ def overlay(png, points_json, out):
     im.save(out)
 
 
+def faded(png, points_json, out):
+    """Code's tracing of one trace (`{"points": [[col, row], ...]}`) as a thin magenta line over the figure faded to
+    40%: consecutive points joined when they are at most 6 columns apart."""
+    from PIL import Image, ImageDraw
+
+    pts = json.load(open(points_json))["points"]
+    im = Image.open(png).convert("RGB")
+    im = Image.blend(im, Image.new("RGB", im.size, (255, 255, 255)), 0.6)
+    d = ImageDraw.Draw(im)
+    for (c0, r0), (c1, r1) in zip(pts, pts[1:]):
+        if abs(c1 - c0) <= 6:
+            d.line([(c0, r0), (c1, r1)], fill=(230, 0, 200), width=2)
+        else:
+            d.ellipse([c1 - 1, r1 - 1, c1 + 1, r1 + 1], fill=(230, 0, 200))
+    im.save(out)
+
+
 CAPTION = r"^\s*(FIG\.|Fig\.|Figure|FIGURE)\s*(\d+)"
 
 
@@ -200,4 +218,5 @@ def pages(pdf, dpi, out_dir):
 
 if __name__ == "__main__":
     cmd, args = sys.argv[1], sys.argv[2:]
-    {"array": array, "crop": crop, "marks": marks, "overlay": overlay, "figures": figures, "pages": pages, "numbered": numbered}[cmd](*args)
+    {"array": array, "crop": crop, "marks": marks, "overlay": overlay, "figures": figures, "pages": pages, "numbered": numbered,
+     "faded": faded}[cmd](*args)

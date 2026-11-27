@@ -256,19 +256,37 @@ def value_at(tracks: list, col: float, reach: float) -> float | None:
     return None if best is None else read_track(best, col)
 
 
+PRESENT_MERGE = 24   # exact colours this close (RGB, Euclidean) to a more common one are shades of it
+
+
 def present_colours(img: np.ndarray, frame, n: int) -> np.ndarray:
-    """The exact colours used most inside the frame (not near-white)."""
+    """The colours used most inside the frame (not near-white): exact colours, most common first, each counted with
+    the less common shades within `PRESENT_MERGE` of it (a line drawn in slightly varying shades is one colour), and
+    represented by its own exact value."""
     x0, x1, y0, y1 = frame
     inside = img[y0 + 5:y1 - 4, x0 + 5:x1 - 4].reshape(-1, 3).astype(int)
     inside = inside[inside.min(axis=1) < 236]
     if len(inside) == 0:
         raise FigureError("no ink inside the frame")
     codes, counts = np.unique(inside[:, 0] * 65536 + inside[:, 1] * 256 + inside[:, 2], return_counts=True)
-    order = np.argsort(-counts)[:n]
-    return np.array([[c >> 16, (c >> 8) & 255, c & 255] for c in codes[order]], float)
+    order = np.argsort(-counts)
+    rgb = np.stack([codes[order] >> 16, (codes[order] >> 8) & 255, codes[order] & 255], axis=1).astype(float)
+    kept: list = []
+    totals: list = []
+    for c, k in zip(rgb, counts[order]):
+        if kept:
+            d = np.sqrt(((np.array(kept) - c) ** 2).sum(axis=1))
+            j = int(np.argmin(d))
+            if d[j] <= PRESENT_MERGE:
+                totals[j] += int(k)
+                continue
+        kept.append(c)
+        totals.append(int(k))
+    top = np.argsort(-np.array(totals), kind="stable")[:n]
+    return np.array([kept[i] for i in top], float)
 
 
-def tint_owner(img: np.ndarray, colours: np.ndarray) -> np.ndarray:
+def tint_owner(img: np.ndarray, colours: np.ndarray, residual: float = TINT_RESIDUAL) -> np.ndarray:
     """Per pixel, the index of the colour it is a tint of, or -1 (section 7.2 of the findings)."""
     v = 255.0 - img.astype(float)
     c = 255.0 - colours
@@ -276,28 +294,37 @@ def tint_owner(img: np.ndarray, colours: np.ndarray) -> np.ndarray:
     resid = np.sqrt(((v[:, :, None, :] - a[..., None] * c[None, None]) ** 2).sum(axis=3))
     resid[(a < TINT_A[0]) | (a > TINT_A[1])] = 1e9
     best = resid.argmin(axis=2)
-    return np.where(resid.min(axis=2) <= TINT_RESIDUAL, best, -1)
+    return np.where(resid.min(axis=2) <= residual, best, -1)
 
 
-def coloured_curves(img: np.ndarray, frame, nominal: dict) -> tuple[dict, dict]:
-    """{curve name: long tracks} for curves told apart by colour. `nominal` gives each curve's approximate RGB (from
-    the Figure Reader); each is matched one to one to an exact colour present in the plot."""
+def colour_masks(img: np.ndarray, frame, nominal: dict, residual: float = TINT_RESIDUAL) -> tuple[dict, dict]:
+    """{name: mask of the pixels inside the frame that are a tint of its colour}, {name: the exact colour}. `nominal`
+    gives each name's approximate RGB (from the Figure Reader); each is matched one to one to an exact colour present
+    in the plot."""
     x0, x1, y0, y1 = frame
     names = list(nominal)
     present = present_colours(img, frame, len(names) + 10)
     want = np.array([nominal[n] for n in names], float)
     cost = np.sqrt(((want[:, None, :] - present[None, :, :]) ** 2).sum(axis=2))
     rows, cols = linear_sum_assignment(cost)
-    used = present[cols]
-    owner = tint_owner(img, used)
+    owner = tint_owner(img, present[cols], residual)
     inside = np.zeros(img.shape[:2], bool)
     inside[y0 + 5:y1 - 4, x0 + 5:x1 - 4] = True
-    out, matched = {}, {}
+    masks, matched = {}, {}
     for k, j in enumerate(cols):
-        name = names[rows[k]]
-        tracks = link_tracks(column_centres((owner == k) & inside, x0, x1), max_gap=25, max_jump=4)
+        masks[names[rows[k]]] = (owner == k) & inside
+        matched[names[rows[k]]] = [int(x) for x in present[j]]
+    return masks, matched
+
+
+def coloured_curves(img: np.ndarray, frame, nominal: dict) -> tuple[dict, dict]:
+    """{curve name: long tracks} for curves told apart by colour (see `colour_masks`)."""
+    x0, x1 = frame[0], frame[1]
+    masks, matched = colour_masks(img, frame, nominal)
+    out = {}
+    for name, mask in masks.items():
+        tracks = link_tracks(column_centres(mask, x0, x1), max_gap=25, max_jump=4)
         out[name] = [t for t in tracks if t[-1][0] - t[0][0] >= MIN_TRACK_SPAN and len(t) >= MIN_TRACK_POINTS]
-        matched[name] = [int(x) for x in present[j]]
     return out, matched
 
 

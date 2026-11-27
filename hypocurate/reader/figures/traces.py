@@ -37,6 +37,17 @@ MIN_PROMINENCE = 0.02    # a pullback minimum is at least this share of the high
 NOISE_FACTOR = 8         # ... and at least this many times the trace's noise
 PLATEAU_BAND = 0.15      # the plateau: points within this share of the drop below the highest point
 
+# Following a trace from the Figure Reader's anchor, ported from the owner's prototype (Paper 22 Fig. 2, 2026-11-26):
+# its pixel sizes, given here in its own pixels, are scaled by the frame's width over its frame's width (661 px).
+PROTO_FRAME = 661.0
+FOLLOW_TOL, RUN_MAX, ERASE, EDGE = 7, 14, 4, 16
+GAP = {"solid": 2, "dashed": 34, "dash-dot": 34, "dotted": 14}     # missed columns allowed (the style's gaps)
+WIDEN = {"solid": 1.5, "dashed": 0.3, "dash-dot": 0.3, "dotted": 0.3}  # tolerance added per missed column, px
+SNAP = 0.05              # an anchor is taken to the nearest ink within this share of the frame's width
+UNDER = 2                # a trace starting within the erase band + UNDER px of an erased trace came out from under it
+CROSSING = 12            # at most this many columns of a crossing line stepped over at a time
+BY_EYE_FLAG = 0.05       # code's and the Figure Reader's readings further apart than this share of the axis: flagged
+DOT = 8                  # the largest dot of a dotted trace; a dashed trace ignores ink this small when a dotted one shares its colour
 
 @dataclass
 class TraceReading:
@@ -125,32 +136,203 @@ def features(t: np.ndarray, v: np.ndarray) -> dict | None:
             "unloading_slope": slope, "slope_points": used, "noise": noise}
 
 
+GREY_SPREAD = 40         # a colour whose channels differ by less than this is black or grey
+SAME_COLOUR = 50         # traces whose colours (as the Figure Reader gives them) are this close share a colour
+TRACE_TINT_RESIDUAL = 24 # a trace pixel's largest residual from its colour's tint (shades vary along a trace)
+
+
+def colour_groups(rgb: dict) -> dict:
+    """{group: [names]}: black and grey traces in the group "grey"; coloured traces grouped with those whose colour is
+    within `SAME_COLOUR` (Euclidean, RGB) of the group's first."""
+    groups: dict[str, list] = {}
+    firsts: dict[str, tuple] = {}
+    for n, c in rgb.items():
+        if max(c) - min(c) < GREY_SPREAD:
+            groups.setdefault("grey", []).append(n)
+            continue
+        for g, f in firsts.items():
+            if np.hypot.reduce(np.subtract(c, f, dtype=float)) <= SAME_COLOUR:
+                groups[g].append(n)
+                break
+        else:
+            g = f"colour {len(firsts)}"
+            firsts[g] = tuple(c)
+            groups[g] = [n]
+    return groups
+
+
 def to_microseconds(t: np.ndarray, title: str) -> np.ndarray:
     """Time in µs: values that are clearly seconds (the axis's multiplier applied, e.g. "10^-6 s") are scaled."""
     return t * 1e6 if len(t) and np.nanmax(np.abs(t)) < 1e-3 else t
 
 
-def grey_tracks(img: np.ndarray, gray: np.ndarray, frame, colours: list, styles: dict) -> dict:
-    """Tracks of black or grey traces in a figure that also has coloured ones: pixels that are a tint of a coloured
-    trace are whitened first; what is left is traced by dash style (several grey traces) or by continuity (one)."""
+def _px(v: float, scale: float, least: float = 2.0) -> float:
+    return max(least, v * scale / PROTO_FRAME)
+
+
+def _runs(mask: np.ndarray, col: int) -> list:
+    idx = np.flatnonzero(mask[:, col])
+    if not len(idx):
+        return []
+    return [(float(g.mean()), len(g)) for g in np.split(idx, np.flatnonzero(np.diff(idx) > 1) + 1)]
+
+
+def follow(mask: np.ndarray, anchor: tuple, scale: float, lo: int, hi: int, style: str = "solid") -> list:
+    """A trace from its anchor, column by column in both directions: in each column the ink run nearest the position
+    predicted from the last few columns, within the tolerance widened by `WIDEN[style]` px per missed column, up to
+    `GAP[style]` missed columns (a dashed or dotted trace's gaps). Runs taller than `RUN_MAX` (a steep rise, text, a
+    crossing) are not taken."""
+    tol, runmax = _px(FOLLOW_TOL, scale), _px(RUN_MAX, scale, 6)
+    maxgap, widen = int(round(_px(GAP[style], scale))), WIDEN[style]
+    snap, (ac, ar) = SNAP * scale, anchor
+    best = None
+    for c in range(max(lo, int(ac - snap)), min(hi, int(ac + snap)) + 1):
+        for r, n in _runs(mask, c):
+            d = abs(c - ac) + abs(r - ar)
+            if n <= runmax and d <= snap and (best is None or d < best[0]):
+                best = (d, c, r, n)
+    if best is None:
+        return []
+    out: dict[int, float] = {}
+    most_crossing = int(round(_px(CROSSING, scale)))
+    for step in (1, -1):
+        y, slope, gap, x, crossing = best[2], 0.0, 0, best[1], 0
+        heights = [best[3]]
+        while lo <= x <= hi:
+            pred = y + slope * (gap + 1)
+            runs = _runs(mask, x)
+            cand = [r for r in runs if abs(r[0] - pred) <= tol + widen * gap]
+            near = min(cand, key=lambda r: abs(r[0] - pred)) if cand else None
+            usual = float(np.median(heights[-50:]))
+            if near is not None and near[1] <= min(runmax, 2 * usual + 2):
+                r = near[0]
+                if gap == 0:
+                    slope = 0.6 * slope + 0.4 * float(np.clip(r - y, -4, 4))
+                y, gap, out[x], crossing = r, 0, r, 0
+                heights.append(near[1])
+            elif crossing < most_crossing and any(abs(r[0] - pred) <= r[1] / 2 + 1 and r[1] > 2 * usual + 2
+                                                  for r in runs):
+                crossing += 1        # a run much taller than the trace through the predicted position: another
+                #                      line crossing it (or a steep rise); stepped over, no point recorded
+            else:
+                gap += 1
+                if gap > maxgap:
+                    break
+            x += step
+    return [(c, out[c]) for c in sorted(out)]
+
+
+def _without_dots(mask: np.ndarray, largest: float) -> np.ndarray:
+    """The mask without its pieces no wider or taller than `largest` (the dots of a dotted trace)."""
+    from scipy import ndimage
+
+    lab, _ = ndimage.label(mask, structure=np.ones((3, 3)))
+    keep = mask.copy()
+    for i, sl in enumerate(ndimage.find_objects(lab), 1):
+        if sl is not None and max(sl[0].stop - sl[0].start, sl[1].stop - sl[1].start) <= largest:
+            keep[sl][lab[sl] == i] = False
+    return keep
+
+
+def _erase(mask: np.ndarray, col: int, row: float) -> None:
+    """Remove a read trace's ink in one column: the whole run of ink at its row (a steep stretch is a tall run), and
+    1 px either side."""
+    idx = np.flatnonzero(mask[:, col])
+    if not len(idx):
+        return
+    groups = np.split(idx, np.flatnonzero(np.diff(idx) > 1) + 1)
+    g = min(groups, key=lambda g: 0 if g[0] <= row <= g[-1] else min(abs(g[0] - row), abs(g[-1] - row)))
+    if g[0] - 2 <= row <= g[-1] + 2:
+        mask[max(0, g[0] - 1):g[-1] + 2, col] = False
+
+
+def dark_ink(img: np.ndarray, gray: np.ndarray, frame, colours: list) -> np.ndarray:
+    """The dark ink inside the frame that no coloured trace claims (black and grey traces, frame and text)."""
+    x0, x1, y0, y1 = frame
     clean = gray.copy()
     if colours:
-        owner = X.tint_owner(img, np.array(colours, float))
-        clean[owner >= 0] = 255.0
-        clean[(img.max(axis=2).astype(int) - img.min(axis=2).astype(int)) >= 60] = 255.0  # any clearly coloured pixel
-    if len(styles) > 1 and len(set(styles.values())) == len(styles):
-        out = X.dashed_curves(clean, frame, styles)
-        out.pop("__ink__", None)
-        return out
-    x0, x1, y0, y1 = frame
+        clean[X.tint_owner(img, np.array(colours, float)) >= 0] = 255.0
+    clean[(img.max(axis=2).astype(int) - img.min(axis=2).astype(int)) >= 60] = 255.0
     mask = np.zeros(clean.shape, bool)
-    mask[y0 + 5:y1 - 4, x0 + 5:x1 - 4] = clean[y0 + 5:y1 - 4, x0 + 5:x1 - 4] < 128
-    tracks = X.link_tracks(X.column_centres(mask, x0, x1), max_gap=25, max_jump=4)
-    long_ = [t for t in tracks if t[-1][0] - t[0][0] >= X.MIN_TRACK_SPAN and len(t) >= X.MIN_TRACK_POINTS]
-    return {n: long_ for n in styles} if len(styles) == 1 else {n: [] for n in styles}
+    mask[y0 + 4:y1 - 3, x0 + 4:x1 - 3] = clean[y0 + 4:y1 - 3, x0 + 4:x1 - 3] < 128
+    return mask
 
 
-def read_traces(crop: L.Crop, client: ReaderClient, paper: str, profile: str, caption: str = "") -> TraceReading:
+def anchored_tracks(ink: np.ndarray, frame, traces: dict) -> dict:
+    """Traces of one colour (black, grey, or a colour) from the Figure Reader's anchors (`traces`: {name: (style,
+    (col, row))}), on `ink`, the mask of that colour's pixels: solid traces first, then dashed, dash-dot and dotted,
+    each followed (`follow`) and erased once read. Where a trace starts on an erased trace (they coincided until
+    there), its earlier part is read from that covering trace and counted as `hidden`. {name: (tracks, method,
+    hidden)}."""
+    x0, x1, y0, y1 = frame
+    scale = float(x1 - x0)
+    edge = int(round(_px(EDGE, scale)))
+    lo, hi = x0 + edge, x1 - edge
+    mask = np.zeros(ink.shape, bool)
+    mask[y0 + 4:y1 - 3, lo:hi + 1] = ink[y0 + 4:y1 - 3, lo:hi + 1]
+    order = {"solid": 0, "dashed": 1, "dash-dot": 2, "dotted": 3}
+    out, read = {}, []
+    erase = int(round(_px(ERASE, scale)))
+    dotted = any(style == "dotted" for style, _ in traces.values())
+    for name, (style, anchor) in sorted(traces.items(), key=lambda kv: order[kv[1][0]]):
+        pts = follow(_without_dots(mask, _px(DOT, scale)) if dotted and style in ("dashed", "dash-dot") else mask,
+                     anchor, scale, lo, hi, style)
+        hidden = 0
+        if pts:
+            c0, r0 = pts[0]
+            for earlier in read:
+                under = dict(earlier)
+                if any(c in under and abs(under[c] - r0) <= erase + UNDER for c in (c0, c0 - 1)):
+                    # its ink was erased where it lay under the covering trace: the covering trace's points from
+                    # here back, for as long as the covering trace stays within the erase band of this trace's start
+                    before = []
+                    for c, r in reversed([p for p in earlier if p[0] < c0]):
+                        if abs(r - r0) > erase + UNDER or (before and before[-1][0] - c > 2):
+                            break
+                        before.append((c, r))
+                    before.reverse()
+                    hidden = len(before)
+                    pts = before + pts
+                    break
+            for c, r in pts[hidden:]:
+                _erase(mask, c, r)
+            read.append(pts)
+        out[name] = ([pts] if pts else [], f"anchor, {style} followed", hidden)
+    return out
+
+
+def track_traces(img: np.ndarray, gray: np.ndarray, frame, described: dict) -> tuple[dict, dict, dict]:
+    """Code's pixel work for the traces the Figure Reader described (`described`: {name: its description}): traces
+    grouped by colour (`colour_groups`), each group's pixels (a colour's tint, or the dark ink no colour claims), and
+    each trace followed from its anchor on its group's pixels. A trace without an anchor is read by its colour alone
+    when its colour is its own (the colour's long tracks), else not read. ({name: tracks}, {name: method},
+    {name: hidden points})."""
+    h, w = gray.shape
+    groups = colour_groups({n: d["rgb"] for n, d in described.items()})
+    coloured = {g: tuple(int(v) for v in np.mean([described[n]["rgb"] for n in members], axis=0))
+                for g, members in groups.items() if g != "grey"}
+    masks = X.colour_masks(img, frame, coloured, TRACE_TINT_RESIDUAL)[0] if coloured else {}
+    tracks, method, hidden = {}, {}, {}
+    for g, members in groups.items():
+        ink = masks[g] if g != "grey" else dark_ink(img, gray, frame, list(coloured.values()))
+        anchored = {}
+        for n in members:
+            a = described[n].get("anchor")
+            if a is not None:
+                anchored[n] = (described[n]["style"], (a["x"] * w, a["y"] * h))
+            elif g != "grey" and len(members) == 1:
+                tk = X.link_tracks(X.column_centres(ink, frame[0], frame[1]), max_gap=25, max_jump=4)
+                tracks[n] = [t for t in tk if t[-1][0] - t[0][0] >= X.MIN_TRACK_SPAN and len(t) >= X.MIN_TRACK_POINTS]
+                method[n] = "colour, no anchor"
+            else:
+                tracks[n], method[n] = [], "no anchor"
+        for n, (tk, how, hid) in anchored_tracks(ink, frame, anchored).items():
+            tracks[n], method[n], hidden[n] = tk, how, hid
+    return tracks, method, hidden
+
+
+def read_traces(crop: L.Crop, client: ReaderClient, paper: str, profile: str, caption: str = "",
+                inspect: bool = True) -> TraceReading:
     png, img = crop.render(L.FIRST_DPI)
     gray = img.astype(float).mean(axis=2)
     cal, status, detail = L.calibrate_crop(crop, png, gray, client, paper, profile)
@@ -164,18 +346,10 @@ def read_traces(crop: L.Crop, client: ReaderClient, paper: str, profile: str, ca
         return TraceReading(crop.name, "no_traces", "", cal.axes, desc["label_quantity"], [], len(desc["traces"]), 0,
                             list(cal.frame), cost)
     names = [f"{i}:{d['label']}" for i, d in enumerate(visible)]
-    grey = all(max(d["rgb"]) - min(d["rgb"]) < 40 for d in visible)   # black or grey traces: told apart by style
-    black = grey and len({d["style"] for d in visible}) == len(visible) > 1
-    if black:
-        tracks = X.dashed_curves(gray, cal.frame, {n: d["style"] for n, d in zip(names, visible)})
-    else:
-        coloured = {n: tuple(d["rgb"]) for n, d in zip(names, visible) if max(d["rgb"]) - min(d["rgb"]) >= 40}
-        greys = {n: d["style"] for n, d in zip(names, visible) if n not in coloured}
-        tracks = {}
-        if coloured:
-            tracks, _ = X.coloured_curves(img, cal.frame, coloured)
-        if greys:  # black or grey traces among coloured ones: the dark ink the coloured traces do not claim
-            tracks.update(grey_tracks(img, gray, cal.frame, list(coloured.values()), greys))
+    tracks, method, hidden = track_traces(img, gray, cal.frame, dict(zip(names, visible)))
+    x0, x1, y0, y1 = cal.frame
+    y_range = abs(X.to_value(cal.fits["y"][:2] + (cal.fits["y"][3],), y0)
+                  - X.to_value(cal.fits["y"][:2] + (cal.fits["y"][3],), y1))
     out = []
     for n, d in zip(names, visible):
         tk = tracks.get(n, [])
@@ -183,8 +357,72 @@ def read_traces(crop: L.Crop, client: ReaderClient, paper: str, profile: str, ca
         if tk:
             tx, vy = curve_points(tk, cal.fits)
             feats = features(to_microseconds(tx, cal.axes["x"]["title"]), vy)
+        eye = by_eye(d.get("by_eye"), cal.answer, cal.axes["x"]["title"])
         out.append({"label": d["label"], "from_this_paper": d["from_this_paper"], "rgb": d["rgb"], "style": d["style"],
-                    "n_points": sum(len(t) for t in tk), "features": feats})
+                    "n_points": sum(len(t) for t in tk), "method": method.get(n, ""), "hidden": hidden.get(n, 0),
+                    "anchor": d.get("anchor"), "features": feats, "by_eye": eye,
+                    "cross_check": cross_check(feats, eye, y_range),
+                    "pixels": [[int(c), round(float(r), 1)] for t in tk for c, r in t]})
+    if inspect:
+        cost += _inspect(crop, png, out, client, paper, profile)
+    for o in out:
+        o["use"] = use(o)
     found = sum(1 for o in out if o["features"] is not None)
     return TraceReading(crop.name, "read", "", cal.axes, desc["label_quantity"], out, len(desc["traces"]), found,
                         list(cal.frame), cost)
+
+
+def use(trace: Mapping) -> str:
+    """Which reading of a trace the figure pass uses: "measured" (code's measurement, not vetoed, with a minimum the
+    trace rises from again); "no_recovery" (code's measurement, not vetoed, with no rise after the minimum: no pullback,
+    recorded as such and not replaced); "by_eye" (code's measurement failed or was vetoed: the Figure Reader's reading,
+    tagged "figure_by_eye"); else "none"."""
+    f = trace["features"]
+    if f is not None and trace.get("inspection", {}).get("follows", True):
+        return "measured" if f["recovers_after_minimum"] else "no_recovery"
+    return "by_eye" if trace["by_eye"] is not None else "none"
+
+
+def by_eye(reading: dict | None, answer: Mapping, x_title: str) -> dict | None:
+    """The Figure Reader's own reading of a trace, on the calibration's scales (each axis's printed multiplier applied,
+    time in µs). Kept apart from code's measurement: a cross-check, and the fallback tagged "figure_by_eye"."""
+    if not reading:
+        return None
+    ym, xm = float(answer.get("y_multiplier") or 1), float(answer.get("x_multiplier") or 1)
+    t = to_microseconds(np.array([reading["t_peak"] * xm, reading["t_minimum"] * xm]), x_title)
+    peak, minimum = reading["peak"] * ym, reading["minimum"] * ym
+    return {"peak": peak, "t_peak": float(t[0]), "minimum": minimum, "t_minimum": float(t[1]),
+            "pullback": peak - minimum}
+
+
+def cross_check(feats: dict | None, eye: dict | None, y_range: float) -> dict | None:
+    """Code's measurement against the reading by eye: the gaps in peak and minimum, flagged when either is more than
+    `BY_EYE_FLAG` of the y axis's range. The flag is recorded; it changes no value."""
+    if feats is None or eye is None or not y_range:
+        return None
+    gaps = {k: abs(feats[k] - eye[k]) for k in ("peak", "minimum")}
+    return {"peak_gap": gaps["peak"], "minimum_gap": gaps["minimum"],
+            "flagged": any(g > BY_EYE_FLAG * y_range for g in gaps.values())}
+
+
+def _inspect(crop: L.Crop, png: Path, out: list, client: ReaderClient, paper: str, profile: str) -> float:
+    """Each measured trace drawn over the faded figure, shown to the Figure Reader, whose verdict can only veto it."""
+    import json
+
+    items = []
+    for i, o in enumerate(out):
+        if o["features"] is None:
+            continue
+        pj, op = crop.scratch / f"{crop.name}_trace{i}.json", crop.scratch / f"{crop.name}_trace{i}.png"
+        pj.write_text(json.dumps({"points": o["pixels"]}))
+        L.worker("faded", str(png), str(pj), str(op))
+        items.append((i, o["label"], op))
+    if not items:
+        return 0.0
+    ans, r = M.inspect_traces(client, [(label, op) for _, label, op in items], paper, profile, note=crop.name)
+    verdicts = {v["image"]: v for v in ans["overlays"]}
+    for k, (i, _, _) in enumerate(items, 1):
+        v = verdicts.get(k)
+        out[i]["inspection"] = ({"follows": bool(v["follows"]), "problem": v["problem"]} if v else
+                                {"follows": True, "problem": "no verdict"})
+    return float(r.cost)

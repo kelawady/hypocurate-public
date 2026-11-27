@@ -6,7 +6,9 @@ figure_reader`), with a strict output schema, to `FIGURE_MODEL` (Opus, owner 202
   is logarithmic; a multiplier written at the end of an axis.
 - `describe_curves`: each curve's approximate colour and line style, for curves the request names.
 
-The overlay inspection (veto only) and the reading by eye (cross-check and separate fallback) follow in A9.
+- `describe_traces`: each velocity trace's label, colour, style, whether it is the paper's own, an anchor point on it,
+  and the Figure Reader's own reading of it by eye (a cross-check and a separate fallback, never merged with code's).
+- `inspect_traces`: code's measurement of each trace drawn over the faded figure; the verdict can only veto it.
 """
 from __future__ import annotations
 
@@ -215,17 +217,33 @@ TRACES_SCHEMA = {
         "label_quantity": {"type": "string"},
         "traces": {"type": "array", "items": {
             "type": "object", "additionalProperties": False,
-            "required": ["label", "rgb", "style", "from_this_paper", "visible"],
+            "required": ["label", "rgb", "style", "from_this_paper", "visible", "anchor"],
             "properties": {"label": {"type": "string"}, "rgb": {"type": "array", "items": {"type": "integer"}},
                            "style": {"type": "string", "enum": ["solid", "dashed", "dotted", "dash-dot"]},
-                           "from_this_paper": {"type": "boolean"}, "visible": {"type": "boolean"}}}}},
+                           "from_this_paper": {"type": "boolean"}, "visible": {"type": "boolean"},
+                           "anchor": {"anyOf": [{"type": "null"}, {
+                               "type": "object", "additionalProperties": False, "required": ["x", "y"],
+                               "properties": {"x": {"type": "number"}, "y": {"type": "number"}}}]},
+                           "by_eye": {"anyOf": [{"type": "null"}, {
+                               "type": "object", "additionalProperties": False,
+                               "required": ["peak", "t_peak", "minimum", "t_minimum"],
+                               "properties": {k: {"type": "number"}
+                                              for k in ("peak", "t_peak", "minimum", "t_minimum")}}]}}}}},
 }
 
 TRACES_ASK = """This figure shows velocity traces (velocity against time). For each trace: its label as printed (in the
 legend or next to the trace: a shot or sample name, or a number such as an impact velocity or a temperature), its
 colour as an approximate RGB triple (0-255), its line style, whether it is this paper's own data, and whether you can
 see it. Then say what the labels state, as a quantity with its unit (for example "impact velocity, m/s"; use the
-caption if it says), or "sample name" if they are names."""
+caption if it says), or "sample name" if they are names.
+
+For each trace also give an anchor: one point that lies on that trace's own ink where it is clearly apart from every
+other trace (not where traces overlap or cross), as fractions of the image's width and height measured from its top
+left corner (x to the right, y downwards, each 0 to 1). Give null if there is no such point.
+
+Finally, read each trace by eye: the level it holds before its first clear dip (its peak or plateau), the lowest point
+of that first dip, and the time of each, as numbers on the axes' printed scales (before any multiplier written at the
+end of an axis). Give null if the trace has no clear dip or you cannot read it."""
 
 
 def describe_traces(client: ReaderClient, png: Path, paper: str, profile: str, caption: str = "", note: str = "",
@@ -234,3 +252,26 @@ def describe_traces(client: ReaderClient, png: Path, paper: str, profile: str, c
     cap = f"Its caption: {caption}\n\n" if caption else ""
     return _ask(client, [image(png), {"type": "text", "text": head + cap + TRACES_ASK}], TRACES_SCHEMA, paper,
                 profile, f"describe_traces {note}".strip())
+
+
+INSPECT_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["overlays"],
+    "properties": {"overlays": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False, "required": ["image", "follows", "problem"],
+        "properties": {"image": {"type": "integer"}, "follows": {"type": "boolean"}, "problem": {"type": "string"}}}}},
+}
+
+INSPECT_ASK = """Each numbered image is the same figure, faded, with code's tracing of one trace drawn over it as a thin
+magenta line; the trace it should follow is named above each image. For each image say whether the magenta line
+follows that trace everywhere it is drawn: false if any part of it runs along another trace, the legend, text, an axis
+or a grid line, or jumps between traces; give the problem in a few words (or "" when it follows). Judge only where the
+line goes; a line that covers only part of the trace can still follow it."""
+
+
+def inspect_traces(client: ReaderClient, overlays: list, paper: str, profile: str, note: str = "") -> tuple[dict, object]:
+    """`overlays`: [(trace label, overlay png)], numbered from 1 in that order."""
+    content: list = []
+    for i, (label, png) in enumerate(overlays, 1):
+        content += [{"type": "text", "text": f"Image {i}: the trace {label!r}"}, image(png)]
+    content.append({"type": "text", "text": INSPECT_ASK})
+    return _ask(client, content, INSPECT_SCHEMA, paper, profile, f"inspect_traces {note}".strip())
