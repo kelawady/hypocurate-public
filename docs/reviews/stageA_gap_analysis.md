@@ -2,7 +2,9 @@
 
 Version 2026-11-27 v1. For the owner. Diagnosis only: no code, frozen tool, plan or reported number changes; any rule
 change that follows is a separate version 2, decided by the owner. Scope: the 8 development papers (3, 7, 15, 16, 18,
-22, 27, 28); no test paper was opened. Aggregate counts and locations only; no per-record values of the human table
+22, 27, 28); section 8 adds six test papers the owner opened for diagnosis (owner, 2026-11-27; register
+`diagnosed_test_papers`). The 30 papers are now three groups: 8 development, 6 diagnosed (10, 11, 12, 13, 17, 25) and
+16 held-out test papers, which were not opened. Aggregate counts and locations only; no per-record values of the human table
 (the per-record detail is in `~/hc-work/spall/gap/`).
 
 ## 1. What was compared
@@ -220,3 +222,77 @@ paper, **R** a reader-test one.
   as the test papers were not opened for this.
 - **Paper 22** has 37 human records with both values but 18 in the human primary set and 12 in the reader's; the other
   records are not eligible under the plan (the reasons were not broken down by paper here).
+
+## 8. The six diagnosed test papers (10, 11, 12, 13, 17, 25)
+
+Owner, 2026-11-27: these six test papers were opened for diagnosis only; they are now "diagnosed test papers"
+(register `diagnosed_test_papers`), and their Stage A test results stand as reported. No model was called; the saved
+readings and the papers were used. In all six, configuration C has a record for every human record (no record is
+missing); the human records with both values were lost **before the plan** (C has no record with both values used, so
+none reached the plan's eligibility rules).
+
+**Paper 10 (8 human records with both).** C uses the stated spall strength on all 8; the strain rate is missing on all
+8 (no candidate). The paper prints no strain rate for its shots; the only source is the velocity traces of Fig. 2
+(page 4), whose unloading slopes give a strain rate by a formula. The figure pass read Fig. 2 but left its four traces
+unmatched (their labels, "1st/2nd H-charged" and "H-free", are neither a stated quantity nor a record's sample ID); a
+strain rate from a trace's slope would in any case be kept apart (decision 3). **Category: shown only in a figure (8).**
+That the curators took their values from Fig. 2 is UNVERIFIED, and so is the origin of the table's third and fourth
+experiments (480 m/s): the paper's text describes two, at 500 and 550 m/s. Example: Fig. 2, page 4.
+
+**Paper 11 (4).** Spall strength used on all 4; the strain rate is refused on all 4 by the **unit check** ("unit not
+convertible"). The paper states it per shot in Table 3 (page 6) as an "initial damage rate" in µs⁻¹, a unit the
+profile's unit table does not hold. Converted by hand, all 4 equal the human values. **Category: stated per shot;
+code refused it at the unit check (4).** Example: Table 3, row 1 (page 6).
+
+**Paper 12 (9).** Both values are missing on all 9 (no candidate for either). Neither is printed per shot. The spall
+strengths are shown only in Fig. 5a (spall strength and Hugoniot elastic limit against pre-strain), which the figure
+pass did not read (no frame found); the strain rates only in Fig. 5c (yield strength against tensile strain rate), which
+it read and left all markers unmatched. **Category: shown only in a figure (9; spall strength not read, strain rate
+unmatched).** That the curators read these two figures is UNVERIFIED. Example: Fig. 5a and 5c (page 5).
+
+**Paper 13 (29).** Spall strength used on all 29 (Table II); the strain rate is missing on all 29 (no candidate). The
+paper states the loading rate once for the whole series: "the loading rate, which varied from about (0.13-1.5)×10⁶
+s⁻¹" (abstract, page 1), and "about 10⁶/s" for the thin samples (Section III.C). The curators applied 1.3×10⁵ s⁻¹
+(the lower end) to the 25 thick-sample shots and 10⁶ s⁻¹ to the 4 thin ones. The paper also says it does "not
+interpret the normalized deceleration as strain rate". **Category: stated once for a condition or series, applied by
+the curators to every shot (29).** Example: abstract, page 1.
+
+**Paper 17 (13).** Spall strength used on all 13; the strain rate is refused on all 13 by the **unit check**: stated per
+shot in Table V (page 13) with the unit "s−1 × 10^4", a multiplier written after the unit that the unit table does not
+read. Converted by hand, all 13 equal the human values. **Category: stated per shot; refused at the unit check (13).**
+Example: Table V, row "2010 PDV 1" (page 13).
+
+**Paper 25 (12).** Spall strength used on all 12; the strain rate is refused on all 12 by the **unit check**: stated per
+shot in Table 1 (page 5) in a column headed "10⁵ s⁻¹", which the text layer gives as "105 s−1" (the caret lost); a power
+of ten without its caret is refused by the approved rule (register `powers_of_ten_need_a_caret`). Converted by hand,
+all 12 equal the human values. **Category: stated per shot; refused at the unit check (12).** Example: Table 1, shot 1
+(page 5).
+
+**Counts per category (records with both values, the six papers):**
+
+| Category | Strain rate | Spall strength |
+|---|---|---|
+| Stated once for a condition or series, applied by the curators | 29 (Paper 13) | 0 |
+| Stated per shot; code refused it at the unit check | 29 (Papers 11, 17, 25) | 0 |
+| Stated per shot; the reader missed it | 0 | 0 |
+| Shown only in a figure | 17 (Paper 10: 8, read but unmatched; Paper 12: 9, read but unmatched) | 9 (Paper 12, figure not read: no frame) |
+| Calculated from values the paper prints | 0 | 0 |
+| Calculated with a constant the paper does not print | 0 | 0 |
+| Not in the paper | 0 | 0 |
+| Undetermined | 0 (the curators' exact source for Papers 10 and 12 is UNVERIFIED) | 0 |
+
+### Causes across Paper 27 and the six, ranked by records with both values lost
+
+Records with both values in the human table: 91 (Paper 27: 16; the six: 75). A record missing both values for two
+causes is counted under each (Paper 27's FY17-17; Paper 12's nine).
+
+| Rank | Cause | Records with both values lost | Papers | What our side did |
+|---|---|---|---|---|
+| 1 | A strain rate stated once for a condition or series, applied by the curators to every shot | **30** | 13 (29), 27 (1) | Paper 13: no candidate (the reader did not carry the series range to the shots); Paper 27: not carried to a shot the paper marks "no spall" |
+| 2 | A strain rate stated per shot, refused at the unit check | **29** | 11 (4), 17 (13), 25 (12) | all 29 equal the human value once converted by hand: µs⁻¹, a multiplier after the unit, a lost caret |
+| 3 | Shown only in a figure | **17** | 10 (8), 12 (9) | traces read but unmatched (Paper 10); a plot not read and a plot read but unmatched (Paper 12) |
+| 4 | A spall strength calculated by the plain acoustic formula from printed values | **16** | 27 | two stated values for the whole material (5.5 and 6.8 GPa) dropped as a conflict (15), no candidate on a "no spall" shot (1) |
+
+All 91 were lost before the plan. With the 7 reader papers of section 7 unchanged, recovering the records of rank 2
+alone would make Papers 11, 17 and 25 informative (if their materials pass the plan's rules, UNVERIFIED), and rank 1
+Paper 13; the minimum is 10 informative papers.
