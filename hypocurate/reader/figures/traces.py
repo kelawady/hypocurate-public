@@ -403,13 +403,20 @@ def read_traces(crop: L.Crop, client: ReaderClient, paper: str, profile: str, ca
 
 
 def use(trace: Mapping) -> str:
-    """Which reading of a trace the figure pass uses: "measured" (code's measurement, not vetoed, with a minimum the
-    trace rises from again); "no_recovery" (code's measurement, not vetoed, with no rise after the minimum: no pullback,
-    recorded as such and not replaced); "by_eye" (code's measurement failed or was vetoed: the Figure Reader's reading,
-    tagged "figure_by_eye"); else "none"."""
+    """Which reading of a trace the figure pass uses:
+    - "measured": code's measurement, not vetoed, not flagged, with a minimum the trace rises from again;
+    - "no_recovery": code's measurement, not vetoed, with no rise after the minimum: no pullback, recorded as such;
+    - "flagged_not_used": code's measurement, not vetoed, but the cross-check with the reading by eye flags it: withheld,
+      and the reading by eye is not used either (the two disagree); both are kept and counted (owner, 2026-11-27);
+    - "by_eye": code's measurement failed or was vetoed: the Figure Reader's reading, tagged "figure_by_eye";
+    - else "none"."""
     f = trace["features"]
     if f is not None and trace.get("inspection", {}).get("follows", True):
-        return "measured" if f["recovers_after_minimum"] else "no_recovery"
+        if not f["recovers_after_minimum"]:
+            return "no_recovery"
+        if (trace.get("cross_check") or {}).get("flagged"):
+            return "flagged_not_used"
+        return "measured"
     return "by_eye" if trace["by_eye"] is not None else "none"
 
 

@@ -180,3 +180,14 @@ def test_the_reading_by_eye_is_scaled_and_kept_apart():
 def test_which_reading_is_used(features, inspection, eye, expected):
     trace = {"features": features, "by_eye": eye, **({"inspection": inspection} if inspection else {})}
     assert TR.use(trace) == expected
+
+
+def test_a_flagged_measurement_is_withheld_and_the_reading_by_eye_not_used_either():
+    # owner, 2026-11-27: a value the cross-check flags is withheld; like the veto, it only removes a value
+    trace = {"features": {"recovers_after_minimum": True}, "by_eye": {"pullback": 300.0},
+             "inspection": {"follows": True}, "cross_check": {"flagged": True}}
+    assert TR.use(trace) == "flagged_not_used"
+    trace["cross_check"] = {"flagged": False}
+    assert TR.use(trace) == "measured"
+    trace.update(inspection={"follows": False}, cross_check={"flagged": True})   # vetoed: the fallback as before
+    assert TR.use(trace) == "by_eye"

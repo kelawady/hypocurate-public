@@ -52,7 +52,9 @@ gives a point on it where it is clear of the others, and reads it by eye. Code:
 - when the measurement failed or was vetoed, the Figure Reader's reading by eye, under the tag `figure_by_eye`,
   ranked below measured figure values and never merged with them;
 - the reading by eye is also a cross-check: a gap of more than 5% of the axis range in the peak or the minimum flags
-  the value (recorded; it changes nothing).
+  the value, and a flagged measured value is **withheld** with the status "flagged, not used"; the reading by eye is
+  not used for it either (the two disagree), and both are kept and counted (owner, 2026-11-27, with the freeze
+  approval; like the veto, it only removes a value).
 
 **The overlay inspection.** Each measured trace is drawn as a thin line over the faded figure, one image per trace;
 the Figure Reader says whether the line follows the named trace. Its verdict can only veto.
@@ -176,9 +178,12 @@ strain rates, all 4 spall strengths).
 
 ## 7. Decisions (owner, 2026-11-27)
 
-1. **The freeze** of the figure tool as committed (fingerprint below), then the test papers' figure pass once, under
-   the same rule as the text-only reader: a test figure that breaks the code is recorded as a failure, not fixed and
-   re-read. *Asked after decisions 2-4.*
+1. **The freeze: approved,** with one change made first on the development papers only: a measured trace value the
+   cross-check flags is withheld ("flagged, not used"; section 2). The freeze includes the "figure_plain_formula" tag
+   of decision 3. Then the development figure pass is re-run once, the new fingerprint pinned, and the 22 test papers'
+   figure pass run once, under the same rule as the text-only reader: a test figure that breaks the code is recorded as
+   a failure, not fixed and re-read. Cost of $8-10 approved. The updated development numbers and the test-paper results
+   are reported together (`docs/reviews/stageA_a9_figure_pass_results.md`).
 2. **Narrowing plot matches to a series' material** (`MATERIAL_POOL`): **kept on.** It narrows the candidates and
    never assigns by itself; each value's measurement record says whether it was used.
 3. **Formulas from figure inputs:** **never a record candidate.** The derived values are computed anyway and kept

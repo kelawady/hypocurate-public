@@ -95,6 +95,16 @@ def test_by_eye_is_its_own_tag_and_no_recovery_gives_no_value():
     assert counts["use"] == {"by_eye": 1, "no_recovery": 1} and counts["vetoed"] == 1
 
 
+def test_a_flagged_trace_gives_no_value_and_is_counted():
+    recs = [record(0, "A", spall_pullback_velocity=300.0, initial_density=7.85, bulk_sound_speed=4570.0)]
+    t = trace("A", "flagged_not_used", eye={"peak": 0.7, "minimum": 0.4, "pullback": 0.3, "t_peak": 0.1,
+                                            "t_minimum": 0.4})
+    t["cross_check"] = {"peak_gap": 1.0, "minimum_gap": 60.0, "flagged": True}
+    vals, counts, plain = FP.trace_values(reading([t]), 5, recs, PROFILE, RULES)
+    assert vals == [] and plain == []
+    assert counts["use"] == {"flagged_not_used": 1} and counts["flagged"] == 1
+
+
 def test_a_trace_matching_no_record_or_two_is_unmatched():
     recs = [record(0, "A"), record(1, "B")]
     vals, counts, _ = FP.trace_values(reading([trace("C", "measured")]), 5, recs, PROFILE, RULES)
