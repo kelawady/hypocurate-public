@@ -69,3 +69,36 @@ Grain size becomes profile 1. Its results must stay **byte-identical**.
 - **Calibration** stays in MPa for grain size. For spall, the plan chose the estimated method only. If the estimated
   method depends on MPa defaults anywhere, spall reports "calibration unavailable" with the reason rather than
   borrow grain-size values.
+
+## Approval and proof (2026-11-27)
+**Approved** by the owner on condition that proof item 3, the run-11 rerun byte for byte, passes before the merge.
+The two deferred items, the stored grain-size names and the access layer's vocabularies, are on the Stage B list
+(`docs/sprint2/post_pilot_list.md`, items 12 and 13).
+
+**Proof:**
+1. **Suite and reference numbers.** The A1 tests and the statistics, reference-number, plan and register tests
+   pass, with no test weakened or removed. One assertion now lists the three transformations of the amended rule 6
+   (`tests/test_statistics.py::test_the_model_is_the_one_supported_model`). One register reference is renamed,
+   `MODEL_MIN_GRAIN_SIZES` to `MIN_DISTINCT_PREDICTOR_VALUES`, value 2. The whole suite is reported with the merge.
+2. **Plan fingerprints unchanged,** pinned in `tests/test_a1_profiles.py`:
+   - reference plan `830b5343…` and default plan `c7390f24…`, as on 3498ee0;
+   - all `pipeline/profile.py` constants equal to their pre-A1 values and types.
+3. **The run-11-shaped rerun, byte for byte.**
+   - **The run:** a fixed-plan run of Q-0010's claim on MPEA and the extracted records, on two throwaway copies of
+     the development database (`pg_dump`/`pg_restore`), every model call to the local stub.
+   - **The comparison:** dumped without row ids and times by the step-10a orchestration dump, with the code of
+     3498ee0 (before A1) and of 0883608 (A1).
+   - **The result:** the two dumps (9,348,877 bytes) are **byte-identical**, SHA-256 `bb229152…` both. They cover
+     the run, plan, tags, snapshot, sources, records, analysis sets and results, calibration, flags, stage results,
+     model calls and the shown summary.
+   - **Its pooled result:** 77 records, 13 alloys, 20 groups, 63 residual df, k = 419.73474127880974, standard error
+     62.309086460668425, p = 9.74e-7, sufficient, supported, evidence level 6. These are run 11's full-precision
+     values in the README and the final report.
+   - **Fingerprints:** plan `501f3f28…`, freeze `78314937…`.
+   - **Where it is kept:** dumps in `~/hc-work/a1-run11/dumps/`; the scratch test in `~/hc-work/a1-run11/`.
+4. **Mutation checks,** each caught:
+   - the outcome transformed twice;
+   - `descriptive_fit` returning a p-value;
+   - a grain-size value changed in the profile;
+   - analysis reading the predictor from a constant (caught after a test was added for it).
+5. **The six reference-run dumps of step 10a,** byte-identical to 3498ee0.
