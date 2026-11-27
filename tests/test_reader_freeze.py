@@ -32,3 +32,20 @@ FROZEN_FORMULA_PASS = {
 def test_the_formula_pass_is_as_frozen():
     from hypocurate.reader.freeze import formula_pass_fingerprints
     assert formula_pass_fingerprints(P.load("spall_strength")) == FROZEN_FORMULA_PASS
+
+
+# The figure tool and the figure pass (configuration C), frozen before the test papers' figures were opened (owner,
+# 2026-11-27: freeze report approved with the flagged-value change, which is included; so is the separate tag
+# "figure_plain_formula" of decision 3). No change to these may be motivated by a test paper.
+FROZEN_FIGURE_TOOL = {
+    "prompt": "7351a1c3920f40bc93ae0e9df2b1126cceaedbd4dcd1e71fbf9859d47eca9690",
+    "figure_rules": "f1b667086b95cc0887aa073b13c0e651a523582423118ddbb1c158c5a50b3b59",
+    "code": "e0d99a65d12a84d183784e5c04995531a24116ecd3fefbb29283d57a8b7735c3",
+    "formula_pass": "889de34b8f728258c0dd27a5dd49f7086af1ae13c2a63246c728bfd073676bc6",
+    "figure_tool": "1f2b3b873778ebe15062f60438038691c58911a561d1d3c0bc27556a534c2f2f"
+}
+
+
+def test_the_figure_tool_is_as_frozen():
+    from hypocurate.reader.freeze import figure_tool_fingerprints
+    assert figure_tool_fingerprints(P.load("spall_strength")) == FROZEN_FIGURE_TOOL

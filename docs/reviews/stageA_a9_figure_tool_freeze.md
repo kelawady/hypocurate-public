@@ -194,15 +194,15 @@ strain rates, all 4 spall strengths).
 4. **A veto step for plots:** **not built.** Frozen without it and reported as a known limit (section 6), here and in
    A11.
 
-## 8. Fingerprint (to be pinned on approval)
+## 8. Fingerprint (pinned)
 
 `hypocurate.reader.freeze.figure_tool_fingerprints`: the Figure Reader's requests (every schema and ask, system
-prompt, model, effort, limit), the profile's figure rules, and the code of the figure tool and the figure pass. As of
-the commit carrying decisions 2-4 (the derived values moved to their own list; the development numbers above are
-unchanged by it, since formulas from figure inputs were already off when they were produced):
+prompt, model, effort, limit), the profile's figure rules, and the code of the figure tool and the figure pass,
+including the flagged-value change and the "figure_plain_formula" tag. Pinned in `tests/test_reader_freeze.py`
+(`FROZEN_FIGURE_TOOL`) before any test paper's figure was opened:
 
 - prompt: `7351a1c3920f40bc93ae0e9df2b1126cceaedbd4dcd1e71fbf9859d47eca9690`
 - figure_rules: `f1b667086b95cc0887aa073b13c0e651a523582423118ddbb1c158c5a50b3b59`
-- code: `33aaacff8ea3a62b572fd7751471dc93a7b66108078e48c32c03a9c18043368a`
+- code: `e0d99a65d12a84d183784e5c04995531a24116ecd3fefbb29283d57a8b7735c3`
 - formula_pass: `889de34b8f728258c0dd27a5dd49f7086af1ae13c2a63246c728bfd073676bc6`
-- figure_tool: `14f38628ee6795ac4445f8bfcdbbfc51ea56a3c56ba8e59700b7f612d5bf2fdf`
+- figure_tool: `1f2b3b873778ebe15062f60438038691c58911a561d1d3c0bc27556a534c2f2f`
