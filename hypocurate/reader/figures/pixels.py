@@ -93,7 +93,8 @@ def label_positions(gray: np.ndarray, frame, left: int, right: int) -> dict:
     return {"x": xs, "y": ys}
 
 
-TICK_MIN, TICK_MAX = 3, 12   # a tick mark is a dark stub this many pixels long outside the frame
+TICK_MIN, TICK_MAX = 3, 12   # a tick mark is a stub at least TICK_MIN long, at most max(TICK_MAX, 4% of the frame)
+TICK_INK = 215               # a tick is any ink darker than this attached to the frame (ticks are often thin grey)
 
 
 def _attached_run(line: np.ndarray) -> int:
@@ -104,30 +105,42 @@ def _attached_run(line: np.ndarray) -> int:
     return int(off[0]) if off.size else int(line.size)
 
 
+def frame_level(gray: np.ndarray, frame) -> float:
+    """How dark the frame's own lines are, plus a margin: the threshold for its tick marks."""
+    x0, x1, y0, y1 = frame
+    return min(float(np.median(gray[y0:y1, x0])) + 40, 200.0)
+
+
 def tick_marks(gray: np.ndarray, frame) -> dict:
     """The tick marks on the frame's bottom and left edges, found by code: dark stubs attached to the frame and
     perpendicular to it, `TICK_MIN`-`TICK_MAX` pixels long (text below or beside the frame is not attached, so it is
     not a tick). Ticks pointing out are looked for first, then ticks pointing in. Positions in pixels (x: columns
     left to right; y: rows top to bottom), each the centre of a group of adjacent stub lines."""
     x0, x1, y0, y1 = frame
-    dark = gray < DARK
+    longest = max(TICK_MAX, int(0.04 * (y1 - y0)))
+    levels = (max(DARK, frame_level(gray, frame)), TICK_INK)   # the frame's own darkness first, then any ink
+    dark = gray < levels[0]
 
     def find(lengths, offset):
-        flags = (lengths >= TICK_MIN) & (lengths <= TICK_MAX)
+        flags = (lengths >= TICK_MIN) & (lengths <= longest)
         return [offset + (a + b - 1) / 2 for a, b in clusters(flags, 1)]
 
     def bottom(direction):
-        rows = range(y1 + 1, min(y1 + 1 + TICK_MAX + 2, dark.shape[0])) if direction > 0 else range(y1 - 1, y1 - 3 - TICK_MAX, -1)
+        rows = range(y1 + 1, min(y1 + 3 + longest, dark.shape[0])) if direction > 0 else range(y1 - 1, y1 - 3 - longest, -1)
         strip = dark[list(rows), x0 + 2:x1 - 1]
         return find(np.array([_attached_run(strip[:, c]) for c in range(strip.shape[1])]), x0 + 2)
 
     def left(direction):
-        cols = range(x0 - 1, max(x0 - 3 - TICK_MAX, -1), -1) if direction > 0 else range(x0 + 1, x0 + 3 + TICK_MAX)
+        cols = range(x0 - 1, max(x0 - 3 - longest, -1), -1) if direction > 0 else range(x0 + 1, x0 + 3 + longest)
         strip = dark[y0 + 2:y1 - 1, list(cols)]
         return find(np.array([_attached_run(strip[r, :]) for r in range(strip.shape[0])]), y0 + 2)
 
     xs = bottom(1) or bottom(-1)
     ys = left(1) or left(-1)
+    if len(xs) < 2 or len(ys) < 2:   # thin grey ticks: look again with any ink
+        dark = gray < levels[1]
+        xs = xs if len(xs) >= 2 else (bottom(1) or bottom(-1))
+        ys = ys if len(ys) >= 2 else (left(1) or left(-1))
     return {"x": xs, "y": ys}
 
 
@@ -454,3 +467,83 @@ def read_dashed(tracks: dict, styles: dict, cal: dict, requests: dict) -> dict:
             rows.append((x, None if r is None else to_value(cal["y"], r), how if r is not None else None))
         out[name] = rows
     return out
+
+
+# --- Data plots: axes, a right-hand axis, markers (A9, development papers only) ------------------------------------
+
+LIGHT_FRAME = 185   # a second try for frames drawn in light grey (spreadsheet-style plots)
+
+
+def find_plot_frame(gray: np.ndarray, dark_level: float | None = None) -> tuple[int, int, int, int]:
+    """The plot's frame in a crop of one panel: a box (two long vertical lines), or an L of a left axis and a bottom
+    axis. (x0, x1, y0, y1). Frames drawn in light grey: when the frame found at `DARK` covers less than 40% of the
+    crop's height or width (a legend box, not the frame), it is looked for again at `LIGHT_FRAME`."""
+    if dark_level is None:
+        try:
+            f = find_plot_frame(gray, DARK)
+            if f[3] - f[2] >= 0.4 * gray.shape[0] and f[1] - f[0] >= 0.4 * gray.shape[1]:
+                return f
+        except FigureError:
+            pass
+        return find_plot_frame(gray, LIGHT_FRAME)
+    dark = gray < dark_level
+    runs = [longest_run(dark[:, c]) for c in range(dark.shape[1])]
+    length = np.array([r[0] for r in runs])
+    if length.max() < 0.25 * gray.shape[0]:
+        raise FigureError("no axis line")
+    cols = np.where(length >= 0.9 * length.max())[0]
+    groups = [g for g in np.split(cols, np.where(np.diff(cols) > 3)[0] + 1)]
+    xs = [int(round(g.mean())) for g in groups]
+    left = xs[0]
+    ln, top = runs[left]
+    bottom = top + ln - 1
+    if len(xs) >= 2 and xs[-1] - left > 0.3 * gray.shape[1]:
+        return left, xs[-1], top, bottom
+    row = dark[bottom, left:]
+    right = left + longest_run(row)[0] - 1          # an L: the bottom axis runs right from the corner
+    if right - left < 0.3 * gray.shape[1]:
+        raise FigureError("no bottom axis")
+    return left, right, top, bottom
+
+
+def right_ticks(gray: np.ndarray, frame) -> list:
+    """Tick marks on the frame's right edge (a second y axis), pointing out, then in."""
+    x0, x1, y0, y1 = frame
+    dark = gray < TICK_INK
+    longest = max(TICK_MAX, int(0.04 * (y1 - y0)))
+    for cols in (range(x1 + 1, min(x1 + 3 + longest, dark.shape[1])), range(x1 - 1, x1 - 3 - longest, -1)):
+        strip = dark[y0 + 2:y1 - 1, list(cols)]
+        lengths = np.array([_attached_run(strip[r, :]) for r in range(strip.shape[0])])
+        flags = (lengths >= TICK_MIN) & (lengths <= longest)
+        found = [y0 + 2 + (a + b - 1) / 2 for a, b in clusters(flags, 1)]
+        if len(found) >= 2:
+            return found
+    return []
+
+
+def markers(img: np.ndarray, frame, max_markers: int = 200) -> list:
+    """Candidate markers inside the frame: compact blobs of non-white ink after holes are filled (hollow markers) and
+    thin strokes (lines, error bars, text) are opened away. [(col, row, area, rgb)], largest first."""
+    from scipy import ndimage as ndi
+
+    x0, x1, y0, y1 = frame
+    sub = img[y0 + 3:y1 - 2, x0 + 3:x1 - 2].astype(int)
+    ink = sub.min(axis=2) < 200
+    filled = ndi.binary_fill_holes(ink)
+    opened = ndi.binary_opening(filled, structure=np.ones((3, 3)), iterations=2)
+    labels, n = ndi.label(opened)
+    out = []
+    for i, sl in enumerate(ndi.find_objects(labels), 1):
+        if sl is None:
+            continue
+        h, w = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start
+        area = int((labels[sl] == i).sum())
+        if area < 12 or not (0.4 <= h / max(w, 1) <= 2.5) or area < 0.35 * h * w:
+            continue
+        rows, cols = np.nonzero(labels[sl] == i)
+        r, c = rows.mean() + sl[0].start, cols.mean() + sl[1].start
+        pix = sub[sl][labels[sl] == i]
+        rgb = [int(v) for v in np.median(pix, axis=0)]
+        out.append((float(c + x0 + 3), float(r + y0 + 3), area, rgb))
+    out.sort(key=lambda m: -m[2])
+    return out[:max_markers]
