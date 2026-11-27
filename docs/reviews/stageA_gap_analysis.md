@@ -233,11 +233,11 @@ none reached the plan's eligibility rules).
 
 **Paper 10 (8 human records with both).** C uses the stated spall strength on all 8; the strain rate is missing on all
 8 (no candidate). The paper prints no strain rate for its shots; the only source is the velocity traces of Fig. 2
-(page 4), whose unloading slopes give a strain rate by a formula. The figure pass read Fig. 2 but left its four traces
+(page 3), whose unloading slopes give a strain rate by a formula. The figure pass read Fig. 2 but left its four traces
 unmatched (their labels, "1st/2nd H-charged" and "H-free", are neither a stated quantity nor a record's sample ID); a
 strain rate from a trace's slope would in any case be kept apart (decision 3). **Category: shown only in a figure (8).**
 That the curators took their values from Fig. 2 is UNVERIFIED, and so is the origin of the table's third and fourth
-experiments (480 m/s): the paper's text describes two, at 500 and 550 m/s. Example: Fig. 2, page 4.
+experiments (480 m/s): the paper's text describes two, at 500 and 550 m/s. Example: Fig. 2, page 3.
 
 **Paper 11 (4).** Spall strength used on all 4; the strain rate is refused on all 4 by the **unit check** ("unit not
 convertible"). The paper states it per shot in Table 3 (page 6) as an "initial damage rate" in µs⁻¹, a unit the
@@ -248,11 +248,11 @@ code refused it at the unit check (4).** Example: Table 3, row 1 (page 6).
 strengths are shown only in Fig. 5a (spall strength and Hugoniot elastic limit against pre-strain), which the figure
 pass did not read (no frame found); the strain rates only in Fig. 5c (yield strength against tensile strain rate), which
 it read and left all markers unmatched. **Category: shown only in a figure (9; spall strength not read, strain rate
-unmatched).** That the curators read these two figures is UNVERIFIED. Example: Fig. 5a and 5c (page 5).
+unmatched).** That the curators read these two figures is UNVERIFIED. Example: Fig. 5a and 5c (page 6).
 
 **Paper 13 (29).** Spall strength used on all 29 (Table II); the strain rate is missing on all 29 (no candidate). The
 paper states the loading rate once for the whole series: "the loading rate, which varied from about (0.13-1.5)×10⁶
-s⁻¹" (abstract, page 1), and "about 10⁶/s" for the thin samples (Section III.C). The curators applied 1.3×10⁵ s⁻¹
+s⁻¹" (abstract, page 1), and "about 10⁶/s" for the thin samples (Section III.C, page 8). The curators applied 1.3×10⁵ s⁻¹
 (the lower end) to the 25 thick-sample shots and 10⁶ s⁻¹ to the 4 thin ones. The paper also says it does "not
 interpret the normalized deceleration as strain rate". **Category: stated once for a condition or series, applied by
 the curators to every shot (29).** Example: abstract, page 1.
