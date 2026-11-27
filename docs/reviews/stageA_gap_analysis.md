@@ -169,3 +169,54 @@ outputs; no model was called. Ranked by core values lost:
 - **Paper 27, 18 peak stresses:** 12 are not printed; how the curators obtained them (for example by impedance matching
   from the impact velocity) is UNVERIFIED.
 - **Paper 22, 6 core values** on the record the scorer could not pair ("Ma-1-39"; section 2).
+
+## 7. Records with both a spall strength and a strain rate, all 30 papers
+
+From data already held (the human table, configuration C's saved records and the plan's primary-set decisions,
+recomputed by the same code as A7 and A11); no test paper was opened. "Both": the record has both values (the human
+table), or both as used values (C). The last two columns: the records each paper contributes to the plan's primary set
+in the human-curated test (14 informative papers) and the reader's C test (7); **H** marks a human-test informative
+paper, **R** a reader-test one.
+
+| Paper | Set | Human: records with both | C: records with both used | Human test: primary-set records | Reader C test: primary-set records | Informative in |
+|---|---|---|---|---|---|---|
+| Paper 1 | test | 4 | 0 | 0 | 0 | — |
+| Paper 2 | test | 18 | 6 | 1 (1 record in the set, not used: its material has one strain rate) | 0 | — |
+| Paper 3 | development | 3 | 3 | 3 | 3 | H R |
+| Paper 4 | test | 0 | 0 | 0 | 0 | — |
+| Paper 5 | test | 0 | 0 | 0 | 0 | — |
+| Paper 6 | test | 0 | 0 | 0 | 0 | — |
+| Paper 7 | development | 0 | 0 | 0 | 0 | — |
+| Paper 8 | test | 0 | 0 | 0 | 0 | — |
+| Paper 9 | test | 0 | 0 | 0 | 0 | — |
+| Paper 10 | test | 8 | 0 | 8 | 0 | H |
+| Paper 11 | test | 4 | 0 | 4 | 0 | H |
+| Paper 12 | test | 9 | 0 | 9 | 0 | H |
+| Paper 13 | test | 29 | 0 | 29 | 0 | H |
+| Paper 14 | test | 5 | 5 | 5 | 5 | H R |
+| Paper 15 | development | 6 | 6 | 6 | 6 | H R |
+| Paper 16 | development | 0 | 0 | 0 | 0 | — |
+| Paper 17 | test | 13 | 0 | 13 | 0 | H |
+| Paper 18 | development | 0 | 0 | 0 | 0 | — |
+| Paper 19 | test | 0 | 0 | 0 | 0 | — |
+| Paper 20 | test | 0 | 0 | 0 | 0 | — |
+| Paper 21 | test | 0 | 0 | 0 | 0 | — |
+| Paper 22 | development | 37 | 25 | 18 | 12 | H R |
+| Paper 23 | test | 12 | 14 | 12 | 14 | H R |
+| Paper 24 | test | 15 | 15 | 15 | 15 | H R |
+| Paper 25 | test | 12 | 0 | 12 | 0 | H |
+| Paper 26 | test | 0 | 0 | 0 | 0 | — |
+| Paper 27 | development | 16 | 0 | 15 | 0 | H |
+| Paper 28 | development | 7 | 7 | 7 | 7 | H R |
+| Paper 29 | test | 0 | 0 | 0 | 0 | — |
+| Paper 30 | test | 0 | 0 | 0 | 0 | — |
+| **All 30** | | **198** | **81** | **157** (156 used) | **62** | 14 H, 7 R |
+
+- **All 7 of the reader's informative papers are among the human test's 14** (Papers 3, 14, 15, 22, 23, 24, 28). In
+  Paper 23, C has more records with both values than the human table (14 against 12).
+- **The human test's other 7 informative papers** (10, 11, 12, 13, 17, 25 and 27) have no C record with both values
+  used. One is a development paper: Paper 27 (sections 2 and 6: conflicting spall strengths, series strain rates). Six
+  are test papers (10, 11, 12, 13, 17, 25; 75 human records with both values); why C has none there was not examined,
+  as the test papers were not opened for this.
+- **Paper 22** has 37 human records with both values but 18 in the human primary set and 12 in the reader's; the other
+  records are not eligible under the plan (the reasons were not broken down by paper here).
