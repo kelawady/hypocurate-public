@@ -55,9 +55,10 @@ inputs by a plain formula ("figure_plain_formula") are not records' values and c
 The formula tool reached no strain rate and no missing spall strength, so B's eligible set equals A's. The figure tool
 added 3 eligible records and one paper; the set still has 7 informative papers against the minimum of 10. **With all
 three tools the reader's records are still not enough to test, and the answer from the human-curated records (not
-supported) is not reproduced.** Why the figures added so little is in A11 (most strain rates in these papers come from
-traces whose unloading slope the frozen figure pass does not turn into a strain rate, by the owner's decision 3, and
-from plots the reader could not match to records).
+supported) is not reproduced.** Why the figures added so little is in A11. Two counts bear on it: a strain rate from a
+trace's unloading slope by the plain formula would reach 7 development and 12 test records that have none, but those
+values are kept apart by the owner's decision 3; and 1,094 markers or traces in the test papers' figures stayed
+unmatched to any record under the matching rule.
 
 ## Sensitivity sets, human-curated records (beside the result; they never change it)
 
