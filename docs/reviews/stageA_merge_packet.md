@@ -1,0 +1,457 @@
+# Review packet: merging Stage A (the offline reader) to main
+
+Branch `stage-a-reader`, from main `552bdb6`. Prepared 2026-11-27 for the owner's review and then a second-model
+review (ChatGPT). The review is advice; the tests decide. Aggregate numbers only; no per-record values of the
+human-curated table and none of the 30 papers are in the repository or its history.
+
+## 0. What this packet covers
+
+Stage A built a self-contained paper reader (a paper and a property profile in, labelled records out), proved it
+offline on 30 spall papers, and measured what each tool adds. **Nothing in Stage A runs on the live site.** The merge
+changes the live app only in the places listed in sections 1-4; everything in section 5 is offline code that no route,
+worker job or command of the live app calls.
+
+| Touches the live app | Where | Approval | Section |
+|---|---|---|---|
+| A1: statistics and eligibility take the property profile (a safeguard) | `hypocurate/pipeline/{statistics,eligibility,profile,analysis}.py`, `hypocurate/profiles/` | owner, 2026-11-27, on condition of the byte-identical run-11 rerun (passed) | 1 |
+| The register: 29 new entries; "stage-a" and "stage-b" accepted as step names | `hypocurate/assumptions.json`, `hypocurate/assumptions.py` | owner, 2026-11-27 | 2 |
+| CLAUDE.md rules 2, 6, 12 and 14 and the threat model, amended | `CLAUDE.md` | owner, 2026-11-27 | 3 |
+| The public-copy scan and its push (C2) | `scripts/publish/` | owner, 2026-11-27 | 4 |
+| The Anthropic SDK, development extra only | `pyproject.toml`, `requirements-dev.lock` (the runtime lock is unchanged) | owner, 2026-11-27 | 4 |
+
+**Not changed:** the access layer, the agent path and its spending code, migrations (still 0001-0010), the Docker
+files, `render.yaml` and `.github/workflows/` (CLAUDE.md items 9 and 10 do not apply to this merge).
+
+## 1. A1, the safeguard change (statistics and eligibility take the profile)
+
+Described and approved in `docs/reviews/stageA_a1_safeguard_description.md`. Grain size became profile 1; the spall
+profile is profile 2 (CLAUDE.md rule 6). **Proof that grain size is unchanged** (all from that document):
+- the plan fingerprints are unchanged and pinned (`tests/test_a1_profiles.py`: reference plan `830b5343…`, default plan
+  `c7390f24…`), and every `pipeline/profile.py` constant keeps its value and type;
+- **a run-11-shaped rerun is byte-identical** with the code before A1 (3498ee0) and with A1 (0883608): two 9,348,877-
+  byte dumps of the run, plan, tags, snapshot, sources, records, analyses, calibration, flags, stage results, model
+  calls and summary, SHA-256 `bb229152…` both; its pooled result is run 11's (k = 419.73…, ± 62.31, p = 9.74e-7);
+- the six reference-run dumps of step 10a are byte-identical;
+- four mutation checks, each caught.
+
+**No file on the live path changed after 0883608** (`git log 0883608..HEAD -- hypocurate/pipeline
+hypocurate/profiles/__init__.py hypocurate/profiles/grain_size_strengthening.json` is empty), so the proof covers the
+merge head. The deferred parts (the stored grain-size names; the access layer's vocabularies) are Stage B items 12 and
+13. Appendix A has the diffs.
+
+## 2. The register
+
+- **29 entries** for every Stage A setting and decision, approved by the owner (2026-11-27; entry 22 reworded on
+  approval so that the cross-check flag withholds the value, as entry 29 states). Each applied entry names its setting,
+  pinned by value where it has one, and its regression tests (`tests/test_assumptions.py`). Drafts and the approval:
+  `docs/reviews/stageA_register_drafts.md`.
+- **Step names:** `assumptions.step_ok` also accepts "stage-a" and "stage-b" (owner's permission, 2026-11-27); the
+  build and pilot steps read as before, and the old message text is kept so no existing test changes (new test
+  `test_the_final_phase_stages_are_accepted_as_steps`).
+- **Live effect:** the /assumptions page (generated from the file) lists 249 entries instead of 220.
+- A mutation (the material-narrowing setting switched off) is caught by the register test.
+
+## 3. CLAUDE.md
+
+Rules 2 (the Reader and the Figure Reader), 6 (one model form set per property by its profile; two approved profiles),
+12 (the Stage A ledger and its $150 budget) and 14 (two fixed tools) and the threat model, as drafted in
+`docs/reviews/stageA_claude_md_drafts.md` and approved with the owner's edits.
+
+## 4. The public copy (C2) and dependencies
+
+- `scripts/publish/scan.py` takes an outside forbidden list (`~/hc-work/spall/private/forbidden.txt`), reports hits by
+  number only, refuses an unknown document, and leaves a push guard tied to the scanned commit; `public_copy.sh --push`
+  uses the owner's own GitHub sign-in (rehearsed locally; the real push is the owner's). `tests/test_publish_scan.py`
+  and the private-material guard `tests/test_no_private_material.py`.
+- `anthropic` is in the development extra only; the runtime image is unchanged until Stage B.
+
+## 5. Offline, inert on the live site: the reader and its results
+
+`hypocurate/reader/` (reader, ledger, checks, formulas, the tool loop, the figure tool and figure pass, the freeze),
+`hypocurate/offline/` (the spall plan and the offline evidence run), `hypocurate/scoring/{profile_score,reference_table,
+split}.py`, `hypocurate/profiles/spall_strength.*`. The results, each in its own review document:
+
+| Step | What | Document |
+|---|---|---|
+| A2, A5 | The spall profile; the spall plan, locked before any extraction (`94b4ecc6…`) | `stageA_spall_plan_v1.md` |
+| A6 | Text-only reader: PDF given directly; frozen (`e4ad1252…`) then the 22 test papers read once: test core P/R 0.88/0.53 | `stageA_a6_two_papers.md`, `stageA_text_only_freeze.md`, `stageA_text_only_baseline.md` |
+| A7 | The test four ways: reader insufficient (6 papers); human records sufficient, not supported (k = 0.059 ± 0.072, p = 0.21); C3 reproduced (194.73 ± 44.99) | `stageA_a7_test_three_ways.md` |
+| A8 | Formula tool (configuration B), frozen (`889de34b…`): 185 of 188 calculated test values right | `stageA_a8_formula_tool.md` |
+| — | Reading-to-reading variation (development papers) | `stageA_reading_variation.md` |
+| A9 | Figure tool, frozen (`1f2b3b87…`), the test papers' figure pass once; the diagnosis of three failures, separate | `stageA_a9_figure_tool_freeze.md`, `stageA_a9_figure_pass_results.md`, `stageA_a9_diagnosis.md` |
+| A10 | One reader with tools: built as additive passes on one reading (owner's design; no separate demonstrator) | `stageA_a8_formula_tool.md`, this packet |
+| A11 | What each tool adds, A to B to C: test core P/R 0.88/0.53 → 0.88/0.54 → 0.86/0.55; the test still insufficient with all three (62 records, 7 papers); measured against by eye (a separate version 2 run) | `stageA_a11_what_each_tool_adds.md` |
+
+**Spending:** Stage A's own ledger, $67.85 of the $150 budget, hash-chained and verified. The site's `model_call` and
+its caps are untouched. Two overruns are reported: the test figure pass cost $11.17 against $8-10 approved; Stage B item
+15 adds a hard stop per run (the version 2 run used one).
+
+**Rules kept:** every configuration frozen on the development papers before the test papers were read once; no change
+motivated by a test paper; failures recorded, not fixed and re-read; fixes found afterwards are Stage B version 2
+(items 14-16), never mixed with the Stage A numbers.
+
+## 6. Tests and the suite
+
+- **Added:** tests for the reader core and ledger, the profiles and A1, the plan and offline run, the scorer and split,
+  the formulas and tool loop, the figure tool (pixels, plots, traces, figure pass), the freezes (three pinned
+  fingerprints), the register, the scan and the private-material guard. No test was weakened, skipped or removed. The
+  test diff against main removes three lines, each replaced in place: an observation's `grain_size` attribute read as
+  `predictor` (`tests/test_influential_paper.py`), the constant `MODEL_MIN_GRAIN_SIZES` renamed
+  `MIN_DISTINCT_PREDICTOR_VALUES` (same value, 2), and the transformation assertion widened to the three of the
+  amended rule 6 (`tests/test_statistics.py::test_the_model_is_the_one_supported_model`; approved with A1).
+- **The whole suite** on head `6fa6c25` (plus this packet, documentation only), in the Codespace's environment:
+  **2871 passed, 0 failed, 0 skipped, in 47:19** (2026-11-27). The first attempt errored at setup because the database
+  container was down after a Codespace restart; it was recreated on its volume (data verified) and the suite rerun.
+- **GitHub:** the job limit is 60 minutes; the last main run (10b) took 38 minutes. The suite here has grown by about
+  280 tests since; the GitHub time is reported after the push.
+
+## 7. Deploy and revert
+
+A merge to main deploys to Render after the checks pass. Expected live change: the /assumptions page's 29 new entries;
+nothing else visible (A1 is byte-identical for grain size). Revert: revert the merge commit on main and push; no
+migration is involved, so nothing in the live database changes either way.
+
+## 8. Questions for the reviewer
+
+1. Does anything in sections 1-4 change grain-size behaviour in a way the byte-identical rerun would not show?
+2. Is any Stage A module reachable from a live route, worker job or command?
+3. Is any claim in the A6-A11 documents stronger than its numbers (in particular A11 sections 2 and 6, and the plain-
+   formula comparison in A11 section 5)?
+4. Are the freezes sound: could any test-paper result have influenced a frozen component?
+
+## Appendix A. The live-path diffs against main
+
+### `hypocurate/pipeline/statistics.py`
+
+```diff
+diff --git a/hypocurate/pipeline/statistics.py b/hypocurate/pipeline/statistics.py
+index 545047e..83ec4e2 100644
+--- a/hypocurate/pipeline/statistics.py
++++ b/hypocurate/pipeline/statistics.py
+@@ -12,7 +12,7 @@ distribution with G - 1 degrees of freedom, G the informative groups, at the pla
+ "supported" exactly when p < alpha (register 'p_threshold_comparison').
+ 
+ **Which records a fit uses** (owner, 2026-10-05, decision 7): only alloys with at least
+-`MODEL_MIN_GRAIN_SIZES` distinct grain sizes among the analysis's own records, distinct after the
++`MIN_DISTINCT_PREDICTOR_VALUES` distinct predictor values (grain sizes) among the analysis's own records, distinct after the
+ transformation by more than the numerical zero (review finding 3: 9.0 and 9.000000000000002 µm give
+ the same d^-1/2). This is the model's own condition, applied to grain sizes only; the frozen set is
+ not changed and the others are reported as "not used in this fit". **The minimums are counted on
+@@ -69,17 +69,24 @@ from typing import Iterable, Mapping, Sequence
+ import numpy as np
+ from scipy import stats
+ 
+-# The model's own alloy condition (CLAUDE.md rule 6; PRD 5.7 "which alloys can be used").
+-MODEL_MIN_GRAIN_SIZES = 2
++# The model's own alloy condition (CLAUDE.md rule 6; PRD 5.7 "which alloys can be used"): at least two distinct
++# predictor values per alloy or material, for every profile (it was MODEL_MIN_GRAIN_SIZES before A1, 2026-11-27).
++MIN_DISTINCT_PREDICTOR_VALUES = 2
+ # A quantity at most this fraction of its natural scale is numerically zero (register 'numerical_zero').
+ RELATIVE_ZERO = 1e-10
+ # Residuals at most this fraction of the largest outcome magnitude are rounding (register 'numerical_zero').
+ ARITHMETIC_ZERO = 1e-12
+ # Validity check 2: the effective number of papers at least this (owner, 2026-10-06; register 'effective_papers').
+ MIN_EFFECTIVE_PAPERS = 2.0
+-# The predictor's transformation, by the locked plan's code (register
+-# 'grain_size_transformation_at_analysis').
+-TRANSFORMATIONS = MappingProxyType({"inverse_square_root": lambda d: d ** -0.5})
++# The predictor's and the outcome's transformations, by name (register 'grain_size_transformation_at_analysis';
++# CLAUDE.md rule 6: the fixed list identity, log10, inverse square root; A1, 2026-11-27). The grain-size profile uses
++# inverse_square_root on the predictor and identity on the outcome; the spall profile log10 on both.
++TRANSFORMATIONS = MappingProxyType({"inverse_square_root": lambda d: d ** -0.5,
++                                    "log10": lambda v: math.log10(v),
++                                    "identity": lambda v: v})
++# Transformations that need a positive value.
++POSITIVE_ONLY = frozenset({"inverse_square_root", "log10"})
++DESCRIPTIVE_LABEL = "descriptive; not the plan's test"
+ 
+ # Wording (CLAUDE.md rule 13: outcomes are stated "in the sources searched").
+ VERDICT_WORDING = MappingProxyType({
+@@ -149,7 +156,7 @@ class Observation:
+     identity: str  # stable identity: the sort key, never a database id
+     alloy: str
+     group: str
+-    grain_size: float  # µm
++    predictor: float  # in the profile's unit (grain size in µm; strain rate in s⁻¹)
+     outcome: float
+ 
+ 
+@@ -199,24 +206,30 @@ class Design:
+         return None
+ 
+ 
+-def design(observations: Iterable[Observation], transformation: str) -> Design:
+-    """The fit's records: alloys with at least two distinct grain sizes among these records."""
++def design(observations: Iterable[Observation], transformation: str,
++           outcome_transformation: str = "identity") -> Design:
++    """The fit's records: alloys with at least two distinct predictor values among these records. The predictor
++    and the outcome are transformed by name (the outcome is untransformed unless the profile says otherwise)."""
+     obs = sorted(observations, key=lambda o: o.identity)
+     if len({o.identity for o in obs}) != len(obs):
+         raise StatisticsError("two records share one stable identity")
+     transform = TRANSFORMATIONS[transformation]
++    outcome_of = TRANSFORMATIONS[outcome_transformation]
++    positive_outcome = outcome_transformation in POSITIVE_ONLY
+     values: dict[str, list] = {}
+     for o in obs:
+-        if not (math.isfinite(o.grain_size) and o.grain_size > 0 and math.isfinite(o.outcome)):
+-            raise StatisticsError("a record in a frozen set has no finite positive grain size or finite outcome")
+-        values.setdefault(o.alloy, []).append(transform(o.grain_size))
+-    used_alloys = sorted(a for a, v in values.items() if has_contrast(v))  # MODEL_MIN_GRAIN_SIZES = 2
++        if not (math.isfinite(o.predictor) and o.predictor > 0 and math.isfinite(o.outcome)):
++            raise StatisticsError("a record in a frozen set has no finite positive predictor or finite outcome")
++        if positive_outcome and not o.outcome > 0:
++            raise StatisticsError("a record in a frozen set has no positive outcome for its transformation")
++        values.setdefault(o.alloy, []).append(transform(o.predictor))
++    used_alloys = sorted(a for a, v in values.items() if has_contrast(v))  # MIN_DISTINCT_PREDICTOR_VALUES = 2
+     keep = set(used_alloys)
+     used = [o for o in obs if o.alloy in keep]
+     groups = sorted({o.group for o in used})
+     alloy_index = {a: i for i, a in enumerate(used_alloys)}
+     group_index = {g: i for i, g in enumerate(groups)}
+-    x = np.array([transform(o.grain_size) for o in used], dtype=float)
++    x = np.array([transform(o.predictor) for o in used], dtype=float)
+     alloy = np.array([alloy_index[o.alloy] for o in used], dtype=int)
+     informative: set = set()
+     effective, largest = 0.0, None
+@@ -229,7 +242,7 @@ def design(observations: Iterable[Observation], transformation: str) -> Design:
+         if total > 0:
+             effective, largest = total ** 2 / float(info @ info), float(info.max()) / total
+     return Design(
+-        x=x, y=np.array([o.outcome for o in used], dtype=float), alloy=alloy,
++        x=x, y=np.array([outcome_of(o.outcome) for o in used], dtype=float), alloy=alloy,
+         group=np.array([group_index[o.group] for o in used], dtype=int),
+         n_alloys=len(used_alloys), n_groups=len(groups), n_records_in_set=len(obs),
+         n_alloys_not_used=len(values) - len(used_alloys), n_groups_informative=len(informative),
+@@ -256,7 +269,7 @@ def slope_information(items: Iterable[tuple], transformation: str) -> dict[str,
+     values: dict[str, list] = {}
+     for _, alloy, _, d in rows:
+         if not (math.isfinite(d) and d > 0):
+-            raise StatisticsError("a record has no finite positive grain size")
++            raise StatisticsError("a record has no finite positive predictor")
+         values.setdefault(alloy, []).append(transform(d))
+     used_alloys = sorted(a for a, v in values.items() if has_contrast(v))
+     keep = set(used_alloys)
+@@ -335,7 +348,7 @@ def fit(d: Design) -> Fit | None:
+     yd = demeaned(d.y, d.alloy, d.n_alloys)
+     sxx = float(xd @ xd)
+     if not (math.isfinite(sxx) and sxx > 0):  # excluded by the alloy rule; never divide by it
+-        raise StatisticsError("the transformed grain sizes have no variation within any alloy")
++        raise StatisticsError("the transformed predictor has no variation within any alloy")
+     k = float(xd @ yd) / sxx
+     if not math.isfinite(k):
+         raise StatisticsError("the coefficient is not finite")
+@@ -474,3 +487,21 @@ def analyses_of(plan: Mapping, sets: Mapping[str, Sequence[int]], sources: Mappi
+     for key in plan["sensitivity_analyses"]:
+         out.append((f"sensitivity:{key}", "sensitivity", key, None))
+     return out
++
++
++def descriptive_fit(observations: Iterable[Observation], transformation: str,
++                    outcome_transformation: str = "identity") -> dict:
++    """The plan-free descriptive comparison (C3; the 'without the plan' runs; owner, 2026-11-27): the same model and
++    the same fit as the plan's test (`design`, `fit`, unchanged) on whatever records it is given, reported as the
++    coefficient, its cluster-robust standard error and the counts. Labelled `DESCRIPTIVE_LABEL`. It is not the plan's
++    test: no p-value, no minimums, no verdict and no evidence level are returned, and it never changes a verdict."""
++    d = design(observations, transformation, outcome_transformation)
++    f = fit(d)
++    return {"label": DESCRIPTIVE_LABEL,
++            "n_records_given": d.n_records_in_set, "n_records_used": d.n, "n_alloys_used": d.n_alloys,
++            "n_alloys_not_used": d.n_alloys_not_used, "n_groups": d.n_groups,
++            "n_groups_informative": d.n_groups_informative, "resid_df": d.resid_df,
++            "estimate": None if f is None else f.estimate,
++            "std_error": None if f is None else f.std_error,
++            "no_uncertainty_because": None if f is None else f.reason,
++            "transformations": {"predictor": transformation, "outcome": outcome_transformation}}
+```
+
+### `hypocurate/pipeline/eligibility.py`
+
+```diff
+diff --git a/hypocurate/pipeline/eligibility.py b/hypocurate/pipeline/eligibility.py
+index bda86c2..ad3a599 100644
+--- a/hypocurate/pipeline/eligibility.py
++++ b/hypocurate/pipeline/eligibility.py
+@@ -72,8 +72,9 @@ INFLUENCE_RULE = "most_influential_paper"
+ # a dataset or a batch, and its share is of within-alloy grain-size contrast, not necessarily the group
+ # whose removal changes the slope most. The internal key and rule keep their names.
+ INFLUENCE_DISPLAY_NAME = "without the group with the largest share of slope information"
+-# Sprint 1 supports one model (CLAUDE.md rule 6): its outcome is yield strength. Plan validation
+-# refuses any other (re-check finding 2b; register 'supported_outcomes').
++# The outcomes the web pipeline runs (CLAUDE.md rule 6): yield strength, the grain-size profile's. A fixed list, not
++# read from the profile: decision code reads its settings from the locked plan only, and this list guards plan
++# validation (re-check finding 2b; register 'supported_outcomes'). The spall profile runs offline in Stage A.
+ SUPPORTED_OUTCOMES = ("yield_strength",)
+ FLAG_STAGE_RULES = ("identity_unresolved", "conflict_unresolved", "duplicate_counted_once")
+ 
+@@ -279,8 +280,8 @@ def _excluded(rec: Mapping, st: Settings) -> bool:
+     for items in st.exclusions:
+         e = dict(items)
+         lo, hi = e.get("min", -math.inf), e.get("max", math.inf)
+-        if e["rule"] == "grain_size_range":
+-            g = rec["values"].get("grain_size")
++        if e["rule"] == "grain_size_range":  # the stored rule name; it bounds the plan's predictor
++            g = rec["values"].get(st.predictor)
+             if g is not None and not lo <= g <= hi:
+                 return True
+         elif e["rule"] == "temperature_range":
+```
+
+### `hypocurate/pipeline/profile.py`
+
+```diff
+diff --git a/hypocurate/pipeline/profile.py b/hypocurate/pipeline/profile.py
+index e07a7e5..16472c8 100644
+--- a/hypocurate/pipeline/profile.py
++++ b/hypocurate/pipeline/profile.py
+@@ -16,39 +16,49 @@ from __future__ import annotations
+ from types import MappingProxyType
+ from typing import Mapping
+ 
++from hypocurate import profiles as _profiles
+ from hypocurate.sources.normalize import SAME_ALLOY_DECIMALS
+ 
+-PROFILE_NAME = "grain_size_strengthening"
+-PROFILE_VERSION = 2  # 2: the calibration defaults (step 7)
++# Since A1 (owner, 2026-11-27) the property's settings are the grain-size profile's
++# (`hypocurate/profiles/grain_size_strengthening.json`), read here under the names the code and the register have
++# always used, with the same values. What the profile format does not hold (sources, survivor order, tags, the
++# sensitivity sets' names) stays below as this profile's app settings.
++GRAIN = _profiles.load("grain_size_strengthening")
++_T = GRAIN["test"]
++_RULES = {r["rule"]: r for r in GRAIN["eligibility"]}
++_UNIT = {f["name"]: f["unit"] for f in GRAIN["fields"]}
++
++PROFILE_NAME = GRAIN["profile"]
++PROFILE_VERSION = GRAIN["version"]  # 2: the calibration defaults (step 7)
+ 
+ # --- Variables and the supported model (PRD 5.7) ---------------------------------------
+-OUTCOME = ("yield_strength", "MPa")
+-PREDICTOR = ("grain_size", "µm")
+-TRANSFORMATION = "inverse_square_root"
+-MODEL = "hall_petch_alloy_intercepts"
+-ALPHA = 0.05  # one-sided test of k > 0 (register 'significance_threshold'; p < alpha)
++OUTCOME = (_T["outcome"]["field"], _UNIT[_T["outcome"]["field"]])
++PREDICTOR = (_T["predictor"]["field"], _UNIT[_T["predictor"]["field"]])
++TRANSFORMATION = _T["predictor"]["transformation"]
++MODEL = _T["model"]
++ALPHA = _T["alpha"]  # one-sided test of k > 0 (register 'significance_threshold'; p < alpha)
+ FIELDS_TO_EXTRACT = ("composition", "grain_size", "yield_strength", "ultimate_tensile_strength", "test_type",
+                      "test_temperature", "test_temperature_band", "phase_class", "microstructure")
+ 
+ # --- Scope -------------------------------------------------------------------------------
+ ALLOY_CLASSES = ("multi-principal-element (high-entropy) alloy",)
+-PERMITTED_TEST_TYPES = ("tension",)  # register 'permitted_test_types' (owner, 2026-10-05)
++PERMITTED_TEST_TYPES = tuple(_RULES["allowed_values"]["values"])  # register 'permitted_test_types' (owner, 2026-10-05)
+ TEMPERATURE_BANDS = ("room temperature",)
+-ROOM_TEMPERATURE_C = (20.0, 25.0)  # register 'room_temperature_scope': reported 20 to 25 °C
++ROOM_TEMPERATURE_C = (_RULES["band"]["low"], _RULES["band"]["high"])  # register 'room_temperature_scope': 20 to 25 °C
+ PHASE_CLASSES = ("FCC",)
+ # Single phase (register 'fcc_microstructure_scope'): the microstructure is exactly the phase
+ # class ("FCC"), not the phase column.
+ SINGLE_PHASE = "required"
+ 
+ # --- Exclusion rule from the menu (PRD 5.2) ----------------------------------------------
+-GRAIN_SIZE_FLOOR_UM = 0.1  # register 'grain_size_floor': exclude below 0.1 µm
++GRAIN_SIZE_FLOOR_UM = _RULES["floor"]["minimum"]  # register 'grain_size_floor': exclude below 0.1 µm
+ 
+ # --- Eligibility and duplicates (PRD 5.3) ------------------------------------------------
+-MIN_GRAIN_SIZES_PER_ALLOY = 2  # register 'alloy_eligibility'
++MIN_GRAIN_SIZES_PER_ALLOY = _T["min_distinct_predictor_values"]  # register 'alloy_eligibility'
+ SAME_ALLOY_DECIMALS_DEFAULT = SAME_ALLOY_DECIMALS  # register 'same_alloy_rule': 0.1 at.%
+ # Register 'values_disagree_tolerance': |a - b| / min(|a|, |b|). A matching tolerance for
+ # grain size, a duplicate-or-conflict threshold for yield strength.
+-DUPLICATE_TOLERANCE = 0.02
++DUPLICATE_TOLERANCE = GRAIN["scoring"]["tolerance_relative"]
+ # Register 'duplicate_survivor_rule', rule 2: the fixed source order.
+ SURVIVOR_SOURCE_ORDER = ("mpea", "tamu_fcc", "controlled_duplicates")
+ # Register 'assigned_value_statuses': the statuses whose values the default plan accepts.
+@@ -66,22 +76,25 @@ PILOT_SOURCES = MappingProxyType({"extracted_pilot": "paper"})
+ PILOT_REREPORT_SURVIVOR = "compilation"
+ 
+ # --- Data sufficiency (PRD 5.8; register 'fixed_minimums', 'sufficiency_options') ---------
+-SUFFICIENCY_OPTION = "fixed_minimum"
+-FIXED_MINIMUMS = MappingProxyType({"min_records": 30, "min_alloys": 5, "min_groups": 10, "min_resid_df": 10})
++SUFFICIENCY_OPTION = _T["sufficiency"]["option"]
++_M = _T["sufficiency"]["minimums"]  # the profile format says materials; this app's plans say alloys
++FIXED_MINIMUMS = MappingProxyType({"min_records": _M["min_records"], "min_alloys": _M["min_materials"],
++                                   "min_groups": _M["min_groups"], "min_resid_df": _M["min_resid_df"]})
+ 
+ # --- Calibration on generated data (PRD 5.10; owner, 2026-10-05; step 7) ----------------
+ # Reported both ways, each method fixed at the rules lock (register 'calibration_both_ways'):
+ # 'fixed' uses the scatter and per-paper shift below (PRD 5.10's illustrative values, register
+ # 'calibration_simulation'); 'estimated' estimates them by code from the frozen residuals with
+ # Henderson's method III (register 'calibration_noise_levels'). A flag, never a gate.
+-CALIBRATION_METHODS = ("fixed", "estimated")
+-CALIBRATION_SIMULATIONS = 2000  # per simulated world
+-CALIBRATION_SCATTER_MPA = 60.0  # per record, fixed method
+-CALIBRATION_SHIFT_MPA = 40.0  # per group (paper), fixed method
+-CALIBRATION_ESTIMATION = "henderson_iii"
++_C = _T["calibration"]
++CALIBRATION_METHODS = tuple(_C["methods"])
++CALIBRATION_SIMULATIONS = _C["simulations"]  # per simulated world
++CALIBRATION_SCATTER_MPA = _C["scatter"]  # per record, fixed method
++CALIBRATION_SHIFT_MPA = _C["shift"]  # per group (paper), fixed method
++CALIBRATION_ESTIMATION = _C["estimation"]
+ # The smallest effect that matters (register 'smallest_effect'): a query setting, in MPa·µm^0.5.
+ # The effect world of the calibration and the estimated power use it.
+-SMALLEST_EFFECT = 150.0
++SMALLEST_EFFECT = _C["smallest_effect"]
+ 
+ # --- Sensitivity analyses (owner, 2026-10-05; register 'sensitivity_one_change') ---------
+ # Each differs from the primary set in exactly one named respect; descriptive only, never
+```
+
+### `hypocurate/pipeline/analysis.py`
+
+```diff
+diff --git a/hypocurate/pipeline/analysis.py b/hypocurate/pipeline/analysis.py
+index a3def2f..34cbbdb 100644
+--- a/hypocurate/pipeline/analysis.py
++++ b/hypocurate/pipeline/analysis.py
+@@ -60,14 +60,15 @@ def observations(records: list[Mapping], plan: Mapping, set_key: str) -> list[st
+     without_group = sum(el.group(r, settings) is None for r in records)
+     if without_group:
+         raise RecordsWithoutGroup(without_group)
++    predictor = plan["variables"]["predictor"]["field"]  # the profile's predictor, as the locked plan names it
+     out = []
+     for r in records:
+         group = el.group(r, settings)
+         alloy = el.alloy(r, settings.decimals)
+-        if alloy is None or r["grain_size"] is None or r["outcome"] is None:
+-            raise st.StatisticsError("a record in a frozen set lacks its composition, grain size or outcome")
++        if alloy is None or r[predictor] is None or r["outcome"] is None:
++            raise st.StatisticsError("a record in a frozen set lacks its composition, predictor or outcome")
+         out.append(st.Observation(record_identity(r["version_fingerprint"], r["origin"], r["item_index"]),
+-                                  alloy, group, r["grain_size"], r["outcome"]))
++                                  alloy, group, r[predictor], r["outcome"]))
+     return out
+ 
+ 
+```
+
+### `hypocurate/assumptions.py`
+
+```diff
+diff --git a/hypocurate/assumptions.py b/hypocurate/assumptions.py
+index 1ca511c..4d57898 100644
+--- a/hypocurate/assumptions.py
++++ b/hypocurate/assumptions.py
+@@ -60,11 +60,14 @@ BUILD_STEPS = range(5, 13)  # PRD 15, steps still to come
+ # Sprint 2's pilot (owner, 2026-10-22): its entries name the pilot as their step; BUILD_STEPS is unchanged, so no
+ # Sprint 1 entry is read differently.
+ PILOT_STEPS = ("pilot-2",)
+-STEP_RULE = "a build step from 5 to 12, or the pilot step 'pilot-2'"
++# The final phase (owner, 2026-11-27): its two stages may be named as steps.
++STAGE_STEPS = ("stage-a", "stage-b")
++STEP_RULE = "a build step from 5 to 12, or the pilot step 'pilot-2', or a final-phase stage 'stage-a' or 'stage-b'"
+ 
+ 
+ def step_ok(step: Any) -> bool:
+-    return (isinstance(step, int) and not isinstance(step, bool) and step in BUILD_STEPS) or step in PILOT_STEPS
++    return ((isinstance(step, int) and not isinstance(step, bool) and step in BUILD_STEPS) or step in PILOT_STEPS
++            or step in STAGE_STEPS)
+ 
+ FIELDS = {"key", "name", "state", "statement", "value", "category", "affects", "reason", "evidence",
+           "decided", "expert_review", "sensitivity", "applied", "tests", "history", "notes"}
+```
