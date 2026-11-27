@@ -135,12 +135,15 @@ def tick_marks(gray: np.ndarray, frame) -> dict:
         strip = dark[y0 + 2:y1 - 1, list(cols)]
         return find(np.array([_attached_run(strip[r, :]) for r in range(strip.shape[0])]), y0 + 2)
 
-    xs = bottom(1) or bottom(-1)
-    ys = left(1) or left(-1)
+    def best(side):  # a direction counts only with at least two ticks
+        out_, in_ = side(1), side(-1)
+        return out_ if len(out_) >= 2 else (in_ if len(in_) >= 2 else max(out_, in_, key=len))
+
+    xs, ys = best(bottom), best(left)
     if len(xs) < 2 or len(ys) < 2:   # thin grey ticks: look again with any ink
         dark = gray < levels[1]
-        xs = xs if len(xs) >= 2 else (bottom(1) or bottom(-1))
-        ys = ys if len(ys) >= 2 else (left(1) or left(-1))
+        xs = xs if len(xs) >= 2 else best(bottom)
+        ys = ys if len(ys) >= 2 else best(left)
     return {"x": xs, "y": ys}
 
 
@@ -547,3 +550,44 @@ def markers(img: np.ndarray, frame, max_markers: int = 200) -> list:
         out.append((float(c + x0 + 3), float(r + y0 + 3), area, rgb))
     out.sort(key=lambda m: -m[2])
     return out[:max_markers]
+
+
+def tick_candidates(gray: np.ndarray, frame) -> dict:
+    """Every tick candidate on the bottom, left and right edges: pointing out and in, at the frame's darkness and at
+    any ink, merged (candidates within 2 px are one). The Figure Reader then says which carry a printed value."""
+    x0, x1, y0, y1 = frame
+    longest = max(TICK_MAX, int(0.04 * (y1 - y0)))
+    out = {"x": [], "y": [], "y2": []}
+    for level in (max(DARK, frame_level(gray, frame)), TICK_INK):
+        dark = gray < level
+        for direction in (1, -1):
+            rows = (range(y1 + 1, min(y1 + 3 + longest, dark.shape[0])) if direction > 0
+                    else range(y1 - 1, y1 - 3 - longest, -1))
+            strip = dark[list(rows), x0 + 2:x1 - 1]
+            lengths = np.array([_attached_run(strip[:, c]) for c in range(strip.shape[1])])
+            out["x"] += [x0 + 2 + (a + b - 1) / 2 for a, b in clusters((lengths >= TICK_MIN) & (lengths <= longest), 1)]
+            for key, cols in (("y", range(x0 - 1, max(x0 - 3 - longest, -1), -1) if direction > 0
+                               else range(x0 + 1, x0 + 3 + longest)),
+                              ("y2", range(x1 + 1, min(x1 + 3 + longest, dark.shape[1])) if direction > 0
+                               else range(x1 - 1, x1 - 3 - longest, -1))):
+                strip = dark[y0 + 2:y1 - 1, list(cols)]
+                lengths = np.array([_attached_run(strip[r, :]) for r in range(strip.shape[0])])
+                out[key] += [y0 + 2 + (a + b - 1) / 2
+                             for a, b in clusters((lengths >= TICK_MIN) & (lengths <= longest), 1)]
+    for key in out:
+        merged = []
+        for v in sorted(out[key]):
+            if merged and v - merged[-1] <= 2:
+                continue
+            merged.append(v)
+        out[key] = merged
+    return out
+
+
+def snap(position_px: float, candidates: list, mark: int | None, extent: float) -> float | None:
+    """A printed label's tick: its numbered mark if that mark lies within 3% of the stated position, else the nearest
+    candidate within 1.5%, else None (the label is not used). `extent`: the image's width (x) or height (y)."""
+    if mark is not None and 0 <= mark < len(candidates) and abs(candidates[mark] - position_px) <= 0.03 * extent:
+        return candidates[mark]
+    near = [c for c in candidates if abs(c - position_px) <= 0.015 * extent]
+    return min(near, key=lambda c: abs(c - position_px)) if near else None

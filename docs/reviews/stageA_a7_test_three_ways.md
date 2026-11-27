@@ -79,6 +79,18 @@ records, all at 20 °C, in two materials.
 **Mg-Mg95:**
 - The 3 records at 8×10⁴ s⁻¹ are where the paper writes a range, "8–9×10⁴", and the table gives its lower end.
 
+**Paper 22 contradicts itself on Al-t-40** (found by the figure tool in development, 2026-11-27; descriptive only):
+- **Table II prints its spall strength as 0.38 GPa,** checked on the rendered table. The human table and the reader
+  copy it faithfully.
+- **The paper's Fig. 5 puts the same shot elsewhere.** Its marker labelled "4.8 GPa", at about 8.5×10⁵ s⁻¹, sits at
+  about **1.38 GPa**, in line with the other aluminium shots.
+- **Probably a misprint, but UNVERIFIED:** the figure suggests the table's 0.38 is a misprint for 1.38. The paper does
+  not say which is right.
+
+The record is the high-rate, low-strength point described above. The locked plan, the verdict and the human-curated
+records stay as they are. The same figure confirms Al-t-50 at about 2.0×10⁵ s⁻¹ and 0.91 GPa, as Table II says, which
+supports reading the human table's 3.3×10⁴ s⁻¹ for that shot as a transcription error.
+
 **So:** in both materials the human-curated strain rates are largely one nominal value entered for many shots, and
 one high-rate, low-strength record sits at the edge of the aluminium's range. Without the paper, k = 0.146 ± 0.029
 (the `without_most_influential_paper` and `drop_explosively_driven` sets). The record-by-record listing (labels,

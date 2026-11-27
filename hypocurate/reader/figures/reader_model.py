@@ -43,8 +43,11 @@ def _ask(client: ReaderClient, content: list, schema: dict, paper: str, profile:
 
 
 def _pairs() -> dict:
-    return {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["mark", "value"],
-                                       "properties": {"mark": {"type": "integer"}, "value": {"type": "number"}}}}
+    return {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                                       "required": ["mark", "value", "position"],
+                                       "properties": {"mark": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+                                                      "value": {"type": "number"},
+                                                      "position": {"type": "number"}}}}
 
 
 TICKS_SCHEMA = {
@@ -63,8 +66,9 @@ second y axis on the right, orange lines numbered 201, 202 … inside the right 
 marks with a printed number beside them; others are not ticks (for example a curve touching the frame, or a minor
 tick without a number). For an axis the figure does not have, give an empty list, false, 1 and an empty title.
 
-For each axis, list the candidates that sit at a tick mark with a printed number, and the number printed there, as
-the axis shows it (for a label like 10⁻² give 0.01). Leave out candidates that are not at a numbered tick. Say whether
+For each axis, list every printed tick label: the number printed (as the axis shows it; for a label like 10⁻² give
+0.01), the candidate mark it sits on (its number, or null if no candidate is at it), and where the tick is, as a
+fraction of the image's width (x axis) or height (y axes, measured from the top). Leave out candidates that are not at a numbered tick. Say whether
 the axis is logarithmic. If the axis shows a multiplier (such as "×10³" at its end), give it; otherwise 1. Give each
 axis's title as printed."""
 
@@ -92,6 +96,30 @@ def describe_curves(client: ReaderClient, png: Path, curves: list, paper: str, p
            "style, and whether you can see it at all:\n" + "\n".join(f"- {c['name']}: {c['line']}" for c in curves))
     return _ask(client, [image(png), {"type": "text", "text": ask}], CURVES_SCHEMA, paper, profile,
                 f"describe_curves {note}".strip())
+
+
+def apply_snapped(answer: Mapping, candidates: Mapping, width: int, height: int) -> dict:
+    """{axis: (positions, values)}: each printed label's tick, checked against code's candidates by `pixels.snap`
+    (multipliers applied): a tick mark, or, when none is near, the centre of the printed label that code found (labels
+    are centred on their ticks). A label that snaps to neither is dropped."""
+    from hypocurate.reader.figures import pixels as X
+
+    out = {}
+    for axis, base, extent in (("x", 1, width), ("y", 101, height), ("y2", 201, height)):
+        ps, vs = [], []
+        mult = answer.get(f"{axis}_multiplier", 1) or 1
+        for p in answer.get(axis, []):
+            # the marks were drawn on a twice-enlarged image, but positions are fractions: scale to this image
+            pos = p["position"] * extent
+            mark = None if p.get("mark") is None else p["mark"] - base
+            at = X.snap(pos, candidates.get(axis, []), mark, extent)
+            if at is None:  # no tick mark near the label: the centre of the printed label, found by code
+                at = X.snap(pos, candidates.get(f"{axis}_labels", []), None, extent)
+            if at is not None:
+                ps.append(at)
+                vs.append(p["value"] * mult)
+        out[axis] = (ps, vs)
+    return out
 
 
 def apply_ticks(answer: Mapping, candidates: Mapping) -> tuple[list, list, list, list]:
@@ -149,8 +177,9 @@ MARKERS_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["series"],
     "properties": {"series": {"type": "array", "items": {
         "type": "object", "additionalProperties": False,
-        "required": ["name", "axis", "marker", "markers", "labels", "uncircled_markers"],
-        "properties": {"name": {"type": "string"}, "axis": {"type": "string", "enum": ["left", "right"]},
+        "required": ["name", "from_this_paper", "axis", "marker", "markers", "labels", "uncircled_markers"],
+        "properties": {"name": {"type": "string"}, "from_this_paper": {"type": "boolean"},
+                       "axis": {"type": "string", "enum": ["left", "right"]},
                        "marker": {"type": "string"},
                        "markers": {"type": "array", "items": {"type": "integer"}},
                        "labels": {"type": "array", "items": {
@@ -162,14 +191,19 @@ MARKERS_SCHEMA = {
 MARKERS_ASK = """Code has circled and numbered in green every compact blob it found inside this plot's frame. Some are
 data markers; others are not (a legend symbol, a letter, a blob where lines cross).
 
-For each data series in the plot (its name from the legend, or a short description if it has none): which y axis it
+For each data series in the plot (its name from the legend, or a short description if it has none): whether it is
+this paper's own data (false when the legend or caption credits it to other work, such as "Chen et al." or a
+reference number), which y axis it
 belongs to (left, or right for a second axis), what its marker looks like, the numbers of the circled blobs that are
 its data markers (not its legend symbol), any label printed next to a marker (for example a sample name or "0.58 µs"),
 given with that marker's number, and how many of its data markers code did not circle. Leave out numbers that are not
 data markers."""
 
 
-def identify_markers(client: ReaderClient, numbered_png: Path, paper: str, profile: str,
-                     note: str = "") -> tuple[dict, object]:
-    return _ask(client, [image(numbered_png), {"type": "text", "text": MARKERS_ASK}], MARKERS_SCHEMA, paper, profile,
-                f"identify_markers {note}".strip())
+def identify_markers(client: ReaderClient, numbered_png: Path, paper: str, profile: str, note: str = "",
+                     paper_head: str = "") -> tuple[dict, object]:
+    """`paper_head`: the first lines of the paper's first page (its title and authors), so that a series credited to
+    the paper's own authors is not taken for other work."""
+    head = (f"The figure is from the paper whose first page begins:\n{paper_head}\n\n" if paper_head else "")
+    return _ask(client, [image(numbered_png), {"type": "text", "text": head + MARKERS_ASK}], MARKERS_SCHEMA, paper,
+                profile, f"identify_markers {note}".strip())

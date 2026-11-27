@@ -23,6 +23,13 @@
     {
       "field": "spall_strength",
       "words": [
+        "spall",
+        "gpa"
+      ]
+    },
+    {
+      "field": "spall_strength",
+      "words": [
         "σsp"
       ]
     },

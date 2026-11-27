@@ -85,6 +85,16 @@ def _value(axis, px):
     return X.to_value((a, b, log), px)
 
 
+def paper_head(pdf: Path, chars: int = 500) -> str:
+    """The first characters of the paper's first page (title and authors), from its text layer."""
+    import os
+
+    done = subprocess.run([PARSE_PYTHON, "-I", str(Path(__file__).resolve().parents[1] / "pdf_worker.py"), "text",
+                           str(pdf)], capture_output=True, check=True, env={**os.environ})
+    first = json.loads(done.stdout)["pages"][0]["text"]
+    return " ".join(first.split())[:chars]
+
+
 def read_plot(crop: Crop, client: ReaderClient, paper: str, profile: str) -> PlotReading:
     png, img = crop.render(FIRST_DPI)
     gray = img.astype(float).mean(axis=2)
@@ -93,17 +103,22 @@ def read_plot(crop: Crop, client: ReaderClient, paper: str, profile: str) -> Plo
         frame = X.find_plot_frame(gray)
     except X.FigureError as e:
         return PlotReading(crop.name, "no_frame", str(e))
-    ticks = X.tick_marks(gray, frame)
-    ticks["y2"] = X.right_ticks(gray, frame)
+    ticks = X.tick_candidates(gray, frame)
+    labels = X.label_positions(gray, frame, 0, gray.shape[1])
+    ticks["x_labels"], ticks["y_labels"] = labels["x"], labels["y"]
     mj, mp = crop.scratch / f"{crop.name}_marks.json", crop.scratch / f"{crop.name}_marks.png"
     mj.write_text(json.dumps({"x": ticks["x"], "y": ticks["y"], "y2": ticks["y2"], "frame": list(frame)}))
     worker("marks", str(png), str(mj), str(mp))
     ans, r = M.read_ticks(client, mp, paper, profile, note=crop.name)
     cost += float(r.cost)
+    snapped = M.apply_snapped(ans, ticks, gray.shape[1], gray.shape[0])
     try:
-        fits = _axes(gray, frame, ticks, ans)
+        fits = {"x": X.fit_axis(*snapped["x"], ans["x_log"]), "y": X.fit_axis(*snapped["y"], ans["y_log"])}
+        if len(snapped["y2"][0]) >= 2:
+            fits["y2"] = X.fit_axis(*snapped["y2"], ans["y2_log"])
     except X.FigureError as e:
-        return PlotReading(crop.name, "no_calibration", str(e), cost=cost)
+        return PlotReading(crop.name, "no_calibration", f"{e} (labels snapped: x {len(snapped['x'][0])}, "
+                                                        f"y {len(snapped['y'][0])})", cost=cost)
     axes = {k: {"a": v[0], "b": v[1], "agreeing": v[2], "log": ans[f"{k}_log"], "title": ans[f"{k}_title"]}
             for k, v in fits.items()}
     fitsl = {k: (v[0], v[1], v[2], ans[f"{k}_log"]) for k, v in fits.items()}
@@ -111,7 +126,7 @@ def read_plot(crop: Crop, client: ReaderClient, paper: str, profile: str) -> Plo
     pj, pp = crop.scratch / f"{crop.name}_points.json", crop.scratch / f"{crop.name}_numbered.png"
     pj.write_text(json.dumps({"points": [[m[0], m[1]] for m in cands]}))
     worker("numbered", str(png), str(pj), str(pp))
-    ident, r = M.identify_markers(client, pp, paper, profile, note=crop.name)
+    ident, r = M.identify_markers(client, pp, paper, profile, note=crop.name, paper_head=paper_head(crop.pdf))
     cost += float(r.cost)
     # the second reading: code only, mapped by position
     png2, img2 = crop.render(SECOND_DPI)
@@ -120,17 +135,12 @@ def read_plot(crop: Crop, client: ReaderClient, paper: str, profile: str) -> Plo
     second = None
     try:
         f2 = X.find_plot_frame(g2)
-        t2 = X.tick_marks(g2, f2)
-        t2["y2"] = X.right_ticks(g2, f2)
+        t2 = X.tick_candidates(g2, f2)
 
         def remap(first, cands2):
             return [min(cands2, key=lambda c: abs(c - p * scale)) for p in first] if cands2 else []
-        xs, xv, ys, yv = M.apply_ticks(ans, ticks)
-        fit2 = {"x": X.fit_axis(remap(xs, t2["x"]), xv, ans["x_log"]),
-                "y": X.fit_axis(remap(ys, t2["y"]), yv, ans["y_log"])}
-        rs, rv = M.apply_right(ans, ticks["y2"])
-        if len(rs) >= 2:
-            fit2["y2"] = X.fit_axis(remap(rs, t2["y2"]), rv, ans["y2_log"])
+        fit2 = {k: X.fit_axis(remap(snapped[k][0], t2[k]), snapped[k][1], ans[f"{k}_log"])
+                for k in ("x", "y", "y2") if len(snapped[k][0]) >= 2}
         second = ({k: (v[0], v[1], v[2], ans[f"{k}_log"]) for k, v in fit2.items()}, X.markers(img2, f2))
     except (X.FigureError, ValueError, np.linalg.LinAlgError):
         second = None
@@ -152,7 +162,8 @@ def read_plot(crop: Crop, client: ReaderClient, paper: str, profile: str) -> Plo
             points.append(p)
         found += len(points)
         expected += len(points) + s["uncircled_markers"]
-        series.append({"name": s["name"], "axis": axis, "marker": s["marker"], "points": points})
+        series.append({"name": s["name"], "from_this_paper": s["from_this_paper"], "axis": axis, "marker": s["marker"],
+                       "points": points})
     return PlotReading(crop.name, "read", "", axes, series, expected, found, list(frame), cost)
 
 
