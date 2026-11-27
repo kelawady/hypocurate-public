@@ -1,4 +1,4 @@
-# Stage A, A7: the spall test four ways (text-only reader against the human-curated records, 2026-11-27)
+# Stage A, A7: the spall test four ways (text-only reader against the human-curated records, 2026-11-27; with B and C added after A11)
 
 For the owner and a second-model review (ChatGPT). The review is advice; the tests decide. Aggregate numbers only.
 
@@ -37,6 +37,27 @@ records do not give one: they are not enough to test.
 - Most strain rates in these papers are calculated from the free-surface velocity trace or read from figures. Text
   and tables alone do not reach them. The formula tool (A8) and the figure tool (A9) are meant to.
 - **Eligible records come from 6 papers:** 14, 15, 22, 23, 24 and 28. The human-curated set draws on 15 papers.
+
+### With the formula tool (B) and the figure tool (C)
+
+The same plan and code on the reader's records with each tool added (configurations B and C, additive on the same
+text-only reading; A8 and A11). Figure values enter only as the plan's tags admit them; the values computed from figure
+inputs by a plain formula ("figure_plain_formula") are not records' values and cannot enter.
+
+| Run | Records used | Materials | Informative papers | k (one standard error) | Outcome |
+|---|---|---|---|---|---|
+| A, text only, under the plan | 59 eligible | 6 | 6 | withheld | insufficient in the sources searched |
+| B, + named formulas, under the plan | 59 eligible | 6 | 6 | withheld | insufficient in the sources searched |
+| C, + figures, under the plan | 62 eligible | 7 | 7 | withheld | **insufficient in the sources searched** |
+| B without the plan | 72 | 7 | 6 | 0.065 ± 0.079 | descriptive; not the plan's test |
+| C without the plan | 81 | 9 | 8 | 0.074 ± 0.080 | descriptive; not the plan's test |
+
+The formula tool reached no strain rate and no missing spall strength, so B's eligible set equals A's. The figure tool
+added 3 eligible records and one paper; the set still has 7 informative papers against the minimum of 10. **With all
+three tools the reader's records are still not enough to test, and the answer from the human-curated records (not
+supported) is not reproduced.** Why the figures added so little is in A11 (most strain rates in these papers come from
+traces whose unloading slope the frozen figure pass does not turn into a strain rate, by the owner's decision 3, and
+from plots the reader could not match to records).
 
 ## Sensitivity sets, human-curated records (beside the result; they never change it)
 
