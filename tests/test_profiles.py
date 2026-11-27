@@ -65,6 +65,7 @@ BROKEN = {
     "by eye above measured": lambda p: p.update(source_priority=["stated", "calculated", "figure_by_eye", "figure"]),
     "field in two groups": lambda p: p["scoring"]["field_groups"]["other"].append("spall_strength"),
     "column to unknown field": lambda p: p["scoring"]["reference_columns"].update({"X": "colour"}),
+    "anchor not a field": lambda p: p["scoring"]["anchor_fields"].append("colour"),
     "no calibration key": lambda p: p["test"].pop("calibration"),
     "wrong format": lambda p: p.update(format=2),
 }

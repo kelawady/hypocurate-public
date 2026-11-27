@@ -38,9 +38,19 @@ def test_values_are_parsed_as_written(text, want):
     assert got == pytest.approx(want) if all(isinstance(x, float) for x in want if x is not None) else got == want
 
 
-@pytest.mark.parametrize("text", ["", "not a number", None, "n/a"])
+@pytest.mark.parametrize("text", ["", "not a number", None, "n/a",
+                                  "1.2 x 10-3",   # a power whose caret was lost in the PDF text: not guessed
+                                  "2×100",        # 2 × 10^0 or 200: not guessed
+                                  "s⁻¹",          # a unit alone is not a value
+                                  "about 2"])
 def test_no_value_is_guessed(text):
     assert V.parse(text) is None
+
+
+def test_a_plain_number_is_never_read_as_a_power_of_ten():
+    """Found loading the real table: 105000 had been read as 10^5000."""
+    assert V.parse("105000").value == 105000.0
+    assert V.parse("10⁶").value == 1e6 and V.parse("2 × 10^2").value == 200.0
 
 
 def test_units_are_converted_by_code_or_not_at_all():

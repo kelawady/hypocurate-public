@@ -35,13 +35,17 @@ class Parsed:
 
 
 _NUM = r"[-+]?(?:\d+(?:[.,]\d+)?|\.\d+)"
-_POW = r"(?:\s*[x×*·]\s*10\s*\^?\s*\{?\s*([-+]?\d+)\s*\}?|[eE]([-+]?\d+))?"
+_POW = r"(?:\s*[x×*·]\s*10\s*\^\s*\{?\s*([-+]?\d+)\s*\}?|[eE]([-+]?\d+))?"
 NUMBER = re.compile(rf"({_NUM}){_POW}")
-BARE_POWER = re.compile(r"^10\s*\^?\s*\{?\s*([-+]?\d+)\s*\}?$")
+BARE_POWER = re.compile(r"^10\s*\^\s*\{?\s*([-+]?\d+)\s*\}?$")
+SUPERSCRIPT_RUN = re.compile(r"[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+")
 
 
 def _clean(text: str) -> str:
-    t = unicodedata.normalize("NFKC", text).translate(SUPERSCRIPT)
+    # A power of ten needs an explicit caret: superscripts become "^digits" first (NFKC would turn them into plain
+    # digits, and "10⁶" would read as 106, "2×10⁰" as 2×100).
+    t = SUPERSCRIPT_RUN.sub(lambda m: "^" + m.group().translate(SUPERSCRIPT), text)
+    t = unicodedata.normalize("NFKC", t)
     t = DASHES.sub("-", t).replace(" ", " ").replace(" ", " ")
     return re.sub(r"\s+", " ", t).strip()
 
@@ -71,10 +75,12 @@ def parse(text: str | None) -> Parsed | None:
         bound = sym
         t = t[m.end():]
     nums = list(NUMBER.finditer(t))
-    if not nums:
+    if not nums or nums[0].start() != 0:  # a value starts with its number (a unit or a word alone is not a value)
         return None
     first = _number(nums[0])
     rest = t[nums[0].end():].strip()
+    if re.match(r"^[x×*·]\s*10(?!\s*\^)", rest):  # "1.2 x 10-3": a power whose caret was lost; not guessed
+        return None
     if rest.startswith("±") or rest.startswith("+/-") or rest.startswith("+-"):
         if len(nums) >= 2 and bound is None:
             unc = abs(_number(nums[1]))

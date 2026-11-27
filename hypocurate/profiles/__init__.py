@@ -157,6 +157,9 @@ def check(p: Mapping) -> None:
     grouped = [n for g in groups.values() for n in g]
     _need(len(grouped) == len(set(grouped)), "scoring.field_groups: a field in one group only")
     _need(set(grouped) <= set(by_name), f"scoring.field_groups: unknown fields {sorted(set(grouped) - set(by_name))}")
+    anchors = sc.get("anchor_fields", [])
+    _need(isinstance(anchors, list) and anchors and set(anchors) <= set(by_name),
+          "scoring.anchor_fields: a non-empty list of profile fields")
     cols = sc.get("reference_columns", {})
     _need(set(cols.values()) <= set(by_name), "scoring.reference_columns: each column names a profile field")
 

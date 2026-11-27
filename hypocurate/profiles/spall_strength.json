@@ -69,6 +69,7 @@
     "paper_column": "sheet",
     "record_label_column": "Sample ID",
     "header_row": 2,
+    "anchor_fields": ["material", "synthesis_method", "treatment", "initial_temperature", "sample_thickness", "sample_diameter", "grain_size", "initial_density", "impact_velocity", "longitudinal_stress_hel", "peak_stress", "spall_strength", "spall_pullback_velocity", "experiment_type", "gas_gun_diameter"],
     "field_groups": {
       "core": ["material", "spall_strength", "strain_rate", "spall_pullback_velocity", "bulk_sound_speed", "longitudinal_sound_speed", "impact_velocity", "peak_stress"],
       "external_reference": ["initial_temperature", "initial_density", "melting_point"],
