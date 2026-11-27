@@ -53,3 +53,7 @@ choose between them. Code decides which one is used.
 - A sound speed may be longitudinal, shear or bulk. Record which one.
 - Peak stress and spall strength are different quantities.
 - A temperature may be given in °C or K. Record it as written; code converts it.
+- For the experiment (`experiment_type`), say how the load was applied and what struck the sample, as the paper
+  describes it: for example "aluminium flyer plate driven by an explosive lens", "copper flyer fired from a gas gun",
+  "explosive in contact with the sample", "laser pulse on the sample". A general name of the technique alone (such as
+  "explosive loading" or "shock experiment") does not say what struck the sample.
