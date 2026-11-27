@@ -9,7 +9,16 @@ A plan fixes, before any record is read, everything that decides which records c
 - `sufficiency`: the option and the minimums (CLAUDE.md rule 7);
 - `calibration`: the methods, or "unavailable" with the reason (CLAUDE.md rule 11: a flag, not a gate);
 - `sensitivity`: named changes from the primary set, each from `SENSITIVITY_KINDS`; they never change the verdict;
-- `runs`: the record sets the plan is applied to, each tested on its own (never pooled together).
+- `runs`: the record sets the plan is applied to, each tested on its own (never pooled together): the reader's and
+  the human-curated records, each under the plan and without it (owner, 2026-11-27).
+
+Band rule, a value not stated (`unstated`): `exclude`, or `assign_if_paper_states_none`: the record is assigned the
+rule's `assigned_value`, labelled as assigned by decision, only when its paper states no initial temperature for any of
+its records and reports no non-ambient test; otherwise it is excluded as scope not confirmed (owner, 2026-11-27).
+
+Category rule: the record's description is mapped by `offline.categories.classify` (the plan's `label_map` first,
+then the profile's word rules); kept when its category is listed (and, with `exclude_explosively_driven`, when it is
+not explosively driven); an unmapped description is excluded as scope not confirmed.
 
 `check(plan, profile)` refuses a plan that breaks any rule, as a whole. `fingerprint(plan)` is the SHA-256 of its
 canonical JSON; the locked plan's fingerprint is pinned in a test and the register.
@@ -25,10 +34,11 @@ from hypocurate import profiles as P
 
 FORMAT = 1
 HERE = Path(__file__).resolve().parent / "plans"
-UNSTATED = ("exclude", "assign_by_decision")
+UNSTATED = ("exclude", "assign_if_paper_states_none")
 MATCHES = ("contains_word",)
 SENSITIVITY_KINDS = ("drop_rule", "replace_rule", "tags_in_primary", "without_most_influential_paper")
-RUNS = ("reader_records_under_plan", "reference_records_under_plan", "reader_records_without_plan")
+RUNS = ("reader_records_under_plan", "reference_records_under_plan", "reader_records_without_plan",
+        "reference_records_without_plan")
 MODEL_KEYS = ("model", "outcome", "predictor", "baseline", "cluster", "alpha", "alternative",
               "min_distinct_predictor_values")
 
@@ -50,7 +60,7 @@ def fingerprint(plan: Mapping) -> str:
     return hashlib.sha256(canonical(plan).encode("utf-8")).hexdigest()
 
 
-def check_rule(rule: Mapping, fields: Mapping, where: str) -> None:
+def check_rule(rule: Mapping, fields: Mapping, where: str, profile_categories: Mapping) -> None:
     kind = rule.get("rule")
     _need(kind in P.ELIGIBILITY_RULES, f"{where}: rule must be one of {P.ELIGIBILITY_RULES}")
     _need(isinstance(rule.get("name"), str) and P.NAME.match(rule["name"]), f"{where}: a lower-case name")
@@ -63,7 +73,7 @@ def check_rule(rule: Mapping, fields: Mapping, where: str) -> None:
         _need(isinstance(rule.get("low"), (int, float)) and isinstance(rule.get("high"), (int, float))
               and rule["low"] <= rule["high"], f"{where}: band needs low <= high")
         _need(rule.get("unstated") in UNSTATED, f"{where}: unstated must be one of {UNSTATED}")
-        if rule["unstated"] == "assign_by_decision":
+        if rule["unstated"] == "assign_if_paper_states_none":
             _need(isinstance(rule.get("assigned_value"), (int, float)) and rule["low"] <= rule["assigned_value"]
                   <= rule["high"], f"{where}: an assigned value inside the band")
             _need(isinstance(rule.get("assigned_when"), str) and rule["assigned_when"].strip(),
@@ -74,6 +84,17 @@ def check_rule(rule: Mapping, fields: Mapping, where: str) -> None:
         _need(isinstance(rule.get("words"), list) and rule["words"] and all(isinstance(w, str) and w.strip()
               for w in rule["words"]), f"{where}: a non-empty list of words")
         _need(rule.get("unstated") in ("exclude",), f"{where}: unstated must be 'exclude'")
+    elif kind == "category":
+        _need(fields.get(rule.get("field"), {}).get("kind") == "text", f"{where}: category needs a text field")
+        cats = profile_categories.get("names", {})
+        _need(isinstance(rule.get("categories"), list) and rule["categories"]
+              and set(rule["categories"]) <= set(cats), f"{where}: categories from the profile's list")
+        _need(isinstance(rule.get("exclude_explosively_driven"), bool), f"{where}: exclude_explosively_driven")
+        lm = rule.get("label_map")
+        _need(isinstance(lm, dict) and lm and all(isinstance(v, dict) and v.get("category") in cats
+              and isinstance(v.get("explosively_driven"), bool) and isinstance(v.get("why"), str) and v["why"].strip()
+              for v in lm.values()), f"{where}: label_map {{label: {{category, explosively_driven, why}}}}")
+        _need(rule.get("unmapped") == "exclude", f"{where}: an unmapped description is excluded (scope not confirmed)")
     elif kind == "floor":
         _need(fields.get(rule.get("field"), {}).get("kind") == "number", f"{where}: floor needs a number field")
         _need(isinstance(rule.get("minimum"), (int, float)), f"{where}: floor needs a minimum")
@@ -90,8 +111,9 @@ def check(plan: Mapping, profile: Mapping) -> None:
     _need(isinstance(rules, list) and rules, "eligibility: a non-empty list")
     names = [r.get("name") for r in rules]
     _need(len(set(names)) == len(names), "eligibility: rule names must be unique")
+    cats = P._plain(profile.get("categories") or {})
     for i, r in enumerate(rules):
-        check_rule(r, fields, f"eligibility[{i}]")
+        check_rule(r, fields, f"eligibility[{i}]", cats)
     outcome, predictor = profile["test"]["outcome"]["field"], profile["test"]["predictor"]["field"]
     _need(any(r["rule"] == "finite_positive" and {outcome, predictor} <= set(r["fields"]) for r in rules),
           "eligibility: the outcome and the predictor must be finite and positive (a log needs it)")
@@ -121,7 +143,7 @@ def check(plan: Mapping, profile: Mapping) -> None:
             _need(not any(r["name"] == s["rule"] and r["rule"] == "finite_positive" for r in rules),
                   f"sensitivity {s['name']}: the finite-positive rule cannot be dropped or replaced")
         if kind == "replace_rule":
-            check_rule(s.get("with", {}), fields, f"sensitivity {s['name']}")
+            check_rule(s.get("with", {}), fields, f"sensitivity {s['name']}", cats)
         if kind == "tags_in_primary":
             _need(isinstance(s.get("tags"), list) and set(s["tags"]) <= set(P.SOURCE_TAGS),
                   f"sensitivity {s['name']}: source tags")

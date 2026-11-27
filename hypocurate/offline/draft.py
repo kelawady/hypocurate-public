@@ -125,15 +125,16 @@ def propose(claim: str, profile: Mapping, n: Mapping, client: ReaderClient) -> t
     return json.loads(text), reply
 
 
-def build(claim: str, proposal: Mapping, profile: Mapping) -> dict:
-    """The plan code builds from a proposal and the profile. The owner's edits come after."""
+def build(claim: str, proposal: Mapping, profile: Mapping, label_map: Mapping) -> dict:
+    """The plan code builds from a proposal, the profile and the label map. The owner's edits come after."""
     t = profile["test"]
     band = proposal["temperature_band"]
     band_rule = {"name": "room_temperature", "rule": "band", "field": "initial_temperature",
                  "low": band["low_K"], "high": band["high_K"], "unstated": band["unstated"]}
-    if band["unstated"] == "assign_by_decision":
+    if band["unstated"] == "assign_if_paper_states_none":
         band_rule["assigned_value"] = round((band["low_K"] + band["high_K"]) / 2, 2)
-        band_rule["assigned_when"] = "the paper states no initial temperature"
+        band_rule["assigned_when"] = ("the paper states no initial temperature for any of its records and reports no "
+                                      "non-ambient test")
     sens = []
     for s in proposal["sensitivity"]:
         entry = {"name": s["name"], "kind": s["kind"], "description": s["description"]}
@@ -148,8 +149,9 @@ def build(claim: str, proposal: Mapping, profile: Mapping) -> dict:
             {"name": "outcome_and_predictor_positive", "rule": "finite_positive",
              "fields": [t["outcome"]["field"], t["predictor"]["field"]]},
             band_rule,
-            {"name": "experiment_type", "rule": "allowed_values", "field": "experiment_type",
-             "match": "contains_word", "words": list(proposal["experiment_types"]["words"]), "unstated": "exclude"},
+            {"name": "experiment_category", "rule": "category", "field": "experiment_type",
+             "categories": ["flyer_plate_impact"], "exclude_explosively_driven": False,
+             "label_map": P._plain(label_map), "unmapped": "exclude"},
         ],
         "tags_in_primary": list(proposal["tags_in_primary"]),
         "model": {k: P._plain(t[k]) for k in PL.MODEL_KEYS},

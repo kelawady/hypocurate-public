@@ -25,6 +25,11 @@ For every value, record:
 - for a stated value, a short quote that contains it, copied exactly from the paper. For a calculated value, the
   same for every input. For a figure value, the figure's number instead of a quote.
 
+## About the paper as a whole
+
+Say whether the paper reports any test at an initial temperature other than ambient (heated or cooled samples),
+whether or not it gives a spall result for it: "yes" with a short quote that shows it, or "no".
+
 ## When there is more than one candidate
 
 If the paper gives the same quantity for the same experiment more than once (for example in a table and in the text,

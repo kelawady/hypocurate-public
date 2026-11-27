@@ -34,7 +34,7 @@
     {"name": "peak_stress", "unit": "GPa", "kind": "number", "role": "context", "definition": "Peak (Hugoniot) stress in the sample."},
     {"name": "strain_rate", "unit": "s⁻¹", "kind": "number", "role": "predictor", "definition": "Strain rate at spall, as the paper reports it or as calculated from the unloading part of the free-surface velocity trace before spall."},
     {"name": "pulse_duration", "unit": "µs", "kind": "number", "role": "context", "definition": "Duration of the compressive pulse."},
-    {"name": "experiment_type", "unit": "text", "kind": "text", "role": "context", "definition": "Kind of experiment (for example planar plate impact, explosive loading, laser shock)."},
+    {"name": "experiment_type", "unit": "text", "kind": "text", "role": "context", "definition": "How the sample was loaded, as the paper describes it: what struck or drove the sample and what launched it (for example a flyer plate fired by a gas gun, a flyer plate driven by an explosive lens, explosive in contact with the sample, a laser)."},
     {"name": "gas_gun_diameter", "unit": "mm", "kind": "number", "role": "context", "definition": "Bore diameter of the gas gun."},
     {"name": "spall_strength", "unit": "GPa", "kind": "number", "role": "outcome", "definition": "Spall strength: the tensile stress at which the sample spalls."},
     {"name": "spall_pullback_velocity", "unit": "m/s", "kind": "number", "role": "formula_input", "definition": "Pullback velocity: the drop in free-surface velocity from its peak to the first minimum before spall recompression."},
@@ -58,6 +58,20 @@
     {"rule": "finite_positive", "fields": ["spall_strength", "strain_rate"]}
   ],
   "sensitivity": [],
+  "categories": {
+    "field": "experiment_type",
+    "names": {
+      "flyer_plate_impact": "A flyer plate (impactor) strikes the sample, whatever launches the flyer: a gas or powder gun, an explosive lens, a laser.",
+      "direct_explosive_loading": "An explosive in contact with the sample, or with a plate bonded to it, drives the shock; no flyer.",
+      "laser_driven": "A laser pulse drives the shock directly into the sample; no flyer."
+    },
+    "description_rules": [
+      {"category": "flyer_plate_impact", "any_words": ["flyer", "flier", "impactor", "plate impact", "planar impact", "plate-impact", "gas gun", "gas-gun", "powder gun", "light-gas", "projectile", "sabot", "launcher"]},
+      {"category": "laser_driven", "any_words": ["laser"]},
+      {"category": "direct_explosive_loading", "any_words": ["explosive", "explosively", "detonation", "explosives", "high explosive"]}
+    ],
+    "explosively_driven_words": ["explosive", "explosively", "explosives", "detonation", "explosive lens", "high explosive"]
+  },
   "reading": {
     "instructions": "spall_strength.reading.md",
     "formulas": ["spall_acoustic", "spall_acoustic_corrected", "spall_two_sound_speed", "hel_longitudinal_stress", "hel_shear_from_sound_speeds", "hel_shear_from_moduli", "bulk_sound_speed_from_speeds", "elastic_moduli_from_sound_speeds", "strain_rate_from_unloading"]

@@ -290,7 +290,8 @@ class FakeSDK:
 
 
 def answer(*values):
-    return json.dumps({"records": [{"label": "Shot 7", "values": list(values), "seen_only_in_figures": []}],
+    return json.dumps({"paper": {"non_ambient_tests": "no", "quote": None},
+                       "records": [{"label": "Shot 7", "values": list(values), "seen_only_in_figures": []}],
                        "notes": ""})
 
 

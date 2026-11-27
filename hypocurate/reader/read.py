@@ -118,6 +118,7 @@ class ReadResult:
     stop_reason: str | None
     fingerprints: dict
     notes: str = ""
+    paper: dict | None = None    # the answer about the paper as a whole (non-ambient tests), with its quote's check
 
     def counts(self) -> dict:
         c: dict[str, int] = {}
@@ -130,7 +131,7 @@ class ReadResult:
         return {"paper_id": self.paper_id, "mode": self.mode, "outcome": self.outcome, "model": self.model,
                 "served_model": self.served_model, "cost": self.cost, "seconds": self.seconds,
                 "request_id": self.request_id, "stop_reason": self.stop_reason, "fingerprints": self.fingerprints,
-                "notes": self.notes, "status_counts": self.counts(), "records": [r.as_dict() for r in self.records],
+                "notes": self.notes, "paper": self.paper, "status_counts": self.counts(), "records": [r.as_dict() for r in self.records],
                 "raw_answer": self.raw_answer}
 
 
@@ -168,8 +169,12 @@ def read(paper: Paper, profile: Mapping, client: ReaderClient, *, mode: str, tag
         answer = json.loads(text)
     except json.JSONDecodeError:
         return ReadResult(outcome="unreadable_answer", records=[], **base)
-    checked = R.check(answer.get("records", []), profile, tags, R.PaperText(check_pages))
-    return ReadResult(outcome="read", records=checked, notes=str(answer.get("notes", ""))[:2000], **base)
+    paper_text = R.PaperText(check_pages)
+    checked = R.check(answer.get("records", []), profile, tags, paper_text)
+    about = dict(answer.get("paper") or {})
+    quote = about.get("quote")
+    about["quote_found"] = None if not quote else paper_text.find(quote) is not None
+    return ReadResult(outcome="read", records=checked, notes=str(answer.get("notes", ""))[:2000], paper=about, **base)
 
 
 def save(result: ReadResult, directory: Path) -> Path:

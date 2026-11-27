@@ -1,7 +1,8 @@
 """The reader's records: the output schema the model fills, and the checks code applies to every value (Stage A).
 
-**What the model returns** (`output_schema(profile, tags)`, a strict JSON schema built from the profile): a list of
-records, each with the paper's label for it and its candidate values. A value names a profile field, gives the text
+**What the model returns** (`output_schema(profile, tags)`, a strict JSON schema built from the profile): one answer
+about the paper as a whole (does it report any test at a non-ambient initial temperature, with a quote if so; the
+plan's temperature rule uses it), and a list of records, each with the paper's label for it and its candidate values. A value names a profile field, gives the text
 as written and the unit as written, its source tag, the page, a location in words, and a quote (stated values) or a
 figure identifier (figure values). It may also list the fields it saw only in a figure (text-only reading).
 
@@ -60,8 +61,12 @@ def output_schema(profile: Mapping, tags: tuple) -> dict:
               "properties": {"label": {"type": "string"},
                              "values": {"type": "array", "items": value},
                              "seen_only_in_figures": {"type": "array", "items": {"type": "string", "enum": names}}}}
-    return {"type": "object", "additionalProperties": False, "required": ["records", "notes"],
-            "properties": {"records": {"type": "array", "items": record}, "notes": {"type": "string"}}}
+    paper = {"type": "object", "additionalProperties": False, "required": ["non_ambient_tests", "quote"],
+             "properties": {"non_ambient_tests": {"type": "string", "enum": ["yes", "no"]},
+                            "quote": _nullable_string()}}
+    return {"type": "object", "additionalProperties": False, "required": ["paper", "records", "notes"],
+            "properties": {"paper": paper, "records": {"type": "array", "items": record},
+                           "notes": {"type": "string"}}}
 
 
 @dataclass

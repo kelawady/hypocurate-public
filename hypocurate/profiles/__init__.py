@@ -45,7 +45,7 @@ CLUSTER_UNITS = ("paper",)
 ALTERNATIVES = ("greater", "less")
 SUFFICIENCY_OPTIONS = ("fixed_minimum", "use_what_is_available")
 MINIMUM_KEYS = ("min_records", "min_materials", "min_groups", "min_resid_df")
-ELIGIBILITY_RULES = ("finite_positive", "band", "allowed_values", "floor")
+ELIGIBILITY_RULES = ("finite_positive", "band", "allowed_values", "floor", "category")
 SOURCE_TAGS = ("stated", "calculated", "figure", "figure_by_eye")
 # Tags that need an exact quote from the paper (CLAUDE.md rule 2, owner 2026-11-27): a stated value, and every input of
 # a calculated value. A figure value carries its figure identifier and measurement record instead; a reading by eye
@@ -138,6 +138,18 @@ def check(p: Mapping) -> None:
         for n in rule.get("fields", [rule.get("field")]):
             _need(n in by_name, f"eligibility {rule['rule']}: unknown field {n!r}")
     _need(isinstance(p.get("sensitivity", []), list), "sensitivity: a list")
+    cats = p.get("categories")
+    if cats is not None:  # coded categories of a text field, and the word rules that map a description to one
+        _need(by_name.get(cats.get("field"), {}).get("kind") == "text", "categories.field: a text field")
+        names = cats.get("names", {})
+        _need(isinstance(names, dict) and names and all(NAME.match(k) and isinstance(v, str) and v.strip()
+              for k, v in names.items()), "categories.names: {name: definition}")
+        rules = cats.get("description_rules", [])
+        _need(isinstance(rules, list) and rules and all(r.get("category") in names and r.get("any_words")
+              and all(isinstance(w, str) and w.strip() for w in r["any_words"]) for r in rules),
+              "categories.description_rules: [{category, any_words}] naming listed categories")
+        _need(isinstance(cats.get("explosively_driven_words"), list) and cats["explosively_driven_words"],
+              "categories.explosively_driven_words: a non-empty list")
 
     r = p.get("reading", {})
     _need(isinstance(r.get("instructions"), str) and (HERE / r["instructions"]).is_file(),
