@@ -14,7 +14,7 @@ worker job or command of the live app calls.
 | Touches the live app | Where | Approval | Section |
 |---|---|---|---|
 | A1: statistics and eligibility take the property profile (a safeguard) | `hypocurate/pipeline/{statistics,eligibility,profile,analysis}.py`, `hypocurate/profiles/` | owner, 2026-11-27, on condition of the byte-identical run-11 rerun (passed) | 1 |
-| The register: 29 new entries; "stage-a" and "stage-b" accepted as step names | `hypocurate/assumptions.json`, `hypocurate/assumptions.py` | owner, 2026-11-27 | 2 |
+| The register: 30 new entries (29 for Stage A settings and decisions, plus `diagnosed_test_papers`); "stage-a" and "stage-b" accepted as step names | `hypocurate/assumptions.json`, `hypocurate/assumptions.py` | owner, 2026-11-27 | 2 |
 | CLAUDE.md rules 2, 6, 12 and 14 and the threat model, amended | `CLAUDE.md` | owner, 2026-11-27 | 3 |
 | The public-copy scan and its push (C2) | `scripts/publish/` | owner, 2026-11-27 | 4 |
 | The Anthropic SDK, development extra only | `pyproject.toml`, `requirements-dev.lock` (the runtime lock is unchanged) | owner, 2026-11-27 | 4 |
@@ -65,14 +65,15 @@ setting, pinned by value.
 
 ## 2. The register
 
-- **29 entries** for every Stage A setting and decision, approved by the owner (2026-11-27; entry 22 reworded on
-  approval so that the cross-check flag withholds the value, as entry 29 states). Each applied entry names its setting,
+- **30 new entries:** 29 for every Stage A setting and decision, approved by the owner (2026-11-27; entry 22 reworded on
+  approval so that the cross-check flag withholds the value, as entry 29 states), and `diagnosed_test_papers` (the owner's decision to open six test papers for diagnosis; not
+  applied in code, step "stage-b"). Each applied entry names its setting,
   pinned by value where it has one, and its regression tests (`tests/test_assumptions.py`). Drafts and the approval:
   `docs/reviews/stageA_register_drafts.md`.
 - **Step names:** `assumptions.step_ok` also accepts "stage-a" and "stage-b" (owner's permission, 2026-11-27); the
   build and pilot steps read as before, and the old message text is kept so no existing test changes (new test
   `test_the_final_phase_stages_are_accepted_as_steps`).
-- **Live effect:** the /assumptions page (generated from the file) lists 250 entries instead of 220 (the 29 Stage A entries and `diagnosed_test_papers`, owner 2026-11-27).
+- **Live effect:** the /assumptions page (generated from the file) lists 250 entries instead of 220 (the 30 new entries).
 - A mutation (the material-narrowing setting switched off) is caught by the register test.
 
 ## 3. CLAUDE.md
@@ -132,7 +133,7 @@ motivated by a test paper; failures recorded, not fixed and re-read; fixes found
 
 ## 7. Deploy and revert
 
-A merge to main deploys to Render after the checks pass. Expected live change: the /assumptions page's 30 new entries;
+A merge to main deploys to Render after the checks pass. Expected live change: the /assumptions page's 30 new entries (29 Stage A entries and `diagnosed_test_papers`);
 nothing else visible (A1 is byte-identical for grain size). Revert: revert the merge commit on main and push; no
 migration is involved, so nothing in the live database changes either way.
 
