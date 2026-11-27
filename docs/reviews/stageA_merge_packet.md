@@ -6,10 +6,16 @@ human-curated table and none of the 30 papers are in the repository or its histo
 
 ## 0. What this packet covers
 
-Stage A built a self-contained paper reader (a paper and a property profile in, labelled records out), proved it
-offline on 30 spall papers, and measured what each tool adds. **Nothing in Stage A runs on the live site.** The merge
-changes the live app only in the places listed in sections 1-4; everything in section 5 is offline code that no route,
-worker job or command of the live app calls.
+Stage A built a self-contained paper reader (a paper and a property profile in, labelled records out) and evaluated it
+offline on 30 spall papers, 22 of them test papers. With all its tools, the reader's records gave 62 eligible records
+from 7 papers, below the locked plan's minimum of 10 papers. **No reader, figure or offline module runs on the live
+site.** The merge changes the live app only in the places listed in sections 1-4. One of them is live code shared with
+Stage A: `hypocurate/pipeline/profile.py` loads the grain-size profile (`hypocurate/profiles/`, `profiles.load`) when a
+run's pipeline imports it (not at web or worker start-up). Everything in section 5 is offline code that no live path loads: importing the web app
+(`hypocurate.web.main`), the worker, the command line (`hypocurate.cli`, `hypocurate.cli_runs`) and every module of
+`hypocurate.pipeline` loads none of `hypocurate.reader`, `hypocurate.offline` or the new scorer, reference-table and
+split modules; only `hypocurate.profiles` (checked at `b48a67f`). That shows what is imported, not every dynamic call, so
+it is reported as unreachable rather than proven.
 
 | Touches the live app | Where | Approval | Section |
 |---|---|---|---|
@@ -36,6 +42,17 @@ profile is profile 2 (CLAUDE.md rule 6). **Proof that grain size is unchanged** 
 
 **After 0883608 the live path changed once:** the duplicate-tolerance fix of section 1a (`pipeline/profile.py`, `profiles/__init__.py`, the grain-size profile). The proofs were re-run on that head and pass (section 1a), so they cover the merge head. The deferred parts (the stored grain-size names; the access layer's vocabularies) are Stage B items 12 and
 13. Appendix A has the diffs.
+
+**What a rerun would not show (ChatGPT's review, question 1):**
+- **Changed error messages:** four `StatisticsError` messages now say "predictor" where they said "grain size", and one
+  new message ("no positive outcome for its transformation") can be raised only for a log-transformed outcome, which no
+  grain-size plan has. Nothing in the pipeline catches these by their text.
+- **Callers of the old names:** a search of `hypocurate/`, `scripts/` and `tests/` finds no use of
+  `Observation(grain_size=…)`, `.grain_size` on an observation, or `MODEL_MIN_GRAIN_SIZES` outside the A1 tests and a
+  comment.
+- **Plans stored before A1:** analysis now reads the predictor from the locked plan's `variables.predictor.field`. Plans
+  have carried that field since step 6 (`pipeline/plan.py` on main). In the development database 12 of 12 stored plans
+  have it. **Live database:** LIVE_PLAN_COUNT
 
 ## 1a. Fix from the owner's packet review: the duplicate tolerance's own key (2026-11-27)
 
@@ -71,7 +88,8 @@ setting, pinned by value.
   pinned by value where it has one, and its regression tests (`tests/test_assumptions.py`). Drafts and the approval:
   `docs/reviews/stageA_register_drafts.md`.
 - **Step names:** `assumptions.step_ok` also accepts "stage-a" and "stage-b" (owner's permission, 2026-11-27); the
-  build and pilot steps read as before, and the old message text is kept so no existing test changes (new test
+  build and pilot steps read as before. The rule's message (`STEP_RULE`) now names the two stages after the old text,
+  which is kept as its start, so the existing test that matches the old text still passes unchanged (new test
   `test_the_final_phase_stages_are_accepted_as_steps`).
 - **Live effect:** the /assumptions page (generated from the file) lists 250 entries instead of 220 (the 30 new entries).
 - A mutation (the material-narrowing setting switched off) is caught by the register test.
@@ -88,7 +106,16 @@ Rules 2 (the Reader and the Figure Reader), 6 (one model form set per property b
   number only, refuses an unknown document, and leaves a push guard tied to the scanned commit; `public_copy.sh --push`
   uses the owner's own GitHub sign-in (rehearsed locally; the real push is the owner's). `tests/test_publish_scan.py`
   and the private-material guard `tests/test_no_private_material.py`.
-- `anthropic` is in the development extra only; the runtime image is unchanged until Stage B.
+- `anthropic` is in the development extra only; the runtime dependency lock (`requirements.lock`) is unchanged. The
+  runtime image's code does change: it now holds `hypocurate/profiles/` (six files), which the live grain-size path
+  loads.
+- **The deployment check (owner's approval, 2026-11-27):** the default image built locally exactly as CI and Render
+  build it (`docker build --file ./Dockerfile --tag hypocurate:default .` at `b48a67f`; image
+  `sha256:a8dc51d00df8…`). Inside it, with no network: `import hypocurate.pipeline.profile` succeeds and reads
+  `DUPLICATE_TOLERANCE` = 0.02; both profiles load (grain size `61b9a747…`, spall strength `1dd3cdb5…`, the
+  fingerprint the locked plan records); `hypocurate/profiles/` holds all six files; the image holds no `tests/` or
+  `docs/`. The build cache and the image were removed afterwards. CI's own smoke and health steps would not have shown a
+  missing profile: the web app and the worker do not import the profile loader at start-up.
 
 ## 5. Offline, inert on the live site: the reader and its results
 
@@ -105,16 +132,25 @@ split}.py`, `hypocurate/profiles/spall_strength.*`. The results, each in its own
 | — | Reading-to-reading variation (development papers) | `stageA_reading_variation.md` |
 | A9 | Figure tool, frozen (`1f2b3b87…`), the test papers' figure pass once; the diagnosis of three failures, separate | `stageA_a9_figure_tool_freeze.md`, `stageA_a9_figure_pass_results.md`, `stageA_a9_diagnosis.md` |
 | A10 | One reader with tools: built as additive passes on one reading (owner's design; no separate demonstrator) | `stageA_a8_formula_tool.md`, this packet |
-| A11 | What each tool adds, A to B to C: test core P/R 0.88/0.53 → 0.88/0.54 → 0.86/0.55; the test still insufficient with all three (62 records, 7 papers); measured against by eye (a separate version 2 run) | `stageA_a11_what_each_tool_adds.md` |
+| A11 | What each tool adds. On the 22 test papers, rounded core precision / recall: 0.88 / 0.53 (A), 0.88 / 0.54 (B), 0.86 / 0.55 (C): recall rose at each step and precision fell at the figure step; the figures alone establish neither a reliable overall improvement nor its size on new papers. The test is still insufficient with all three (62 records, 7 papers). The measured-against-by-eye comparison is a separate version 2 run (Appendix B) | `stageA_a11_what_each_tool_adds.md` |
 | — | Gap analysis (development papers, diagnosis only): where the human table's missing strain rates and spall strengths come from | `stageA_gap_analysis.md` |
 
 **Spending:** Stage A's own ledger, $67.85 of the $150 budget, hash-chained and verified. The site's `model_call` and
-its caps are untouched. Two overruns are reported: the test figure pass cost $11.17 against $8-10 approved; Stage B item
-15 adds a hard stop per run (the version 2 run used one).
+its caps are untouched. One overrun is reported: the test figure pass cost $11.17 against $8-10 approved. Stage B
+item 15 adds a hard stop per run; the version 2 run had one ($15) and cost $14.04.
 
-**Rules kept:** every configuration frozen on the development papers before the test papers were read once; no change
-motivated by a test paper; failures recorded, not fixed and re-read; fixes found afterwards are Stage B version 2
-(items 14-16), never mixed with the Stage A numbers.
+**Rules kept, as a reported protocol:** each configuration was developed and tuned on the development papers only and
+frozen (fingerprinted, pinned in a test) before its own test pass; each test paper was read once per configuration;
+failures were recorded, not fixed and re-read; fixes found afterwards are Stage B version 2 (items 14-16), never mixed
+with the Stage A numbers. The ledger's timestamps confirm the order: each freeze precedes its first test-paper request
+(Appendix C).
+
+**What the fingerprints cannot show (stated plainly):** a fingerprint shows that nothing changed after the freeze, not
+what informed the choices before it. The A6 and A7 results on all 30 papers, including the test papers' finding that
+strain rates were missing from the text, were known before A8 and A9 were designed. Their tuning used the development
+papers only, but their priorities were set knowing that test result. The A, B and C comparisons are made on the same
+22 test papers. This is a reported development-only tuning protocol, not an independent hold-out for each
+configuration.
 
 ## 6. Tests and the suite
 
@@ -134,8 +170,9 @@ motivated by a test paper; failures recorded, not fixed and re-read; fixes found
 ## 7. Deploy and revert
 
 A merge to main deploys to Render after the checks pass. Expected live change: the /assumptions page's 30 new entries (29 Stage A entries and `diagnosed_test_papers`);
-nothing else visible (A1 is byte-identical for grain size). Revert: revert the merge commit on main and push; no
-migration is involved, so nothing in the live database changes either way.
+nothing else visible (A1 is byte-identical for grain size). Revert: revert the merge commit on main and push. No
+schema migration or reversal is required; reverting the code does not undo ordinary writes (runs, plans, model calls)
+made while the merged version was running.
 
 ## 8. Questions for the reviewer
 
@@ -144,6 +181,117 @@ migration is involved, so nothing in the live database changes either way.
 3. Is any claim in the A6-A11 documents stronger than its numbers (in particular A11 sections 2 and 6, and the plain-
    formula comparison in A11 section 5)?
 4. Are the freezes sound: could any test-paper result have influenced a frozen component?
+
+## Appendix B. A11 sections 2, 5 and 6 (aggregates only)
+
+From `docs/reviews/stageA_a11_what_each_tool_adds.md` as committed; section 6's per-trace table is left out here (it lists errors per trace, no values; see A11).
+
+### 2. Accuracy, A to B to C
+
+| Papers | Configuration | Core P / R (2%) | All P / R (2%) | Correct / wrong / missing / extra (2%) | All P / R at 0.5% | All P / R at 5% |
+|---|---|---|---|---|---|---|
+| development | A | 0.96 / 0.74 | 0.79 / 0.48 | 1543 / 388 / 1258 / 32 | 0.78 / 0.48 | 0.80 / 0.49 |
+| development | B | 0.96 / 0.76 | 0.81 / 0.56 | 1780 / 388 / 1021 / 32 | 0.80 / 0.55 | 0.82 / 0.56 |
+| development | C | 0.95 / 0.77 | 0.81 / 0.56 | 1791 / 390 / 1008 / 36 | 0.80 / 0.56 | 0.82 / 0.57 |
+| test | A | 0.88 / 0.53 | 0.78 / 0.38 | 3178 / 792 / 4388 / 101 | 0.78 / 0.38 | 0.79 / 0.38 |
+| test | B | 0.88 / 0.54 | 0.79 / 0.40 | 3363 / 795 / 4200 / 101 | 0.79 / 0.40 | 0.79 / 0.40 |
+| test | C | 0.86 / 0.55 | 0.78 / 0.40 | 3357 / 800 / 4201 / 133 | 0.78 / 0.40 | 0.79 / 0.40 |
+
+- **B over A:** 237 calculated values on the development papers (0 wrong) and 185 on the test papers (3 wrong); recall
+  of all fields rises by 8 points (development) and 2 points (test); core fields by 2 and 1 points. (A8.)
+- **C over B:** the figure values themselves score 11 right, 2 wrong and 3 extra on the development papers, and 10 right,
+  15 wrong and 3 extra on the test papers (the scorer's outcomes tagged figure or figure by eye). Core recall rises by 1
+  point on both; core precision falls by 1 (development) and 2 (test) points.
+- **A scoring effect, not a tool effect:** C also changes the outcomes of some stated values (test papers: 16 fewer
+  correct, 10 fewer wrong, 26 more extra). The frozen scorer pairs reader records with human records partly by their
+  values, so new figure values move some pairings. The figure-tagged outcomes above are the tool's own contribution.
+- **By field (test papers, B to C, correct / wrong):** spall strength 145 / 0 to 152 / 1; strain rate 33 / 1 to
+  33 / 10; pullback velocity 103 / 0 to 106 / 5. On the development papers: spall strength 74 / 0 to 78 / 0, strain
+  rate 49 / 1 to 52 / 1, pullback velocity 44 / 0 to 48 / 2.
+
+### 5. Values from figure inputs by a plain formula (kept apart; never in the test)
+
+Owner, 2026-11-27 (freeze report, decision 3). Errors are (plain - human) / human; "records that gain the field" have no
+used value of that field from text, formulas or figure values.
+
+| Papers | Field | From | Values | Records | Records that gain the field | Compared with the human table | Relative error: median (median of absolute) | Within 2% | Within 5% | Within 20% |
+|---|---|---|---|---|---|---|---|---|---|---|
+| development | spall_strength | figure | 28 | 27 | 13 | 27 | +0.2% (2.0%) | 13 | 17 | 23 |
+| development | spall_strength | figure_by_eye | 7 | 6 | 2 | 7 | -9.0% (9.0%) | 3 | 3 | 4 |
+| development | strain_rate | figure | 28 | 27 | 7 | 22 | +2.5% (9.2%) | 4 | 10 | 17 |
+| test | spall_strength | figure | 14 | 14 | 5 | 12 | -13.3% (21.3%) | 3 | 3 | 6 |
+| test | spall_strength | figure_by_eye | 5 | 5 | 4 | 5 | -99.9% (99.9%) | 0 | 0 | 0 |
+| test | strain_rate | figure | 14 | 14 | 12 | 4 | -57.7% (57.7%) | 0 | 0 | 1 |
+
+- On the development papers the plain acoustic form agrees with the human table (median +0.2%), though it reads
+  10-30% below several papers' own stated values; that suggests the human table computed those spall strengths the
+  same plain way (UNVERIFIED).
+- On the test papers the large errors come mostly from inputs, not figures: Papers 1 and 2 print their densities with
+  the unit "kg/m3", which makes their plain spall strengths about 1,000 times too small (3 of the 5 values in the test by-eye row
+  are Paper 2's, the other 2 Paper 6's; diagnosis section 3).
+- If they were admitted, they would give a spall strength to up to 24 records that have none (15 development, 9 test,
+  counting those from readings by eye) and a strain rate to up to 19 (7 development, 12 test). They are not admitted.
+
+### 6. Measured against by eye, every trace with a stated pullback (version 2 run; separate)
+
+The owner asked for both readings side by side. The frozen run saved only the reading it used, so the frozen code ran
+once more on all 30 papers with only its output widened (both readings of every trace saved; no value or decision
+changed; a hard stop at $15; it cost $14.04). These are **version 2 numbers**: the Figure Reader's answers vary
+between runs, so a trace's readings here can differ from the frozen run's, and they are never mixed with the Stage A
+test numbers. Errors are against the paper's stated pullback. "Frozen run used" is what the frozen run put in the
+record for that trace; for a trace without a value the frozen run kept only per-figure counts, so the figure's count
+of flagged-withheld traces is shown beside it. -100% = the measurement found no pullback (a trace with no recovery, or
+a wrong track).
+
+
+**Development papers** (41 traces with a stated pullback)
+
+**Development papers** (41 traces with a stated pullback)
+Median absolute error: measured 1.5% (35 traces), by eye 0.7% (35 traces). Both readings: 33 traces; the measured reading closer in 6. Flagged in version 2 with both readings: 3; the measured reading closer in 0, the by-eye reading closer in 3.
+**Test papers** (11 traces with a stated pullback)
+Median absolute error: measured 1.9% (11 traces), by eye 1.8% (11 traces). Both readings: 11 traces; the measured reading closer in 5. Flagged in version 2 with both readings: 1; the measured reading closer in 0, the by-eye reading closer in 1.
+
+**What this shows.**
+- **The reading by eye was closer than code's measurement more often than not:** on the development papers in 27 of the
+  33 traces with both readings (ties counted as not closer for the measurement) (median absolute error 0.7% by eye against 1.5% measured); on the test papers in 6 of
+  11 (1.8% against 1.9%). Code's measurement is more often exact where it follows the trace well, and fails badly (a
+  wrong track, -60% to -100%) where it does not; the reading by eye rarely fails badly.
+- **In the flagged cases the reading by eye was the closer one every time** (3 development, 1 test in this run; the
+  measured values were wrong tracks, -94% to -100%). Withholding the flagged measured value was right in each. Two of
+  the four were withheld as flagged (Paper 27 Fig. 11 FY16-49 and Paper 24 Fig. 4a "170"; the other two were also
+  vetoed or showed no recovery): withholding the reading by eye as well lost a value that was within 5% of the stated
+  one in both.
+- **Caveat (UNVERIFIED):** I have not checked whether any of these figures print the pullback values themselves (in
+  the plot or its caption), which would make a reading by eye easier than a measurement of pixels.
+- **For Stage B (not a change to the frozen tool):** rule 2 ranks the reading by eye below measured values and makes
+  the measurement primary. This table suggests the order may be the wrong way round for traces; any change is the
+  owner's decision and would be a version 2.
+
+## Appendix C. The dated sequence of locks, freezes and test passes (UTC, 2026-11-27)
+
+From the commits (committer time) and the Stage A ledger (each request's reservation time). "Test paper" means one of
+the 22; the four synthetic reference charts used to develop the figure tool are not papers.
+
+| Time | Event | Evidence |
+|---|---|---|
+| 01:38:51 | The Planner drafts the spall plan from counts only (no paper read) | ledger, purpose `plan_draft` |
+| 01:52:46 | **The spall plan locked** (v1, `94b4ecc6…`, pinned by a test) | commit `5dd2bc4` |
+| 01:53:02 | First reading of any paper (Paper 22, a development paper) | ledger, purpose `read_paper` |
+| 02:56:38 | **Text-only reader frozen** (`e4ad1252…`) | commit `10565a5` |
+| 02:56:56 | First test-paper reading (Paper 1); all 22 read once by 03:11:25 | ledger |
+| 03:15:29 | A6 test baseline committed (core P/R 0.88 / 0.53) | commit `3498ee0` |
+| 03:30 | A7 written up (reader insufficient; human records not supported) | commit `77355a3` |
+| 03:45-04:22 | A8 formula tool and tool loop developed on the development papers | commits `6c64b68` … `388da6f` |
+| 04:28:13 | **Formula pass frozen** (`889de34b…`) | commit `a6d089f` |
+| 04:28:29 | First test-paper formula-pass request (Paper 1); last at 04:30:59 | ledger, purpose `tool_turn` |
+| 04:32:09 | A8 test result committed (185 of 188 calculated test values right) | commit `265dba0` |
+| 04:36-04:37 | The figure tool's four synthetic reference charts read (not papers) | ledger, `chart_01`-`chart_04` |
+| 04:38-13:44 | A9 figure tool developed on the development papers' figures only | commits `cca981c` … `ae9276b` |
+| 13:45:20 | **Figure tool frozen** (`1f2b3b87…`) | commit `008802e` |
+| 13:57:49 | First test-paper figure request (Paper 1) | ledger, purpose `figure_reader` |
+| 14:51:00 | A9 test results committed | commit `6d95be6` |
+| 15:31 | Diagnosis of three test-paper failures (no fix) | commit `813e3d3` |
+| later | Version 2 output run (separate); six test papers opened for diagnosis (owner) | A11 section 6; gap analysis section 8 |
 
 ## Appendix A. The live-path diffs against main (at `144b966`)
 
