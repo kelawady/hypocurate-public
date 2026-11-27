@@ -24,7 +24,9 @@ counted apart as `unverified_given`). Then, with the profile's tolerance (relati
 - `extra`: only the reader gives it;
 - `both_empty`: neither does.
 Numbers agree when their central values are within the tolerance, and, when both are ranges, both ends are. Text agrees
-when equal after `text_key` (case folded, everything but letters and digits removed). Every field of an unmatched
+when equal after `text_key` (case folded, everything but letters and digits removed). A material's name agrees when
+equal after `material_key`, which also counts an element's name and its symbol as the same word ("aluminum AD1" =
+"Al-AD1"); differs from JHU, whose categorical match is exact. Every field of an unmatched
 reference record is `missing` where reported; every field of an unmatched reader record is `extra` where given.
 
 **Metrics** (`summarize`): precision = correct / (correct + wrong + extra); recall = correct / (correct + wrong +
@@ -55,6 +57,22 @@ def text_key(text: str) -> str:
     return re.sub(r"[^0-9a-z]+", "", V.normalize(str(text or "")))
 
 
+# Element names and their symbols count as the same word in a material's name ("aluminum AD1" = "Al-AD1").
+ELEMENTS = {"aluminum": "al", "aluminium": "al", "copper": "cu", "iron": "fe", "nickel": "ni", "cobalt": "co",
+            "titanium": "ti", "tantalum": "ta", "tungsten": "w", "molybdenum": "mo", "niobium": "nb",
+            "vanadium": "v", "magnesium": "mg", "silver": "ag", "gold": "au", "zinc": "zn", "chromium": "cr",
+            "manganese": "mn", "beryllium": "be", "zirconium": "zr", "lead": "pb", "tin": "sn", "platinum": "pt",
+            "hafnium": "hf", "rhenium": "re", "uranium": "u"}
+ELEMENT_WORD = re.compile(r"\b(" + "|".join(sorted(ELEMENTS, key=len, reverse=True)) + r")\b")
+
+
+def material_key(text: str) -> str:
+    """Element names as symbols, then the words in sorted order: "1100-O aluminum" = "Al-1100-O". Known false match:
+    "Cu-10Ta" and "Ta-10Cu" become equal."""
+    words = re.split(r"[^0-9a-z]+", ELEMENT_WORD.sub(lambda m: ELEMENTS[m.group(1)], V.normalize(str(text or ""))))
+    return " ".join(sorted(w for w in words if w))
+
+
 @dataclass(frozen=True)
 class Given:
     """One side's value for one field: number (with range ends) or text, and the reader's tag."""
@@ -73,6 +91,8 @@ def _relative(a: float, b: float) -> float:
 
 
 def agree(a: Given, b: Given, kind: str, tolerance: float) -> bool:
+    if kind == "material":
+        return material_key(a.text) == material_key(b.text)
     if kind == "number":
         if a.value is None or b.value is None:
             return text_key(a.text) == text_key(b.text)
@@ -83,6 +103,8 @@ def agree(a: Given, b: Given, kind: str, tolerance: float) -> bool:
 
 
 def similarity(a: Given, b: Given, kind: str) -> float:
+    if kind == "material":
+        return 1.0 if material_key(a.text) == material_key(b.text) else 0.0
     if kind == "number" and a.value is not None and b.value is not None:
         err = _relative(a.value, b.value)
         return next((s for limit, s in STEPS if err <= limit), 0.0)
@@ -114,7 +136,7 @@ def reader_records(paper: str, checked: Iterable[R.CheckedRecord], profile: Mapp
 
 def match(refs: list[ReferenceRecord], reads: list[ReaderRecord], profile: Mapping) -> list[tuple]:
     """[(reference or None, reader record or None, how)] for one paper."""
-    kinds = {f["name"]: f["kind"] for f in profile["fields"]}
+    kinds = _kinds(profile)
     anchors = list(profile["scoring"]["anchor_fields"])
     pairs, used_ref, used_read = [], set(), set()
     by_label: dict[str, list[int]] = {}
@@ -161,8 +183,12 @@ class FieldOutcome:
     unverified_given: bool
 
 
+def _kinds(profile: Mapping) -> dict:
+    return {f["name"]: ("material" if f["role"] == "material" else f["kind"]) for f in profile["fields"]}
+
+
 def score_pair(ref, rd, how: str, profile: Mapping, tolerance: float) -> list[FieldOutcome]:
-    kinds = {f["name"]: f["kind"] for f in profile["fields"]}
+    kinds = _kinds(profile)
     rg = reference_given(ref) if ref else {}
     dg = rd.given if rd else {}
     paper = (ref or rd).paper

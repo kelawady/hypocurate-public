@@ -10,6 +10,9 @@ One record is one experiment: one sample (or shot) tested under one set of condi
 sample at several impact velocities or temperatures, each is its own record. If a table gives one row per shot, each
 row is a record. Give each record the paper's own label for it when the paper has one.
 
+Record every experiment the paper reports, in every table and in the text. Never give a sample or a selection of
+them: a table with 40 rows gives 40 records, however long the answer becomes.
+
 ## What to record
 
 Record every field listed in the field definitions that the paper reports for that experiment. Leave a field empty
@@ -24,6 +27,10 @@ For every value, record:
 - where it is: the page, and the table and row, or the sentence it comes from;
 - for a stated value, a short quote that contains it, copied exactly from the paper. For a calculated value, the
   same for every input. For a figure value, the figure's number instead of a quote.
+
+When the paper states a value once for a material or for all its experiments (the material's name, its density,
+sound speeds or moduli, how it was made or treated, the initial temperature), repeat that value in every record it
+applies to, each time with the same location and quote.
 
 ## About the paper as a whole
 

@@ -14,7 +14,8 @@ kept with a status, and only values with the status `verified` may be used.
   no quote.
 - `missing_figure`: a figure value (or a reading by eye) without its figure identifier or its record.
 - `quote_not_found`: the quote does not occur in the paper's text (after `values.normalize`; also tried with all
-  whitespace removed, because PDF text gains and loses spaces).
+  whitespace removed, because PDF text gains and loses spaces, and with letters and digits only for a quote of at
+  least 12 of them; `PaperText.find`).
 - `number_not_in_quote`: the quote is found, but the value's number is not in it.
 - `not_readable`: the text holds no single readable value (`values.parse`), for a number field.
 - `unit_not_convertible`: the unit as written is not in the conversion table.
@@ -30,6 +31,7 @@ kept with a status, and only values with the status `verified` may be used.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import asdict, dataclass, field
 from typing import Mapping
 
@@ -108,8 +110,13 @@ class PaperText:
         self.pages = {p["page"]: V.normalize(p["text"]) for p in pages}
         self.all = " ".join(self.pages[k] for k in sorted(self.pages))
         self.all_compact = self.all.replace(" ", "")
+        self.all_alnum = _alnum(self.all)
 
     def find(self, quote: str) -> str | None:
+        """How the quote was found: "exact" (after normalize), "spaces_removed", or "letters_and_digits": only letters
+        and digits compared, for a quote of at least `ALNUM_MIN` of them. The last level is for PDF fonts whose text
+        layer replaces brackets, ± and < with control characters, and table footnote letters glued to the next word
+        (found on Paper 22, 2026-11-27). None when not found."""
         q = V.normalize(quote)
         if not q:
             return None
@@ -117,7 +124,17 @@ class PaperText:
             return "exact"
         if q.replace(" ", "") in self.all_compact:
             return "spaces_removed"
+        a = _alnum(q)
+        if len(a) >= ALNUM_MIN and a in self.all_alnum:
+            return "letters_and_digits"
         return None
+
+
+ALNUM_MIN = 12
+
+
+def _alnum(text: str) -> str:
+    return re.sub(r"[^0-9a-z]+", "", text)
 
 
 def _number_in(quote: str, written: str) -> bool:
@@ -212,4 +229,14 @@ def chosen(record: CheckedRecord, profile: Mapping) -> dict:
             out[name] = {"status": "used", "value": top[0], "candidates": len(cands)}
         else:
             out[name] = {"status": "conflict", "value": None, "candidates": len(cands)}
+    return out
+
+
+def from_saved(records: list) -> list[CheckedRecord]:
+    """Checked records back from a saved reading (`ReadResult.as_dict()["records"]`), as they were checked."""
+    out = []
+    for r in records:
+        rec = CheckedRecord(index=r["index"], label=r["label"], seen_only_in_figures=list(r["seen_only_in_figures"]))
+        rec.values = [CheckedValue(**v) for v in r["values"]]
+        out.append(rec)
     return out

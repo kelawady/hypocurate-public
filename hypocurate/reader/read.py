@@ -35,7 +35,7 @@ from hypocurate.reader import records as R
 from hypocurate.reader.client import ReaderClient
 
 READER_MODEL = "claude-sonnet-5-5"   # as the Sprint 2 Extractor (agents/settings.py); register entry to follow
-READER_EFFORT = "medium"
+READER_EFFORT = "high"
 READER_MAX_TOKENS = 64000
 MODES = ("pdf", "parsed")
 TEXT_ONLY_TAGS = ("stated",)
@@ -94,7 +94,8 @@ def parsed_text(paper: Paper) -> tuple[str, dict]:
 
 
 def user_content(paper: Paper, mode: str, rendered: str | None) -> list:
-    ask = {"type": "text", "text": "Read this paper and return its records."}
+    ask = {"type": "text", "text": "Read this paper and return its records: one record for every experiment it "
+                                   "reports, every row of every table included. Do not sample or abridge."}
     if mode == "pdf":
         data = base64.standard_b64encode(paper.bytes()).decode("ascii")
         return [{"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": data}},

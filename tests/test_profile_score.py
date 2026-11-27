@@ -171,3 +171,11 @@ def test_the_split_keeps_its_rules():
 def test_a_different_seed_gives_a_different_draw(monkeypatch):
     monkeypatch.setattr(split, "SEED", "another phrase")
     assert split.draw(COUNTS)["development"] != DEVELOPMENT
+
+
+def test_an_element_name_and_its_symbol_are_the_same_word_in_a_material_name():
+    assert S.material_key("aluminum AD1") == S.material_key("Al-AD1")
+    assert S.material_key("Magnesium Mg95") == S.material_key("Mg-Mg95")
+    assert S.material_key("leaded brass") != S.material_key("Pb brass")   # whole words only
+    assert S.material_key("Al 6061") != S.material_key("Al 5083")
+    assert S.material_key("1100-O aluminum") == S.material_key("Al-1100-O")   # word order does not count

@@ -28,6 +28,7 @@ PROFILE = P.load("spall_strength")
     ("1.2×10⁵", (1.2e5, None, None, None, None)),
     ("10⁶", (1e6, None, None, None, None)),
     ("0.8–1.1", (0.95, None, 0.8, 1.1, None)),
+    ("8–9×10^4", (85000.0, None, 80000.0, 90000.0, None)),   # the power applies to both ends (Paper 22)
     ("< 0.05", (0.05, None, None, None, "<")),
     ("≥ 2", (2.0, None, None, None, ">=")),
     ("4.3 x 10^-2", (0.043, None, None, None, None)),
@@ -384,3 +385,22 @@ def test_the_default_ledger_is_outside_the_repository():
     repo = Path(__file__).resolve().parents[1]
     assert not L.DEFAULT_PATH.resolve().is_relative_to(repo)
     assert L.BUDGET_USD == Decimal("150")
+
+
+def test_a_power_of_ten_in_a_unit_multiplies_the_value_and_a_lost_caret_is_not_read():
+    assert V.convert(V.parse("8.8"), "10^5 s^-1", "s⁻¹").value == pytest.approx(8.8e5)
+    assert V.convert(V.parse("8.8"), "×10⁴ s⁻¹", "s⁻¹").value == pytest.approx(8.8e4)
+    assert V.convert(V.parse("8.8"), "10 5 s-1", "s⁻¹") is None
+
+
+def test_a_saved_reading_comes_back_as_it_was_checked(paper, tmp_path):
+    result, _, _ = run(paper, tmp_path, FakeMessage(answer(raw(), raw(quote=None))))
+    back = R.from_saved(json.loads(json.dumps(result.as_dict()))["records"])
+    assert [v.status for v in back[0].values] == ["verified", "missing_quote"] and back[0].values[0].value == 1.84
+
+
+def test_a_quote_is_found_through_a_font_that_replaces_brackets_and_plus_minus():
+    """Paper 22's text layer: "(" -> \\x02, ")" -> \\x03, "±" -> \\x04, and a footnote letter glued to the next word."""
+    text = R.PaperText([{"page": 4, "text": "aAluminum impactor 2 mm thickness \x02700\x0430 m/s, 5.8 GPa\x03."}])
+    assert text.find("Aluminum impactor 2 mm thickness (700±30 m/s, 5.8 GPa)") == "letters_and_digits"
+    assert text.find("(700±30)") is None   # too short to compare by letters and digits alone

@@ -88,6 +88,9 @@ def parse(text: str | None) -> Parsed | None:
         return None
     if len(nums) >= 2 and bound is None and re.match(r"^\s*(-|to)\s*", rest) and nums[1].start() - nums[0].end() <= 5:
         second = abs(_number(nums[1])) if rest.startswith("-") else _number(nums[1])
+        exp2 = nums[1].group(2) or nums[1].group(3)
+        if exp2 and not (nums[0].group(2) or nums[0].group(3)):
+            first *= 10 ** int(exp2)  # "8–9×10^4": the power written after the range applies to both ends
         lo, hi = sorted((first, second))
         return Parsed((lo + hi) / 2, None, lo, hi)
     if len(nums) == 1 or not re.search(r"\d", rest):
@@ -122,7 +125,16 @@ def unit_key(unit: str | None) -> str:
     return re.sub(r"\s+", " ", u).strip()
 
 
+MULTIPLIER = re.compile(r"^(?:[x×*·]\s*)?10\s*\^\s*\{?\s*([-+]?\d+)\s*\}?\s*(.*)$")
+
+
 def convert(p: Parsed, unit_as_written: str | None, target: str) -> Parsed | None:
+    """A unit may carry a power of ten as a table header writes it ("10^5 s^-1", "×10^4 s⁻¹"): the value is multiplied
+    by it. A power without its caret ("10 5 s-1", lost in the PDF text) is not read."""
+    m = MULTIPLIER.match(_clean(unit_as_written or ""))
+    if m:
+        base = convert(p, m.group(2), target)
+        return None if base is None else base.scaled(10.0 ** int(m.group(1)))
     key = unit_key(unit_as_written)
     if target == "K" and key in ("°c", "c", "deg c", "degc"):
         return p.scaled(1.0, CELSIUS_TO_K)
