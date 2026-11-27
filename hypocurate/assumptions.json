@@ -1967,7 +1967,7 @@
           "ref": "sql:ck_analysis_result_inference_reason"
         },
         {
-          "ref": "python:hypocurate.pipeline.statistics:MODEL_MIN_GRAIN_SIZES",
+          "ref": "python:hypocurate.pipeline.statistics:MIN_DISTINCT_PREDICTOR_VALUES",
           "equals": 2
         },
         {
@@ -1990,7 +1990,9 @@
         "note": "Re-check (owner, 2026-10-06): concentrated evidence."
       }
     ],
-    "notes": [],
+    "notes": [
+      "A1 (2026-11-27): the setting was renamed from MODEL_MIN_GRAIN_SIZES to MIN_DISTINCT_PREDICTOR_VALUES (profiles); its value, 2, is unchanged."
+    ],
     "tests": [
       "tests/test_analysis_stage.py::test_use_what_is_available_with_one_group_gives_the_coefficient_only",
       "tests/test_data_model.py::test_check_one_failing_means_no_estimate",
@@ -5827,7 +5829,8 @@
       }
     ],
     "notes": [
-      "No effect on the reference numbers: the two sources share no alloy."
+      "No effect on the reference numbers: the two sources share no alloy.",
+      "A1 (2026-11-27): the setting was renamed from MODEL_MIN_GRAIN_SIZES to MIN_DISTINCT_PREDICTOR_VALUES (profiles); its value, 2, is unchanged."
     ],
     "key": "fit_alloy_rule",
     "name": "Which records a fit uses",
@@ -5851,7 +5854,7 @@
       "status": "yes",
       "settings": [
         {
-          "ref": "python:hypocurate.pipeline.statistics:MODEL_MIN_GRAIN_SIZES",
+          "ref": "python:hypocurate.pipeline.statistics:MIN_DISTINCT_PREDICTOR_VALUES",
           "equals": 2
         },
         {

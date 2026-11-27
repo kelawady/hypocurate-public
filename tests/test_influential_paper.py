@@ -74,7 +74,7 @@ def test_the_design_uses_the_same_slope_information():
     data = g.frozen_data(g.SPECS["effect_many_papers"])
     obs = analysis.observations(data["records"], g.plan(), "primary")
     d = st.design(obs, "inverse_square_root")
-    info = st.slope_information([(o.identity, o.alloy, o.group, o.grain_size) for o in obs], "inverse_square_root")
+    info = st.slope_information([(o.identity, o.alloy, o.group, o.predictor) for o in obs], "inverse_square_root")
     values = np.array(list(info.values()))
     assert d.effective_papers == pytest.approx(values.sum() ** 2 / (values @ values), rel=1e-12)
     assert d.largest_paper_share == pytest.approx(values.max() / values.sum(), rel=1e-12)

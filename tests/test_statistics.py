@@ -26,9 +26,11 @@ def obs(rows):
 
 
 def test_the_model_is_the_one_supported_model():
-    assert st.MODEL_MIN_GRAIN_SIZES == 2
-    assert set(st.TRANSFORMATIONS) == {"inverse_square_root"}
+    assert st.MIN_DISTINCT_PREDICTOR_VALUES == 2
+    # CLAUDE.md rule 6 as amended by the owner (2026-11-27): the fixed list identity, log10, inverse square root.
+    assert set(st.TRANSFORMATIONS) == {"inverse_square_root", "log10", "identity"}
     assert st.TRANSFORMATIONS["inverse_square_root"](4.0) == 0.5
+    assert st.TRANSFORMATIONS["log10"](1000.0) == 3.0 and st.TRANSFORMATIONS["identity"](7.5) == 7.5
     assert default_plan(1)["model"] == {"name": "hall_petch_alloy_intercepts", "null": "k <= 0",
                                         "alternative": "k > 0", "alpha": 0.05}
 

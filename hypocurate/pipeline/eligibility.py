@@ -72,8 +72,9 @@ INFLUENCE_RULE = "most_influential_paper"
 # a dataset or a batch, and its share is of within-alloy grain-size contrast, not necessarily the group
 # whose removal changes the slope most. The internal key and rule keep their names.
 INFLUENCE_DISPLAY_NAME = "without the group with the largest share of slope information"
-# Sprint 1 supports one model (CLAUDE.md rule 6): its outcome is yield strength. Plan validation
-# refuses any other (re-check finding 2b; register 'supported_outcomes').
+# The outcomes the web pipeline runs (CLAUDE.md rule 6): yield strength, the grain-size profile's. A fixed list, not
+# read from the profile: decision code reads its settings from the locked plan only, and this list guards plan
+# validation (re-check finding 2b; register 'supported_outcomes'). The spall profile runs offline in Stage A.
 SUPPORTED_OUTCOMES = ("yield_strength",)
 FLAG_STAGE_RULES = ("identity_unresolved", "conflict_unresolved", "duplicate_counted_once")
 
@@ -279,8 +280,8 @@ def _excluded(rec: Mapping, st: Settings) -> bool:
     for items in st.exclusions:
         e = dict(items)
         lo, hi = e.get("min", -math.inf), e.get("max", math.inf)
-        if e["rule"] == "grain_size_range":
-            g = rec["values"].get("grain_size")
+        if e["rule"] == "grain_size_range":  # the stored rule name; it bounds the plan's predictor
+            g = rec["values"].get(st.predictor)
             if g is not None and not lo <= g <= hi:
                 return True
         elif e["rule"] == "temperature_range":

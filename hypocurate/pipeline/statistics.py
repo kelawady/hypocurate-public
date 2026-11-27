@@ -12,7 +12,7 @@ distribution with G - 1 degrees of freedom, G the informative groups, at the pla
 "supported" exactly when p < alpha (register 'p_threshold_comparison').
 
 **Which records a fit uses** (owner, 2026-10-05, decision 7): only alloys with at least
-`MODEL_MIN_GRAIN_SIZES` distinct grain sizes among the analysis's own records, distinct after the
+`MIN_DISTINCT_PREDICTOR_VALUES` distinct predictor values (grain sizes) among the analysis's own records, distinct after the
 transformation by more than the numerical zero (review finding 3: 9.0 and 9.000000000000002 µm give
 the same d^-1/2). This is the model's own condition, applied to grain sizes only; the frozen set is
 not changed and the others are reported as "not used in this fit". **The minimums are counted on
@@ -69,17 +69,24 @@ from typing import Iterable, Mapping, Sequence
 import numpy as np
 from scipy import stats
 
-# The model's own alloy condition (CLAUDE.md rule 6; PRD 5.7 "which alloys can be used").
-MODEL_MIN_GRAIN_SIZES = 2
+# The model's own alloy condition (CLAUDE.md rule 6; PRD 5.7 "which alloys can be used"): at least two distinct
+# predictor values per alloy or material, for every profile (it was MODEL_MIN_GRAIN_SIZES before A1, 2026-11-27).
+MIN_DISTINCT_PREDICTOR_VALUES = 2
 # A quantity at most this fraction of its natural scale is numerically zero (register 'numerical_zero').
 RELATIVE_ZERO = 1e-10
 # Residuals at most this fraction of the largest outcome magnitude are rounding (register 'numerical_zero').
 ARITHMETIC_ZERO = 1e-12
 # Validity check 2: the effective number of papers at least this (owner, 2026-10-06; register 'effective_papers').
 MIN_EFFECTIVE_PAPERS = 2.0
-# The predictor's transformation, by the locked plan's code (register
-# 'grain_size_transformation_at_analysis').
-TRANSFORMATIONS = MappingProxyType({"inverse_square_root": lambda d: d ** -0.5})
+# The predictor's and the outcome's transformations, by name (register 'grain_size_transformation_at_analysis';
+# CLAUDE.md rule 6: the fixed list identity, log10, inverse square root; A1, 2026-11-27). The grain-size profile uses
+# inverse_square_root on the predictor and identity on the outcome; the spall profile log10 on both.
+TRANSFORMATIONS = MappingProxyType({"inverse_square_root": lambda d: d ** -0.5,
+                                    "log10": lambda v: math.log10(v),
+                                    "identity": lambda v: v})
+# Transformations that need a positive value.
+POSITIVE_ONLY = frozenset({"inverse_square_root", "log10"})
+DESCRIPTIVE_LABEL = "descriptive; not the plan's test"
 
 # Wording (CLAUDE.md rule 13: outcomes are stated "in the sources searched").
 VERDICT_WORDING = MappingProxyType({
@@ -149,7 +156,7 @@ class Observation:
     identity: str  # stable identity: the sort key, never a database id
     alloy: str
     group: str
-    grain_size: float  # µm
+    predictor: float  # in the profile's unit (grain size in µm; strain rate in s⁻¹)
     outcome: float
 
 
@@ -199,24 +206,30 @@ class Design:
         return None
 
 
-def design(observations: Iterable[Observation], transformation: str) -> Design:
-    """The fit's records: alloys with at least two distinct grain sizes among these records."""
+def design(observations: Iterable[Observation], transformation: str,
+           outcome_transformation: str = "identity") -> Design:
+    """The fit's records: alloys with at least two distinct predictor values among these records. The predictor
+    and the outcome are transformed by name (the outcome is untransformed unless the profile says otherwise)."""
     obs = sorted(observations, key=lambda o: o.identity)
     if len({o.identity for o in obs}) != len(obs):
         raise StatisticsError("two records share one stable identity")
     transform = TRANSFORMATIONS[transformation]
+    outcome_of = TRANSFORMATIONS[outcome_transformation]
+    positive_outcome = outcome_transformation in POSITIVE_ONLY
     values: dict[str, list] = {}
     for o in obs:
-        if not (math.isfinite(o.grain_size) and o.grain_size > 0 and math.isfinite(o.outcome)):
-            raise StatisticsError("a record in a frozen set has no finite positive grain size or finite outcome")
-        values.setdefault(o.alloy, []).append(transform(o.grain_size))
-    used_alloys = sorted(a for a, v in values.items() if has_contrast(v))  # MODEL_MIN_GRAIN_SIZES = 2
+        if not (math.isfinite(o.predictor) and o.predictor > 0 and math.isfinite(o.outcome)):
+            raise StatisticsError("a record in a frozen set has no finite positive predictor or finite outcome")
+        if positive_outcome and not o.outcome > 0:
+            raise StatisticsError("a record in a frozen set has no positive outcome for its transformation")
+        values.setdefault(o.alloy, []).append(transform(o.predictor))
+    used_alloys = sorted(a for a, v in values.items() if has_contrast(v))  # MIN_DISTINCT_PREDICTOR_VALUES = 2
     keep = set(used_alloys)
     used = [o for o in obs if o.alloy in keep]
     groups = sorted({o.group for o in used})
     alloy_index = {a: i for i, a in enumerate(used_alloys)}
     group_index = {g: i for i, g in enumerate(groups)}
-    x = np.array([transform(o.grain_size) for o in used], dtype=float)
+    x = np.array([transform(o.predictor) for o in used], dtype=float)
     alloy = np.array([alloy_index[o.alloy] for o in used], dtype=int)
     informative: set = set()
     effective, largest = 0.0, None
@@ -229,7 +242,7 @@ def design(observations: Iterable[Observation], transformation: str) -> Design:
         if total > 0:
             effective, largest = total ** 2 / float(info @ info), float(info.max()) / total
     return Design(
-        x=x, y=np.array([o.outcome for o in used], dtype=float), alloy=alloy,
+        x=x, y=np.array([outcome_of(o.outcome) for o in used], dtype=float), alloy=alloy,
         group=np.array([group_index[o.group] for o in used], dtype=int),
         n_alloys=len(used_alloys), n_groups=len(groups), n_records_in_set=len(obs),
         n_alloys_not_used=len(values) - len(used_alloys), n_groups_informative=len(informative),
@@ -256,7 +269,7 @@ def slope_information(items: Iterable[tuple], transformation: str) -> dict[str, 
     values: dict[str, list] = {}
     for _, alloy, _, d in rows:
         if not (math.isfinite(d) and d > 0):
-            raise StatisticsError("a record has no finite positive grain size")
+            raise StatisticsError("a record has no finite positive predictor")
         values.setdefault(alloy, []).append(transform(d))
     used_alloys = sorted(a for a, v in values.items() if has_contrast(v))
     keep = set(used_alloys)
@@ -335,7 +348,7 @@ def fit(d: Design) -> Fit | None:
     yd = demeaned(d.y, d.alloy, d.n_alloys)
     sxx = float(xd @ xd)
     if not (math.isfinite(sxx) and sxx > 0):  # excluded by the alloy rule; never divide by it
-        raise StatisticsError("the transformed grain sizes have no variation within any alloy")
+        raise StatisticsError("the transformed predictor has no variation within any alloy")
     k = float(xd @ yd) / sxx
     if not math.isfinite(k):
         raise StatisticsError("the coefficient is not finite")
@@ -474,3 +487,21 @@ def analyses_of(plan: Mapping, sets: Mapping[str, Sequence[int]], sources: Mappi
     for key in plan["sensitivity_analyses"]:
         out.append((f"sensitivity:{key}", "sensitivity", key, None))
     return out
+
+
+def descriptive_fit(observations: Iterable[Observation], transformation: str,
+                    outcome_transformation: str = "identity") -> dict:
+    """The plan-free descriptive comparison (C3; the 'without the plan' runs; owner, 2026-11-27): the same model and
+    the same fit as the plan's test (`design`, `fit`, unchanged) on whatever records it is given, reported as the
+    coefficient, its cluster-robust standard error and the counts. Labelled `DESCRIPTIVE_LABEL`. It is not the plan's
+    test: no p-value, no minimums, no verdict and no evidence level are returned, and it never changes a verdict."""
+    d = design(observations, transformation, outcome_transformation)
+    f = fit(d)
+    return {"label": DESCRIPTIVE_LABEL,
+            "n_records_given": d.n_records_in_set, "n_records_used": d.n, "n_alloys_used": d.n_alloys,
+            "n_alloys_not_used": d.n_alloys_not_used, "n_groups": d.n_groups,
+            "n_groups_informative": d.n_groups_informative, "resid_df": d.resid_df,
+            "estimate": None if f is None else f.estimate,
+            "std_error": None if f is None else f.std_error,
+            "no_uncertainty_because": None if f is None else f.reason,
+            "transformations": {"predictor": transformation, "outcome": outcome_transformation}}

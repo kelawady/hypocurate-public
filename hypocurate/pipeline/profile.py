@@ -16,39 +16,49 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import Mapping
 
+from hypocurate import profiles as _profiles
 from hypocurate.sources.normalize import SAME_ALLOY_DECIMALS
 
-PROFILE_NAME = "grain_size_strengthening"
-PROFILE_VERSION = 2  # 2: the calibration defaults (step 7)
+# Since A1 (owner, 2026-11-27) the property's settings are the grain-size profile's
+# (`hypocurate/profiles/grain_size_strengthening.json`), read here under the names the code and the register have
+# always used, with the same values. What the profile format does not hold (sources, survivor order, tags, the
+# sensitivity sets' names) stays below as this profile's app settings.
+GRAIN = _profiles.load("grain_size_strengthening")
+_T = GRAIN["test"]
+_RULES = {r["rule"]: r for r in GRAIN["eligibility"]}
+_UNIT = {f["name"]: f["unit"] for f in GRAIN["fields"]}
+
+PROFILE_NAME = GRAIN["profile"]
+PROFILE_VERSION = GRAIN["version"]  # 2: the calibration defaults (step 7)
 
 # --- Variables and the supported model (PRD 5.7) ---------------------------------------
-OUTCOME = ("yield_strength", "MPa")
-PREDICTOR = ("grain_size", "µm")
-TRANSFORMATION = "inverse_square_root"
-MODEL = "hall_petch_alloy_intercepts"
-ALPHA = 0.05  # one-sided test of k > 0 (register 'significance_threshold'; p < alpha)
+OUTCOME = (_T["outcome"]["field"], _UNIT[_T["outcome"]["field"]])
+PREDICTOR = (_T["predictor"]["field"], _UNIT[_T["predictor"]["field"]])
+TRANSFORMATION = _T["predictor"]["transformation"]
+MODEL = _T["model"]
+ALPHA = _T["alpha"]  # one-sided test of k > 0 (register 'significance_threshold'; p < alpha)
 FIELDS_TO_EXTRACT = ("composition", "grain_size", "yield_strength", "ultimate_tensile_strength", "test_type",
                      "test_temperature", "test_temperature_band", "phase_class", "microstructure")
 
 # --- Scope -------------------------------------------------------------------------------
 ALLOY_CLASSES = ("multi-principal-element (high-entropy) alloy",)
-PERMITTED_TEST_TYPES = ("tension",)  # register 'permitted_test_types' (owner, 2026-10-05)
+PERMITTED_TEST_TYPES = tuple(_RULES["allowed_values"]["values"])  # register 'permitted_test_types' (owner, 2026-10-05)
 TEMPERATURE_BANDS = ("room temperature",)
-ROOM_TEMPERATURE_C = (20.0, 25.0)  # register 'room_temperature_scope': reported 20 to 25 °C
+ROOM_TEMPERATURE_C = (_RULES["band"]["low"], _RULES["band"]["high"])  # register 'room_temperature_scope': 20 to 25 °C
 PHASE_CLASSES = ("FCC",)
 # Single phase (register 'fcc_microstructure_scope'): the microstructure is exactly the phase
 # class ("FCC"), not the phase column.
 SINGLE_PHASE = "required"
 
 # --- Exclusion rule from the menu (PRD 5.2) ----------------------------------------------
-GRAIN_SIZE_FLOOR_UM = 0.1  # register 'grain_size_floor': exclude below 0.1 µm
+GRAIN_SIZE_FLOOR_UM = _RULES["floor"]["minimum"]  # register 'grain_size_floor': exclude below 0.1 µm
 
 # --- Eligibility and duplicates (PRD 5.3) ------------------------------------------------
-MIN_GRAIN_SIZES_PER_ALLOY = 2  # register 'alloy_eligibility'
+MIN_GRAIN_SIZES_PER_ALLOY = _T["min_distinct_predictor_values"]  # register 'alloy_eligibility'
 SAME_ALLOY_DECIMALS_DEFAULT = SAME_ALLOY_DECIMALS  # register 'same_alloy_rule': 0.1 at.%
 # Register 'values_disagree_tolerance': |a - b| / min(|a|, |b|). A matching tolerance for
 # grain size, a duplicate-or-conflict threshold for yield strength.
-DUPLICATE_TOLERANCE = 0.02
+DUPLICATE_TOLERANCE = GRAIN["scoring"]["tolerance_relative"]
 # Register 'duplicate_survivor_rule', rule 2: the fixed source order.
 SURVIVOR_SOURCE_ORDER = ("mpea", "tamu_fcc", "controlled_duplicates")
 # Register 'assigned_value_statuses': the statuses whose values the default plan accepts.
@@ -66,22 +76,25 @@ PILOT_SOURCES = MappingProxyType({"extracted_pilot": "paper"})
 PILOT_REREPORT_SURVIVOR = "compilation"
 
 # --- Data sufficiency (PRD 5.8; register 'fixed_minimums', 'sufficiency_options') ---------
-SUFFICIENCY_OPTION = "fixed_minimum"
-FIXED_MINIMUMS = MappingProxyType({"min_records": 30, "min_alloys": 5, "min_groups": 10, "min_resid_df": 10})
+SUFFICIENCY_OPTION = _T["sufficiency"]["option"]
+_M = _T["sufficiency"]["minimums"]  # the profile format says materials; this app's plans say alloys
+FIXED_MINIMUMS = MappingProxyType({"min_records": _M["min_records"], "min_alloys": _M["min_materials"],
+                                   "min_groups": _M["min_groups"], "min_resid_df": _M["min_resid_df"]})
 
 # --- Calibration on generated data (PRD 5.10; owner, 2026-10-05; step 7) ----------------
 # Reported both ways, each method fixed at the rules lock (register 'calibration_both_ways'):
 # 'fixed' uses the scatter and per-paper shift below (PRD 5.10's illustrative values, register
 # 'calibration_simulation'); 'estimated' estimates them by code from the frozen residuals with
 # Henderson's method III (register 'calibration_noise_levels'). A flag, never a gate.
-CALIBRATION_METHODS = ("fixed", "estimated")
-CALIBRATION_SIMULATIONS = 2000  # per simulated world
-CALIBRATION_SCATTER_MPA = 60.0  # per record, fixed method
-CALIBRATION_SHIFT_MPA = 40.0  # per group (paper), fixed method
-CALIBRATION_ESTIMATION = "henderson_iii"
+_C = _T["calibration"]
+CALIBRATION_METHODS = tuple(_C["methods"])
+CALIBRATION_SIMULATIONS = _C["simulations"]  # per simulated world
+CALIBRATION_SCATTER_MPA = _C["scatter"]  # per record, fixed method
+CALIBRATION_SHIFT_MPA = _C["shift"]  # per group (paper), fixed method
+CALIBRATION_ESTIMATION = _C["estimation"]
 # The smallest effect that matters (register 'smallest_effect'): a query setting, in MPa·µm^0.5.
 # The effect world of the calibration and the estimated power use it.
-SMALLEST_EFFECT = 150.0
+SMALLEST_EFFECT = _C["smallest_effect"]
 
 # --- Sensitivity analyses (owner, 2026-10-05; register 'sensitivity_one_change') ---------
 # Each differs from the primary set in exactly one named respect; descriptive only, never
