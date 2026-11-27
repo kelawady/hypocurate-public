@@ -35,14 +35,14 @@ SMOOTH = 7
 RECOVERY_SHARE = 0.3     # the trace must rise again by at least this share of the pullback
 MIN_PROMINENCE = 0.02    # a pullback minimum is at least this share of the highest velocity deep ...
 NOISE_FACTOR = 8         # ... and at least this many times the trace's noise
-PLATEAU_BAND = 0.15      # the plateau: points within this share of the drop below the highest point
+PLATEAU_BAND = 0.0       # the peak: the highest smoothed point (development round 5; 0.15, a plateau median, read 2-9% low)
 
 # Following a trace from the Figure Reader's anchor, ported from the owner's prototype (Paper 22 Fig. 2, 2026-11-26):
 # its pixel sizes, given here in its own pixels, are scaled by the frame's width over its frame's width (661 px).
 PROTO_FRAME = 661.0
 FOLLOW_TOL, RUN_MAX, ERASE, EDGE = 7, 14, 4, 16
-GAP = {"solid": 2, "dashed": 34, "dash-dot": 34, "dotted": 14}     # missed columns allowed (the style's gaps)
-WIDEN = {"solid": 1.5, "dashed": 0.3, "dash-dot": 0.3, "dotted": 0.3}  # tolerance added per missed column, px
+GAP = {"solid": 20, "dashed": 34, "dash-dot": 34, "dotted": 14}     # missed columns allowed (the style's gaps)
+WIDEN = {"solid": 0.3, "dashed": 0.3, "dash-dot": 0.3, "dotted": 0.3}  # tolerance added per missed column, px
 SNAP = 0.05              # an anchor is taken to the nearest ink within this share of the frame's width
 UNDER = 2                # a trace starting within the erase band + UNDER px of an erased trace came out from under it
 CROSSING = 12            # at most this many columns of a crossing line stepped over at a time
@@ -201,15 +201,20 @@ def follow(mask: np.ndarray, anchor: tuple, scale: float, lo: int, hi: int, styl
         while lo <= x <= hi:
             pred = y + slope * (gap + 1)
             runs = _runs(mask, x)
-            cand = [r for r in runs if abs(r[0] - pred) <= tol + widen * gap]
+            reach = tol + widen * gap + 0.5 * abs(slope)   # a steep stretch can turn by about its slope
+            cand = [r for r in runs if abs(r[0] - pred) <= reach]
             near = min(cand, key=lambda r: abs(r[0] - pred)) if cand else None
             usual = float(np.median(heights[-50:]))
+            steep = _steep(runs, y, tol) if gap == 0 else None
             if near is not None and near[1] <= min(runmax, 2 * usual + 2):
                 r = near[0]
                 if gap == 0:
                     slope = 0.6 * slope + 0.4 * float(np.clip(r - y, -4, 4))
                 y, gap, out[x], crossing = r, 0, r, 0
                 heights.append(near[1])
+            elif steep is not None:  # the trace's own steep stretch (from its last row on, one way): its centre,
+                centre = steep       # and the slope from the last column's
+                out[x], slope, y, gap, crossing = centre, centre - y, centre, 0, 0
             elif crossing < most_crossing and any(abs(r[0] - pred) <= r[1] / 2 + 1 and r[1] > 2 * usual + 2
                                                   for r in runs):
                 crossing += 1        # a run much taller than the trace through the predicted position: another
@@ -220,6 +225,16 @@ def follow(mask: np.ndarray, anchor: tuple, scale: float, lo: int, hi: int, styl
                     break
             x += step
     return [(c, out[c]) for c in sorted(out)]
+
+
+def _steep(runs: list, y: float, tol: float) -> float | None:
+    """The centre of a tall run that starts at the trace's last row and runs away from it one way (a steep stretch of
+    the trace; a line crossing it reaches well past the trace on both sides)."""
+    for centre, n in runs:
+        top, bottom = centre - (n - 1) / 2, centre + (n - 1) / 2
+        if (abs(top - y) <= tol and bottom > y + tol) or (abs(bottom - y) <= tol and top < y - tol):
+            return centre
+    return None
 
 
 def _without_dots(mask: np.ndarray, largest: float) -> np.ndarray:
@@ -244,6 +259,17 @@ def _erase(mask: np.ndarray, col: int, row: float) -> None:
     g = min(groups, key=lambda g: 0 if g[0] <= row <= g[-1] else min(abs(g[0] - row), abs(g[-1] - row)))
     if g[0] - 2 <= row <= g[-1] + 2:
         mask[max(0, g[0] - 1):g[-1] + 2, col] = False
+
+
+def _own_anchor(ink: np.ndarray, frame) -> tuple | None:
+    """The middle point of the longest track in a colour's pixels, or None when it has no track long enough."""
+    tk = X.link_tracks(X.column_centres(ink, frame[0], frame[1]), max_gap=25, max_jump=4)
+    tk = [t for t in tk if t[-1][0] - t[0][0] >= X.MIN_TRACK_SPAN and len(t) >= X.MIN_TRACK_POINTS]
+    if not tk:
+        return None
+    t = max(tk, key=len)
+    c, r = t[len(t) // 2]
+    return float(c), float(r)
 
 
 def dark_ink(img: np.ndarray, gray: np.ndarray, frame, colours: list) -> np.ndarray:
@@ -316,9 +342,12 @@ def track_traces(img: np.ndarray, gray: np.ndarray, frame, described: dict) -> t
     for g, members in groups.items():
         ink = masks[g] if g != "grey" else dark_ink(img, gray, frame, list(coloured.values()))
         anchored = {}
+        own = _own_anchor(ink, frame) if g != "grey" and len(members) == 1 else None
         for n in members:
             a = described[n].get("anchor")
-            if a is not None:
+            if own is not None:          # a colour of its own: the middle of its longest track (code's anchor)
+                anchored[n] = (described[n]["style"], own)
+            elif a is not None:
                 anchored[n] = (described[n]["style"], (a["x"] * w, a["y"] * h))
             elif g != "grey" and len(members) == 1:
                 tk = X.link_tracks(X.column_centres(ink, frame[0], frame[1]), max_gap=25, max_jump=4)
