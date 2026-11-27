@@ -607,3 +607,19 @@ def test_the_pilot_step_is_accepted_beside_build_steps_5_to_12():
         else:
             with pytest.raises(reg.RegisterError, match="build step from 5 to 12, or the pilot step"):
                 reg.validate([e])
+
+
+def test_the_final_phase_stages_are_accepted_as_steps():
+    """The final phase (owner, 2026-11-27): 'stage-a' and 'stage-b' may be named as steps; the build and pilot steps
+    are read as before."""
+    from hypocurate import assumptions as reg
+    assert reg.STAGE_STEPS == ("stage-a", "stage-b")
+    for step, ok in (("stage-a", True), ("stage-b", True), ("stage-c", False), ("Stage-A", False), ("stage", False),
+                     ("pilot-2", True), (5, True), (13, False)):
+        e = copy.deepcopy(BY_KEY["session_length"])
+        e.update(applied={"status": "not_yet", "step": step, "note": None}, tests=[])
+        if ok:
+            reg.validate([e])
+        else:
+            with pytest.raises(reg.RegisterError, match="final-phase stage 'stage-a' or 'stage-b'"):
+                reg.validate([e])

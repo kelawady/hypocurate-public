@@ -60,11 +60,14 @@ BUILD_STEPS = range(5, 13)  # PRD 15, steps still to come
 # Sprint 2's pilot (owner, 2026-10-22): its entries name the pilot as their step; BUILD_STEPS is unchanged, so no
 # Sprint 1 entry is read differently.
 PILOT_STEPS = ("pilot-2",)
-STEP_RULE = "a build step from 5 to 12, or the pilot step 'pilot-2'"
+# The final phase (owner, 2026-11-27): its two stages may be named as steps.
+STAGE_STEPS = ("stage-a", "stage-b")
+STEP_RULE = "a build step from 5 to 12, or the pilot step 'pilot-2', or a final-phase stage 'stage-a' or 'stage-b'"
 
 
 def step_ok(step: Any) -> bool:
-    return (isinstance(step, int) and not isinstance(step, bool) and step in BUILD_STEPS) or step in PILOT_STEPS
+    return ((isinstance(step, int) and not isinstance(step, bool) and step in BUILD_STEPS) or step in PILOT_STEPS
+            or step in STAGE_STEPS)
 
 FIELDS = {"key", "name", "state", "statement", "value", "category", "affects", "reason", "evidence",
           "decided", "expert_review", "sensitivity", "applied", "tests", "history", "notes"}

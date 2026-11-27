@@ -161,3 +161,28 @@ def test_plot_markers_are_matched_by_the_owner_s_rules_and_counted():
     vals, counts = FP.plot_values(rd, 4, recs, PROFILE, RULES)
     assert counts["matched"] == {"x": 1} and counts["unmatched"] == 1 and counts["other_source"] == 1
     assert [(rid, v.field, v.value) for rid, v in vals] == [(0, "spall_strength", pytest.approx(2.1))]
+
+
+def test_a_series_naming_a_material_is_matched_among_that_material_s_records_only():
+    # owner, 2026-11-27 (freeze report, decision 2): MATERIAL_POOL narrows the candidates, never assigns by itself
+    units = {f["name"]: f["unit"] for f in PROFILE["fields"]}
+    cu = record(0, "Cu-1", strain_rate=1.0e5)
+    cu.values.append(R.CheckedValue(field="material", text="copper", unit="", tag="stated", page=1, location="",
+                                    quote="copper", figure=None, status="verified"))
+    ta = record(1, "Ta-1", strain_rate=1.0e5)       # the same strain rate: by x alone, two records, so unmatched
+    ta.values.append(R.CheckedValue(field="material", text="tantalum", unit="", tag="stated", page=1, location="",
+                                    quote="tantalum", figure=None, status="verified"))
+    pts = [{"n": 1, "col": 10, "row": 10, "x": 1.0e5, "y": 2.1, "label": None, "x2": 1.0e5, "y2": 2.1}]
+    axes = {"x": {"a": 4.0, "b": 0.01, "log": True, "title": "strain rate (s-1)"},
+            "y": {"a": 0.0, "b": 0.01, "log": False, "title": "spall strength (GPa)"}}
+
+    def run(name):
+        rd = L.PlotReading("P_fig5", "read", "", axes, [{"name": name, "from_this_paper": True, "axis": "y",
+                                                        "marker": "o", "points": pts}], 1, 1, [0, 200, 0, 300], 0.0)
+        return FP.plot_values(rd, 4, [cu, ta], PROFILE, RULES)
+
+    vals, counts = run("Cu")                         # the legend names copper: only copper's record is a candidate
+    assert [rid for rid, _ in vals] == [0] and vals[0][1].measurement["material_pool"] is True
+    vals, counts = run("this work")                  # no material named: both records, so unmatched
+    assert vals == [] and counts["unmatched"] == 1
+    assert FP.MATERIAL_POOL is True and units["spall_strength"] == "GPa"
