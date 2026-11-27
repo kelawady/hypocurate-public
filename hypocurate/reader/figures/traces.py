@@ -137,29 +137,25 @@ def features(t: np.ndarray, v: np.ndarray) -> dict | None:
 
 
 GREY_SPREAD = 40         # a colour whose channels differ by less than this is black or grey
-SAME_COLOUR = 50         # traces whose colours (as the Figure Reader gives them) are this close share a colour
 TRACE_TINT_RESIDUAL = 24 # a trace pixel's largest residual from its colour's tint (shades vary along a trace)
 
 
-def colour_groups(rgb: dict) -> dict:
-    """{group: [names]}: black and grey traces in the group "grey"; coloured traces grouped with those whose colour is
-    within `SAME_COLOUR` (Euclidean, RGB) of the group's first."""
+def colour_groups(rgb: dict, present: np.ndarray) -> tuple[dict, dict]:
+    """({group: [names]}, {group: its colour}): black and grey traces in the group "grey"; each coloured trace with
+    the colour present in the plot (`pixels.present_colours`, not black or grey) nearest the colour the Figure Reader
+    gave it, so traces drawn in one colour share a group whatever their estimates."""
+    coloured = np.array([c for c in present if c.max() - c.min() >= GREY_SPREAD], float)
     groups: dict[str, list] = {}
-    firsts: dict[str, tuple] = {}
+    colours: dict[str, tuple] = {}
     for n, c in rgb.items():
-        if max(c) - min(c) < GREY_SPREAD:
+        if max(c) - min(c) < GREY_SPREAD or not len(coloured):
             groups.setdefault("grey", []).append(n)
             continue
-        for g, f in firsts.items():
-            if np.hypot.reduce(np.subtract(c, f, dtype=float)) <= SAME_COLOUR:
-                groups[g].append(n)
-                break
-        else:
-            g = f"colour {len(firsts)}"
-            firsts[g] = tuple(c)
-            groups[g] = [n]
-    return groups
-
+        k = int(np.argmin(((coloured - np.array(c, float)) ** 2).sum(axis=1)))
+        g = f"colour {k}"
+        groups.setdefault(g, []).append(n)
+        colours[g] = tuple(int(v) for v in coloured[k])
+    return groups, colours
 
 def to_microseconds(t: np.ndarray, title: str) -> np.ndarray:
     """Time in µs: values that are clearly seconds (the axis's multiplier applied, e.g. "10^-6 s") are scaled."""
@@ -334,10 +330,15 @@ def track_traces(img: np.ndarray, gray: np.ndarray, frame, described: dict) -> t
     when its colour is its own (the colour's long tracks), else not read. ({name: tracks}, {name: method},
     {name: hidden points})."""
     h, w = gray.shape
-    groups = colour_groups({n: d["rgb"] for n, d in described.items()})
-    coloured = {g: tuple(int(v) for v in np.mean([described[n]["rgb"] for n in members], axis=0))
-                for g, members in groups.items() if g != "grey"}
-    masks = X.colour_masks(img, frame, coloured, TRACE_TINT_RESIDUAL)[0] if coloured else {}
+    present = X.present_colours(img, frame, len(described) + 10)
+    groups, coloured = colour_groups({n: d["rgb"] for n, d in described.items()}, present)
+    masks = {}
+    if coloured:
+        x0, x1, y0, y1 = frame
+        owner = X.tint_owner(img, np.array(list(coloured.values()), float), TRACE_TINT_RESIDUAL)
+        inside = np.zeros(img.shape[:2], bool)
+        inside[y0 + 5:y1 - 4, x0 + 5:x1 - 4] = True
+        masks = {g: (owner == k) & inside for k, g in enumerate(coloured)}
     tracks, method, hidden = {}, {}, {}
     for g, members in groups.items():
         ink = masks[g] if g != "grey" else dark_ink(img, gray, frame, list(coloured.values()))

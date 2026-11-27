@@ -104,10 +104,13 @@ def test_two_traces_sharing_a_colour_are_told_apart_by_their_anchors():
     assert max(errors(tracks["b"][0][hidden["b"]:], DASHED)) < 1.5
 
 
-def test_colour_groups():
-    g = TR.colour_groups({"k": [0, 0, 0], "grey": [120, 120, 125], "b1": [20, 30, 200], "b2": [40, 60, 230],
-                          "g": [30, 170, 80]})
-    assert g == {"grey": ["k", "grey"], "colour 0": ["b1", "b2"], "colour 1": ["g"]}
+def test_colour_groups_follow_the_colours_present():
+    present = np.array([[0, 0, 0], [0, 0, 204], [255, 0, 0], [13, 169, 82], [131, 131, 131]], float)
+    g, colours = TR.colour_groups({"k": [0, 0, 0], "grey": [120, 120, 125], "b1": [20, 30, 200],
+                                   "b2": [60, 90, 250], "r": [240, 20, 20], "g": [30, 170, 80]}, present)
+    # the two blues are 61 apart as estimated, but both nearest the one blue drawn: one group
+    assert g == {"grey": ["k", "grey"], "colour 0": ["b1", "b2"], "colour 1": ["r"], "colour 2": ["g"]}
+    assert colours == {"colour 0": (0, 0, 204), "colour 1": (255, 0, 0), "colour 2": (13, 169, 82)}
 
 
 def test_a_line_drawn_in_varying_shades_is_one_present_colour():
