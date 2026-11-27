@@ -56,10 +56,19 @@ def _number(m: re.Match) -> float:
     return base * 10 ** int(exp) if exp else base
 
 
+APPROXIMATELY = re.compile(r"^(?:approximately|approx\.?|about|around|ca\.?|circa|nearly|~|∼|≈|≃)\s*", re.IGNORECASE)
+
+
+def strip_approximation(text: str) -> str:
+    """"approximately 391", "∼200", "≈ 2.1": the value as written without the approximation (it is read as the value;
+    the text as written keeps the word)."""
+    return APPROXIMATELY.sub("", _clean(str(text or "")))
+
+
 def parse(text: str | None) -> Parsed | None:
     if text is None:
         return None
-    t = _clean(str(text))
+    t = strip_approximation(str(text))
     if not t:
         return None
     grouped = re.match(r"^\((.+)\)\s*[x×*·]\s*10\s*\^?\s*\{?\s*([-+]?\d+)\s*\}?$", t)
@@ -69,9 +78,9 @@ def parse(text: str | None) -> Parsed | None:
     if BARE_POWER.match(t):
         return Parsed(10.0 ** int(BARE_POWER.match(t).group(1)))
     bound = None
-    m = re.match(r"^(<=|>=|≤|≥|<|>|~|≈)\s*", t)
+    m = re.match(r"^(<=|>=|≤|≥|<|>)\s*", t)
     if m:
-        sym = {"≤": "<=", "≥": ">=", "~": None, "≈": None}.get(m.group(1), m.group(1))
+        sym = {"≤": "<=", "≥": ">="}.get(m.group(1), m.group(1))
         bound = sym
         t = t[m.end():]
     nums = list(NUMBER.finditer(t))
@@ -109,7 +118,7 @@ CONVERSIONS = {
     "K": {"k": 1.0},
     "°C": {"°c": 1.0, "c": 1.0},
     "g/cm³": {"g/cm3": 1.0, "g/cm^3": 1.0, "g cm-3": 1.0, "gcm-3": 1.0, "g/cc": 1.0, "kg/m3": 1e-3,
-              "kg/m^3": 1e-3, "kg m-3": 1e-3, "mg/m3": 1e3},
+              "kg/m^3": 1e-3, "kg m-3": 1e-3, "mg/m3": 1.0, "mg/m^3": 1.0, "mg m-3": 1.0},  # Mg/m³ = g/cm³ (lowercased)
     "s⁻¹": {"s-1": 1.0, "/s": 1.0, "1/s": 1.0, "s^-1": 1.0, "s^{-1}": 1.0},
     "µs": {"µs": 1.0, "us": 1.0, "ns": 1e-3, "ms": 1e3, "s": 1e6},
     "mrad": {"mrad": 1.0},

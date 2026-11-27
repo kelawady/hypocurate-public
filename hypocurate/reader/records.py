@@ -138,8 +138,13 @@ def _alnum(text: str) -> str:
 
 
 def _number_in(quote: str, written: str) -> bool:
-    """The value's number appears in the quote (as written, or as any number of the quote equal to it)."""
+    """The value's number appears in the quote: as written, as any number of the quote equal to it, or, for a quote
+    copied from a damaged text layer ("70030 m/s" for "700±30 m/s"), as the value's letters and digits in the
+    quote's."""
     if V.normalize(written).replace(" ", "") in V.normalize(quote).replace(" ", ""):
+        return True
+    w = _alnum(V.normalize(V.strip_approximation(written)))
+    if w and w in _alnum(V.normalize(quote)):
         return True
     wanted = V.numbers_in(written)
     if not wanted:

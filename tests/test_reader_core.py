@@ -29,6 +29,8 @@ PROFILE = P.load("spall_strength")
     ("10⁶", (1e6, None, None, None, None)),
     ("0.8–1.1", (0.95, None, 0.8, 1.1, None)),
     ("8–9×10^4", (85000.0, None, 80000.0, 90000.0, None)),   # the power applies to both ends (Paper 22)
+    ("approximately 391", (391.0, None, None, None, None)),  # an approximation is read as the value
+    ("∼200", (200.0, None, None, None, None)),
     ("< 0.05", (0.05, None, None, None, "<")),
     ("≥ 2", (2.0, None, None, None, ">=")),
     ("4.3 x 10^-2", (0.043, None, None, None, None)),
@@ -43,7 +45,7 @@ def test_values_are_parsed_as_written(text, want):
                                   "1.2 x 10-3",   # a power whose caret was lost in the PDF text: not guessed
                                   "2×100",        # 2 × 10^0 or 200: not guessed
                                   "s⁻¹",          # a unit alone is not a value
-                                  "about 2"])
+                                  "a few", "ambient"])
 def test_no_value_is_guessed(text):
     assert V.parse(text) is None
 
@@ -58,6 +60,8 @@ def test_units_are_converted_by_code_or_not_at_all():
     assert V.convert(V.parse("654"), "°C", "K").value == pytest.approx(927.15)
     assert V.convert(V.parse("2.85"), "km/s", "m/s").value == pytest.approx(2850)
     assert V.convert(V.parse("8.9"), "g cm−3", "g/cm³").value == pytest.approx(8.9)
+    assert V.convert(V.parse("17.75"), "Mg/m3", "g/cm³").value == pytest.approx(17.75)   # megagrams per m³ (Paper 16)
+    assert V.convert(V.parse("1738"), "kg/m3", "g/cm³").value == pytest.approx(1.738)
     assert V.convert(V.parse("1.2 ± 0.1"), "MPa", "GPa").uncertainty == pytest.approx(1e-4)
     assert V.convert(V.parse("5"), "furlongs per fortnight", "m/s") is None
 
@@ -404,3 +408,10 @@ def test_a_quote_is_found_through_a_font_that_replaces_brackets_and_plus_minus()
     text = R.PaperText([{"page": 4, "text": "aAluminum impactor 2 mm thickness \x02700\x0430 m/s, 5.8 GPa\x03."}])
     assert text.find("Aluminum impactor 2 mm thickness (700±30 m/s, 5.8 GPa)") == "letters_and_digits"
     assert text.find("(700±30)") is None   # too short to compare by letters and digits alone
+
+
+def test_the_number_is_found_in_a_quote_copied_from_a_damaged_text_layer():
+    text = R.PaperText([{"page": 4, "text": "aAluminum impactor 2 mm thickness \x02700\x0430 m/s, 5.8 GPa\x03."}])
+    v = R.check_value(raw(field="impact_velocity", text="700±30", unit="m/s",
+                          quote="Aluminum impactor 2 mm thickness 70030 m/s, 5.8 GPa."), FIELDS, ("stated",), text)
+    assert (v.status, v.value, v.uncertainty) == ("verified", 700.0, 30.0)
