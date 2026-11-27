@@ -18,3 +18,17 @@ FROZEN = {
 
 def test_the_text_only_reader_is_as_frozen():
     assert fingerprints(P.load("spall_strength")) == FROZEN
+
+
+# The formula pass (configuration B), frozen before the test papers' pass (owner, 2026-11-27).
+FROZEN_FORMULA_PASS = {
+    "prompt": "7ccbbf8887f02171da4625e7850cfaecf740480a9ecdce1dfaa3100bcd5dd022",
+    "code": "cefb49247eb39bba9b4a3da3cceec0264bc1226bb9c10118b63062f8e17532f1",
+    "text_only_reader": "e4ad125261694b7b611ba436be1d570576fe4ee09e4cefdae8c60b7ddb6402b5",
+    "formula_pass": "889de34b8f728258c0dd27a5dd49f7086af1ae13c2a63246c728bfd073676bc6"
+}
+
+
+def test_the_formula_pass_is_as_frozen():
+    from hypocurate.reader.freeze import formula_pass_fingerprints
+    assert formula_pass_fingerprints(P.load("spall_strength")) == FROZEN_FORMULA_PASS

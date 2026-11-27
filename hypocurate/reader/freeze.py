@@ -59,3 +59,22 @@ def fingerprints(profile: Mapping) -> dict:
     }
     parts["text_only_reader"] = _sha(json.dumps(parts, sort_keys=True).encode("utf-8"))
     return parts
+
+
+FORMULA_PASS_CODE = ("reader/agent.py", "reader/formulas.py")
+
+
+def formula_pass_fingerprints(profile: Mapping) -> dict:
+    """The freeze of the formula pass (configuration B; owner, 2026-11-27: the same discipline as the text-only
+    reader): its prompt (system prompt, the tool, the additions schema, model, effort, limit) and its code, fixed
+    before the test papers' pass. Pinned in `tests/test_reader_freeze.py`."""
+    from hypocurate.reader import agent as A
+
+    prompt = {"system": "\n\n".join([RD.ROLE, P.instructions(profile), RD.field_definitions(profile),
+                                     A.FORMULA_PASS_NOTE]),
+              "tool": A.calculate_tool(profile), "schema": A.additions_schema(profile), "model": RD.READER_MODEL,
+              "effort": RD.READER_EFFORT, "max_tokens": RD.READER_MAX_TOKENS, "max_turns": A.MAX_TURNS}
+    parts = {"prompt": _sha(json.dumps(prompt, sort_keys=True, ensure_ascii=False).encode("utf-8")),
+             "code": _files(FORMULA_PASS_CODE), "text_only_reader": fingerprints(profile)["text_only_reader"]}
+    parts["formula_pass"] = _sha(json.dumps(parts, sort_keys=True).encode("utf-8"))
+    return parts
