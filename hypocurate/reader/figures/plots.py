@@ -95,14 +95,24 @@ def paper_head(pdf: Path, chars: int = 500) -> str:
     return " ".join(first.split())[:chars]
 
 
-def read_plot(crop: Crop, client: ReaderClient, paper: str, profile: str) -> PlotReading:
-    png, img = crop.render(FIRST_DPI)
-    gray = img.astype(float).mean(axis=2)
-    cost = 0.0
+@dataclass
+class Calibration:
+    frame: tuple
+    fits: dict          # axis -> (a, b, agreeing, log)
+    axes: dict          # axis -> {a, b, agreeing, log, title}
+    answer: dict        # the Figure Reader's tick reading
+    snapped: dict       # axis -> (positions, values)
+    cost: float
+
+
+def calibrate_crop(crop: Crop, png: Path, gray: np.ndarray, client: ReaderClient, paper: str,
+                   profile: str) -> tuple[Calibration | None, str, str]:
+    """Frame, tick candidates, the Figure Reader's tick labels snapped to them, and each axis fitted by consensus.
+    Returns (calibration, status, detail); status "read", "no_frame" or "no_calibration"."""
     try:
         frame = X.find_plot_frame(gray)
     except X.FigureError as e:
-        return PlotReading(crop.name, "no_frame", str(e))
+        return None, "no_frame", str(e)
     ticks = X.tick_candidates(gray, frame)
     labels = X.label_positions(gray, frame, 0, gray.shape[1])
     ticks["x_labels"], ticks["y_labels"] = labels["x"], labels["y"]
@@ -110,18 +120,29 @@ def read_plot(crop: Crop, client: ReaderClient, paper: str, profile: str) -> Plo
     mj.write_text(json.dumps({"x": ticks["x"], "y": ticks["y"], "y2": ticks["y2"], "frame": list(frame)}))
     worker("marks", str(png), str(mj), str(mp))
     ans, r = M.read_ticks(client, mp, paper, profile, note=crop.name)
-    cost += float(r.cost)
+    cost = float(r.cost)
     snapped = M.apply_snapped(ans, ticks, gray.shape[1], gray.shape[0])
     try:
         fits = {"x": X.fit_axis(*snapped["x"], ans["x_log"]), "y": X.fit_axis(*snapped["y"], ans["y_log"])}
         if len(snapped["y2"][0]) >= 2:
             fits["y2"] = X.fit_axis(*snapped["y2"], ans["y2_log"])
     except X.FigureError as e:
-        return PlotReading(crop.name, "no_calibration", f"{e} (labels snapped: x {len(snapped['x'][0])}, "
-                                                        f"y {len(snapped['y'][0])})", cost=cost)
+        cal = Calibration(frame, {}, {}, ans, snapped, cost)
+        return cal, "no_calibration", (f"{e} (labels snapped: x {len(snapped['x'][0])}, "
+                                       f"y {len(snapped['y'][0])})")
     axes = {k: {"a": v[0], "b": v[1], "agreeing": v[2], "log": ans[f"{k}_log"], "title": ans[f"{k}_title"]}
             for k, v in fits.items()}
     fitsl = {k: (v[0], v[1], v[2], ans[f"{k}_log"]) for k, v in fits.items()}
+    return Calibration(frame, fitsl, axes, ans, snapped, cost), "read", ""
+
+
+def read_plot(crop: Crop, client: ReaderClient, paper: str, profile: str) -> PlotReading:
+    png, img = crop.render(FIRST_DPI)
+    gray = img.astype(float).mean(axis=2)
+    cal, status, detail = calibrate_crop(crop, png, gray, client, paper, profile)
+    if status != "read":
+        return PlotReading(crop.name, status, detail, cost=cal.cost if cal else 0.0)
+    frame, fitsl, axes, ans, snapped, cost = cal.frame, cal.fits, cal.axes, cal.answer, cal.snapped, cal.cost
     cands = X.markers(img, frame)
     pj, pp = crop.scratch / f"{crop.name}_points.json", crop.scratch / f"{crop.name}_numbered.png"
     pj.write_text(json.dumps({"points": [[m[0], m[1]] for m in cands]}))

@@ -28,6 +28,7 @@ TINT_A = (0.5, 1.15)   # coverage range of a curve pixel in the tint model
 TINT_RESIDUAL = 6.0    # largest residual of a curve pixel, 0-255 scale
 MIN_TRACK_SPAN = 40    # a curve track covers at least this many columns ...
 MIN_TRACK_POINTS = 12  # ... with at least this many points (shorter tracks are text in the curve's colour)
+LABEL_MIN = 8          # a line or column of tick labels is at least this many pixels tall or wide
 
 
 class FigureError(ValueError):
@@ -76,16 +77,22 @@ def label_positions(gray: np.ndarray, frame, left: int, right: int) -> dict:
     x0, x1, y0, y1 = frame
     ink = gray < INK
     h = gray.shape[0]
-    band = ink[y1 + 4:min(y1 + 45, h), :]
-    lines = clusters(band.any(axis=1), 2)
+    band = ink[y1 + 4:min(y1 + 90, h), :]
+    # the first line of text under the frame at least `LABEL_MIN` tall (short ink just below the axis is tick stubs)
+    lo, hi = max(left, x0 - 25), min(right, x1 + 25)
     xs = []
-    if lines:
-        r0, r1 = lines[0][0] + y1 + 4, lines[0][1] + y1 + 4
-        lo, hi = max(left, x0 - 25), min(right, x1 + 25)
-        xs = [lo + (c0 + c1 - 1) / 2 for c0, c1 in clusters(ink[r0:r1, lo:hi].any(axis=0), max(6, (r1 - r0) // 2))]
+    for a, b in clusters(band.any(axis=1), 2):
+        if b - a < LABEL_MIN:
+            continue
+        r0, r1 = a + y1 + 4, b + y1 + 4
+        groups = clusters(ink[r0:r1, lo:hi].any(axis=0), max(6, (r1 - r0) // 2))
+        if any(c1 - c0 > 0.5 * (x1 - x0) for c0, c1 in groups):   # a stroke across the frame: a line, not labels
+            continue
+        xs = [lo + (c0 + c1 - 1) / 2 for c0, c1 in groups]
+        break
     ys = []
     band = ink[max(y0 - 12, 0):y1 + 12, left:x0 - 4]
-    cols = clusters(band.any(axis=0), 6)
+    cols = [c for c in clusters(band.any(axis=0), 6) if c[1] - c[0] >= LABEL_MIN]
     if cols:
         c0, c1 = cols[-1][0] + left, cols[-1][1] + left
         top = max(y0 - 12, 0)

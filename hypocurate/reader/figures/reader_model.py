@@ -207,3 +207,30 @@ def identify_markers(client: ReaderClient, numbered_png: Path, paper: str, profi
     head = (f"The figure is from the paper whose first page begins:\n{paper_head}\n\n" if paper_head else "")
     return _ask(client, [image(numbered_png), {"type": "text", "text": head + MARKERS_ASK}], MARKERS_SCHEMA, paper,
                 profile, f"identify_markers {note}".strip())
+
+
+TRACES_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["label_quantity", "traces"],
+    "properties": {
+        "label_quantity": {"type": "string"},
+        "traces": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False,
+            "required": ["label", "rgb", "style", "from_this_paper", "visible"],
+            "properties": {"label": {"type": "string"}, "rgb": {"type": "array", "items": {"type": "integer"}},
+                           "style": {"type": "string", "enum": ["solid", "dashed", "dotted", "dash-dot"]},
+                           "from_this_paper": {"type": "boolean"}, "visible": {"type": "boolean"}}}}},
+}
+
+TRACES_ASK = """This figure shows velocity traces (velocity against time). For each trace: its label as printed (in the
+legend or next to the trace: a shot or sample name, or a number such as an impact velocity or a temperature), its
+colour as an approximate RGB triple (0-255), its line style, whether it is this paper's own data, and whether you can
+see it. Then say what the labels state, as a quantity with its unit (for example "impact velocity, m/s"; use the
+caption if it says), or "sample name" if they are names."""
+
+
+def describe_traces(client: ReaderClient, png: Path, paper: str, profile: str, caption: str = "", note: str = "",
+                    paper_head: str = "") -> tuple[dict, object]:
+    head = (f"The figure is from the paper whose first page begins:\n{paper_head}\n\n" if paper_head else "")
+    cap = f"Its caption: {caption}\n\n" if caption else ""
+    return _ask(client, [image(png), {"type": "text", "text": head + cap + TRACES_ASK}], TRACES_SCHEMA, paper,
+                profile, f"describe_traces {note}".strip())
