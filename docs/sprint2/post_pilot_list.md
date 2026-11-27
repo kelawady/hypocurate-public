@@ -42,3 +42,16 @@ Items deferred from the pilot, each with its source. None of them blocks the mer
 Done in Stage A: item 10 (C3: the app's code gives 194.73 ± 44.99 on run 12's 212 records, as the owner's 195 ± 45;
 `docs/reviews/stageA_a7_test_three_ways.md`) and item 11 (`public_copy.sh --push` with the owner's own sign-in,
 rehearsed locally; the real push is the owner's).
+
+## Stage B list (owner, 2026-11-27, on the A9 results)
+
+Any fix below is a **version 2** of the frozen figure tool or text-only reader: its results are never mixed with the
+Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
+
+14. **Plausible ranges per field in the profile**, so a value far outside what the property can be (a metal density
+    1,000 times too small, as Papers 1 and 2 print it with the unit "kg/m3") is flagged.
+15. **A hard stop at the approved amount for each run** (the Stage A test figure pass ran to $11.17 against $8-10
+    approved; the ledger's budget stops only at the stage total).
+16. **The figure tool, version 2** (Stage A diagnosis): `pixels.fit_axis` refuses an axis whose labels all snap to one
+    position (now a TypeError; five test figures), and a series on a right-hand axis that was not calibrated is not
+    read on the left axis (Paper 25 Fig. 8; the locator's box cut off the right axis).
