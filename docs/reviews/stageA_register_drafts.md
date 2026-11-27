@@ -8,7 +8,7 @@ to the register code, so I have not made it. When an entry is approved as writte
 
 "Decided" says who decided: **owner** (with the date of the instruction) or **proposed** (set by me in development on the
 development papers, for the owner to approve, change or reject). Values are as committed on `stage-a-reader` at
-`b249bd8`. The figure tool's four open decisions (freeze report, section 7) change entries 25-27 and are marked.
+`b249bd8`. The figure tool's decisions 2-4 were made by the owner on 2026-11-27 (entries 26, 27; no plot veto).
 
 ## Reader and spending (operational)
 
@@ -59,8 +59,8 @@ development papers, for the owner to approve, change or reject). Values are as c
 | 23 | `trace_recovery_rule` | A trace gives a pullback only when it rises again after its first prominent minimum by at least 30% of the pullback; a trace with no such rise is recorded as "no recovery" and gives none. | `hypocurate.reader.figures.traces:RECOVERY_SHARE` = 0.3 | proposed (developed on Paper 22 Fig. 2 against its Table I) |
 | 24 | `trace_peak_and_minimum` | The peak is the highest point of the trace after a 7-point median smoothing; the minimum is the first after the rise whose prominence is at least 2% of the highest velocity and 8 times the trace's noise; the unloading slope is fitted over the middle 60% of the fall. | `traces:SMOOTH` = 7, `PLATEAU_BAND` = 0.0, `MIN_PROMINENCE` = 0.02, `NOISE_FACTOR` = 8 | proposed (development round 5; the plateau median, 0.15, read 2-9% low) |
 | 25 | `trace_following` | Traces are followed from an anchor column by column (the owner's prototype, its pixel sizes scaled to the frame); solid traces may miss 20 columns, dashed 34, dotted 14 (prototype pixels); colours of their own are anchored by code. | `traces:GAP`, `WIDEN`, `FOLLOW_TOL`, `RUN_MAX`, `ERASE`, `CROSSING`, `TRACE_TINT_RESIDUAL` | proposed (development rounds 4-6) |
-| 26 | `figure_material_pool` | **Open (freeze report, decision 2).** A plot series whose legend names a material is matched among that material's records only. | `hypocurate.reader.figure_pass:MATERIAL_POOL` = true | proposed; the owner decides |
-| 27 | `figure_input_formulas` | **Open (freeze report, decision 3).** No formula is applied to figure inputs: a trace adds its pullback only. | `hypocurate.reader.figure_pass:FIGURE_FORMULAS` = false | proposed; the owner decides |
+| 26 | `figure_material_pool` | A plot series whose legend names a material is matched among that material's records only; it narrows the candidates and never assigns by itself. Each value's measurement record says whether it was used. | `hypocurate.reader.figure_pass:MATERIAL_POOL` = true | owner, 2026-11-27 (freeze report, decision 2) |
+| 27 | `figure_plain_formula_tag` | Formulas applied to figure inputs (the plain acoustic form for spall strength, the strain rate from the unloading slope) never give a record candidate. They are computed and kept apart under the tag "figure_plain_formula", with their formula and inputs: not a tag the profile's source priority or the locked plan admits, so never in the primary set or any sensitivity set. A11 reports, for development and test papers separately, how many records gain a spall strength or strain rate this way and their error against the human-curated values. No change to the locked plan. | `hypocurate.reader.figure_pass:PLAIN_FORMULA_TAG` = "figure_plain_formula"; `FigureResult.plain_formula` | owner, 2026-11-27 (freeze report, decision 3) |
 | 28 | `figure_calibration` | Axis labels are snapped to code's tick candidates (or to the label's centre) within 1.5% and each axis is fitted by consensus; crops are read at 300 dpi with a second reading at 220 dpi for the spread; pages are located at 100 dpi with a margin of 2% × 1.5% of the page. | `plots:FIRST_DPI` = 300, `SECOND_DPI` = 220; `pixels:snap`; `locate:PAGE_DPI` = 100, `MARGIN` | proposed (A9 steps 1-2) |
 
 ## Not entered (for Stage B)

@@ -174,28 +174,30 @@ strain rates, all 4 spall strengths).
 - **Plots have no overlay inspection.** The Figure Reader identifies plot markers on code's numbered image, which is
   its check of code's marker finding; a separate veto step for plots was not built. Decision 4 below.
 
-## 7. Decisions for the owner (one at a time after this report)
+## 7. Decisions (owner, 2026-11-27)
 
-1. **Approve the freeze** of the figure tool as committed (fingerprint below), then the test papers' figure pass once,
-   under the same rule as the text-only reader: a test figure that breaks the code is recorded as a failure, not fixed
-   and re-read.
-2. **Narrowing plot matches to a series' material.** When a series' legend names a material, its markers are matched
-   only among that material's records (`MATERIAL_POOL`, on). It is not in your matching rule as written; it narrows
-   the candidates and never assigns by itself. Keep it, or switch it off.
-3. **Formulas from figure inputs** (`FIGURE_FORMULAS`, off). On the development papers, spall strength from a figure
-   pullback by the plain acoustic form read 10-30% below several papers' stated values (their corrected or two-speed
-   forms), and strain rates from the unloading slope were 0.64-1.21 of the stated. Off, the figure pass adds the
-   pullback only. Options: keep off; turn on for the formula and inputs the paper itself uses, when the formula pass
-   found them; or turn on as is, accepting the bias for records with no stated value.
-4. **A veto step for plots** (not built): build it before the freeze (about 2 hours, ~$1 to rerun the development
-   plots), or freeze without it and report it as a limit.
+1. **The freeze** of the figure tool as committed (fingerprint below), then the test papers' figure pass once, under
+   the same rule as the text-only reader: a test figure that breaks the code is recorded as a failure, not fixed and
+   re-read. *Asked after decisions 2-4.*
+2. **Narrowing plot matches to a series' material** (`MATERIAL_POOL`): **kept on.** It narrows the candidates and
+   never assigns by itself; each value's measurement record says whether it was used.
+3. **Formulas from figure inputs:** **never a record candidate.** The derived values are computed anyway and kept
+   apart under the tag "figure_plain_formula" (`PLAIN_FORMULA_TAG`, in `FigureResult.plain_formula`, with formula and
+   inputs): not a tag the locked plan admits, so they never enter the primary set or any sensitivity set. A11 reports,
+   for the development and the test papers separately, how many records gain a spall strength or a strain rate this
+   way and their error against the human-curated values. A register entry for the tag; no change to the locked plan.
+4. **A veto step for plots:** **not built.** Frozen without it and reported as a known limit (section 6), here and in
+   A11.
 
 ## 8. Fingerprint (to be pinned on approval)
 
 `hypocurate.reader.freeze.figure_tool_fingerprints`: the Figure Reader's requests (every schema and ask, system
-prompt, model, effort, limit), the profile's figure rules, and the code of the figure tool and the figure pass.
+prompt, model, effort, limit), the profile's figure rules, and the code of the figure tool and the figure pass. As of
+the commit carrying decisions 2-4 (the derived values moved to their own list; the development numbers above are
+unchanged by it, since formulas from figure inputs were already off when they were produced):
+
 - prompt: `7351a1c3920f40bc93ae0e9df2b1126cceaedbd4dcd1e71fbf9859d47eca9690`
 - figure_rules: `f1b667086b95cc0887aa073b13c0e651a523582423118ddbb1c158c5a50b3b59`
-- code: `6afb204776e9d4d0d5a4127bed9dd7be8d67ad92a9fc0b2b0f464000742758d5`
+- code: `33aaacff8ea3a62b572fd7751471dc93a7b66108078e48c32c03a9c18043368a`
 - formula_pass: `889de34b8f728258c0dd27a5dd49f7086af1ae13c2a63246c728bfd073676bc6`
-- figure_tool: `a80b50b2b071575beac67790bdb5b6508b5129ced58acabfbf48f6a66ea3a94d`
+- figure_tool: `14f38628ee6795ac4445f8bfcdbbfc51ea56a3c56ba8e59700b7f612d5bf2fdf`

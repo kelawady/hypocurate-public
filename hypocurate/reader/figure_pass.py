@@ -14,10 +14,10 @@ For each data plot and velocity trace the locator finds (`figures.locate`):
 - velocity traces (`figures.traces.read_traces`): each trace matched by its printed label (a sample ID, or the
   quantity the labels state); its pullback velocity a figure value when code's measurement is used, the Figure
   Reader's by-eye pullback tagged `figure_by_eye` when the measurement failed or was vetoed (never merged), and no
-  value when the trace shows no rise after its minimum. Only when `FIGURE_FORMULAS` is on (off until the owner
-  decides): from a used pullback and unloading slope, with the record's stated density and bulk sound speed, the named
-  formulas `spall_acoustic` and `strain_rate_from_unloading` (`formulas.LIBRARY`) give the spall strength and the
-  strain rate, tagged as figure values, with the formula and its inputs in the measurement record.
+  value when the trace shows no rise after its minimum. From a used pullback and unloading slope, with the record's
+  stated density and bulk sound speed, the named formulas `spall_acoustic` and `strain_rate_from_unloading`
+  (`formulas.LIBRARY`) give a spall strength and a strain rate, kept apart under the tag "figure_plain_formula"
+  (`PLAIN_FORMULA_TAG`), never a record candidate (owner, 2026-11-27).
 
 Every figure value that has a stated (or calculated) value of the same field on its record is compared with it: both
 values and the gap are recorded, and a gap above the profile's scoring tolerance is a disagreement (owner,
@@ -42,11 +42,12 @@ CONFIGURATION = "text_formulas_figures"
 MATERIAL_POOL = True     # a series whose legend names a material is matched among that material's records only
 TEXT_TAGS = ("stated", "calculated")
 TRACE_FORMULAS = {"spall_pullback_velocity": "spall_acoustic", "unloading_slope": "strain_rate_from_unloading"}
-# Off until the owner decides (freeze report): on the development papers the plain acoustic form from a figure
-# pullback read 10-30% below several papers' stated spall strengths (their own corrected or two-speed forms), and
-# strain rates differed by paper (0.64-1.21 of the stated). With this off, a trace gives its pullback only; its
-# unloading slope stays in the measurement record.
-FIGURE_FORMULAS = False
+# Formulas from figure inputs never give a record candidate (owner, 2026-11-27, freeze report decision 3): on the
+# development papers the plain acoustic form from a figure pullback read 10-30% below several papers' stated spall
+# strengths (their own corrected or two-speed forms) and strain rates were 0.64-1.21 of the stated. They are computed
+# anyway and kept apart, under PLAIN_FORMULA_TAG, in `FigureResult.plain_formula`: not a tag the profile's source
+# priority or the locked plan admits, never among a record's values, so never in the primary set or any sensitivity set.
+PLAIN_FORMULA_TAG = "figure_plain_formula"
 
 
 @dataclass
@@ -56,13 +57,15 @@ class FigureResult:
     records: list
     figures: list = field(default_factory=list)        # per figure: what was found, matched, unmatched
     comparisons: list = field(default_factory=list)    # figure value against the stated value of the same field
+    plain_formula: list = field(default_factory=list)  # derived from figure inputs; never a record candidate
     cost: float = 0.0
     located: list = field(default_factory=list)
 
     def as_dict(self) -> dict:
         return {"paper_id": self.paper_id, "configuration": self.configuration,
                 "records": [r.as_dict() for r in self.records], "figures": self.figures,
-                "comparisons": self.comparisons, "cost": f"{self.cost:.6f}", "located": self.located}
+                "comparisons": self.comparisons, "plain_formula": self.plain_formula, "cost": f"{self.cost:.6f}",
+                "located": self.located}
 
 
 def text_values(record: R.CheckedRecord) -> dict:
@@ -181,14 +184,15 @@ def _trace_record(t: Mapping, label_quantity: str, records: list, rules: Mapping
 
 
 def trace_values(reading: TR.TraceReading, page: int, records: list, profile: Mapping,
-                 rules: Mapping) -> tuple[list, dict]:
+                 rules: Mapping) -> tuple[list, dict, list]:
     fields = {f["name"]: f for f in profile["fields"]}
     allowed = set(profile.get("reading", {}).get("formulas", []))
     counts = {"kind": "velocity_trace", "status": reading.status, "expected": reading.expected, "found": reading.found,
               "matched": {}, "unmatched": 0, "other_source": 0, "values": 0, "use": {}, "vetoed": 0, "flagged": 0}
     out: list = []
+    plain: list = []
     if reading.status != "read":
-        return out, counts
+        return out, counts, plain
     yt = reading.axes["y"]["title"]
     unit = L.to_field_unit(1.0, "spall_pullback_velocity", yt, rules)   # the y axis's unit in m/s
     by_index = {r.index: r for r in records}
@@ -225,7 +229,7 @@ def trace_values(reading: TR.TraceReading, page: int, records: list, profile: Ma
                                     meas, fields)))
             counts["values"] += 1
         stated = text_values(by_index[rid])
-        for inp, name in (TRACE_FORMULAS.items() if FIGURE_FORMULAS else ()):
+        for inp, name in TRACE_FORMULAS.items():
             if got.get(inp) is None or name not in allowed:
                 continue
             formula = F.LIBRARY[name]
@@ -242,10 +246,12 @@ def trace_values(reading: TR.TraceReading, page: int, records: list, profile: Ma
             except (ValueError, ZeroDivisionError, KeyError):
                 continue
             for out_name, f_name in formula.outputs.items():
-                out.append((rid, _value(f_name, result[out_name], tag, reading.name, page,
-                                        {**meas, "formula": name, "inputs": inputs}, fields)))
-                counts["values"] += 1
-    return out, counts
+                plain.append({"record": rid, "field": f_name, "value": result[out_name], "unit": fields[f_name]["unit"],
+                              "tag": PLAIN_FORMULA_TAG, "input_tag": tag, "figure": reading.name, "page": page,
+                              "formula": name, "inputs": inputs, "stated_value": stated.get(f_name),
+                              "measurement": meas})
+                counts["plain_formula"] = counts.get("plain_formula", 0) + 1
+    return out, counts, plain
 
 
 def figure_pass(pdf: Path, paper_id: str, profile: Mapping, client: ReaderClient, base: Mapping, scratch: Path,
@@ -268,7 +274,8 @@ def figure_pass(pdf: Path, paper_id: str, profile: Mapping, client: ReaderClient
                 values, counts = plot_values(reading, fig["page"], records, profile, rules)
             else:
                 reading = TR.read_traces(crop, client, paper_id, profile["profile"])
-                values, counts = trace_values(reading, fig["page"], records, profile, rules)
+                values, counts, plain = trace_values(reading, fig["page"], records, profile, rules)
+                result.plain_formula.extend(plain)
             cost += reading.cost
         except Exception as e:  # a figure that breaks the code is recorded as a failure, not fixed and re-read
             result.figures.append({"name": fig["name"], "kind": fig["kind"], "status": "error",

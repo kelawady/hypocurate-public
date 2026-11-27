@@ -40,37 +40,56 @@ def reading(traces, label_quantity="sample name"):
                            [0, 300, 0, 400], 0.0)
 
 
-def test_by_default_a_trace_gives_its_pullback_only():
-    recs = [record(0, "FY16-47", initial_density=7.85, bulk_sound_speed=4570.0)]
-    vals, _ = FP.trace_values(reading([trace("FY16-47", "measured", pullback=0.301, slope=1.0)]), 5, recs, PROFILE,
-                              RULES)
-    assert [v.field for _, v in vals] == ["spall_pullback_velocity"]
-    assert vals[0][1].measurement["unloading_slope_m_s_per_us"] == pytest.approx(1000.0)
-
-
-def test_a_measured_trace_gives_its_pullback_and_the_formulas_from_it(monkeypatch):
-    monkeypatch.setattr(FP, "FIGURE_FORMULAS", True)
+def test_a_trace_gives_its_pullback_as_a_candidate_and_nothing_derived():
     recs = [record(0, "FY16-47", initial_density=7.85, bulk_sound_speed=4570.0, spall_pullback_velocity=298.0,
                    spall_strength=5.5)]
-    vals, counts = FP.trace_values(reading([trace("FY16-47", "measured", pullback=0.301, slope=1.0)]), 5, recs,
-                                   PROFILE, RULES)
-    got = {v.field: v for _, v in vals}
-    assert counts["matched"] == {"sample_label": 1} and counts["values"] == 3
-    assert got["spall_pullback_velocity"].value == pytest.approx(301.0)            # km/s on the axis -> m/s
-    assert got["spall_pullback_velocity"].tag == "figure" and got["spall_pullback_velocity"].status == "verified"
-    assert got["spall_pullback_velocity"].measurement["match"] == "sample_label"
-    assert got["spall_strength"].value == pytest.approx(0.5 * 7850 * 4570 * 301.0 * 1e-9)
-    assert got["spall_strength"].measurement["formula"] == "spall_acoustic"
-    assert got["strain_rate"].value == pytest.approx(1000.0 * 1e6 / (2 * 4570))     # 1 km/s per µs
-    assert {v.figure for _, v in vals} == {"P_fig4"}
-    assert got["spall_pullback_velocity"].measurement["field_axis_range"] == {"range": pytest.approx(800.0),
-                                                                               "log": False}
+    vals, counts, _ = FP.trace_values(reading([trace("FY16-47", "measured", pullback=0.301, slope=1.0)]), 5, recs,
+                                      PROFILE, RULES)
+    assert [v.field for _, v in vals] == ["spall_pullback_velocity"] and counts["values"] == 1
+    got = vals[0][1]
+    assert got.value == pytest.approx(301.0)                                     # km/s on the axis -> m/s
+    assert got.tag == "figure" and got.status == "verified" and got.figure == "P_fig4"
+    assert got.measurement["match"] == "sample_label"
+    assert got.measurement["unloading_slope_m_s_per_us"] == pytest.approx(1000.0)
+    assert got.measurement["field_axis_range"] == {"range": pytest.approx(800.0), "log": False}
+
+
+def test_formulas_from_figure_inputs_are_kept_apart_under_their_own_tag():
+    # owner, 2026-11-27: computed, but never a record candidate, so never in the plan's sets
+    recs = [record(0, "FY16-47", initial_density=7.85, bulk_sound_speed=4570.0, spall_strength=5.5)]
+    vals, counts, plain = FP.trace_values(reading([trace("FY16-47", "measured", pullback=0.301, slope=1.0)]), 5,
+                                          recs, PROFILE, RULES)
+    by = {d["field"]: d for d in plain}
+    assert set(by) == {"spall_strength", "strain_rate"} and counts["plain_formula"] == 2
+    assert {d["tag"] for d in plain} == {FP.PLAIN_FORMULA_TAG} == {"figure_plain_formula"}
+    assert by["spall_strength"]["value"] == pytest.approx(0.5 * 7850 * 4570 * 301.0 * 1e-9)
+    assert by["spall_strength"]["formula"] == "spall_acoustic" and by["spall_strength"]["stated_value"] == 5.5
+    assert by["spall_strength"]["inputs"] == {"initial_density": 7.85, "bulk_sound_speed": 4570.0,
+                                              "spall_pullback_velocity": pytest.approx(301.0)}
+    assert by["strain_rate"]["value"] == pytest.approx(1000.0 * 1e6 / (2 * 4570))   # 1 km/s per µs
+    assert by["strain_rate"]["input_tag"] == "figure"
+    # not among the record's candidates, not a tag the profile's priority (and so the plan) admits
+    assert all(v.field == "spall_pullback_velocity" for _, v in vals)
+    assert FP.PLAIN_FORMULA_TAG not in PROFILE["source_priority"]
+    assert FP.PLAIN_FORMULA_TAG not in P.SOURCE_TAGS
+
+
+def test_the_figure_pass_keeps_derived_values_out_of_the_records(monkeypatch, tmp_path):
+    recs = [record(0, "FY16-47", initial_density=7.85, bulk_sound_speed=4570.0)]
+    base = {"records": [r.as_dict() for r in recs]}
+    monkeypatch.setattr(FP.TR, "read_traces", lambda *a, **k: reading([trace("FY16-47", "measured", pullback=0.3)]))
+    out = FP.figure_pass(tmp_path / "p.pdf", "P", PROFILE, None, base, tmp_path,
+                         located=[{"name": "P_fig4", "kind": "velocity_trace", "page": 5, "bbox_pt": [0, 0, 1, 1]}])
+    tags = {v.tag for r in out.records for v in r.values}
+    assert tags == {"stated", "figure"} and len(out.plain_formula) == 2
+    assert FP.PLAIN_FORMULA_TAG not in tags
+    assert {d["field"] for d in out.as_dict()["plain_formula"]} == {"spall_strength", "strain_rate"}
 
 
 def test_by_eye_is_its_own_tag_and_no_recovery_gives_no_value():
     recs = [record(0, "A", spall_pullback_velocity=300.0), record(1, "B", spall_pullback_velocity=300.0)]
     eye = {"peak": 0.7, "minimum": 0.4, "pullback": 0.3, "t_peak": 0.1, "t_minimum": 0.4}
-    vals, counts = FP.trace_values(reading([trace("A", "by_eye", eye=eye, follows=False),
+    vals, counts, _ = FP.trace_values(reading([trace("A", "by_eye", eye=eye, follows=False),
                                             trace("B", "no_recovery")]), 5, recs, PROFILE, RULES)
     assert [(rid, v.tag, v.value) for rid, v in vals] == [(0, "figure_by_eye", pytest.approx(300.0))]
     assert counts["use"] == {"by_eye": 1, "no_recovery": 1} and counts["vetoed"] == 1
@@ -78,17 +97,17 @@ def test_by_eye_is_its_own_tag_and_no_recovery_gives_no_value():
 
 def test_a_trace_matching_no_record_or_two_is_unmatched():
     recs = [record(0, "A"), record(1, "B")]
-    vals, counts = FP.trace_values(reading([trace("C", "measured")]), 5, recs, PROFILE, RULES)
+    vals, counts, _ = FP.trace_values(reading([trace("C", "measured")]), 5, recs, PROFILE, RULES)
     assert vals == [] and counts["unmatched"] == 1
     recs = [record(0, "x", impact_velocity=500.0), record(1, "y", impact_velocity=500.0)]
-    vals, counts = FP.trace_values(reading([trace("500 m/s", "measured")], "impact velocity, m/s"), 5, recs, PROFILE,
+    vals, counts, _ = FP.trace_values(reading([trace("500 m/s", "measured")], "impact velocity, m/s"), 5, recs, PROFILE,
                                    RULES)
     assert vals == [] and counts["unmatched"] == 1
 
 
 def test_a_trace_matches_by_its_labelled_quantity():
     recs = [record(0, "x", impact_velocity=500.0), record(1, "y", impact_velocity=700.0)]
-    vals, counts = FP.trace_values(reading([trace("700 m/s", "measured")], "impact velocity, m/s"), 5, recs, PROFILE,
+    vals, counts, _ = FP.trace_values(reading([trace("700 m/s", "measured")], "impact velocity, m/s"), 5, recs, PROFILE,
                                    RULES)
     assert counts["matched"] == {"label": 1} and {rid for rid, _ in vals} == {1}
 
