@@ -19,10 +19,11 @@ you remember, or from another paper: only what this paper states.
 For every value, record:
 
 - the value exactly as written (with its uncertainty or range, if given) and its unit as written;
+- how the paper gives it: **stated** (written in the text or a table), **calculated** (computed from other values
+  the paper states), or **figure** (read from a plot);
 - where it is: the page, and the table and row, or the sentence it comes from;
-- a short quote that contains it, copied exactly from the paper;
-- how the paper gives it: **stated** (written in the text or a table), **calculated** (you computed it from other
-  values the paper states), or **figure** (read from a plot).
+- for a stated value, a short quote that contains it, copied exactly from the paper. For a calculated value, the
+  same for every input. For a figure value, the figure's number instead of a quote.
 
 ## When there is more than one candidate
 

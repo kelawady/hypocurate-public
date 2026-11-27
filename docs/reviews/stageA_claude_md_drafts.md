@@ -1,7 +1,21 @@
-# Stage A: draft amendments to CLAUDE.md (for the owner's approval, 2026-11-27)
+# Stage A: amendments to CLAUDE.md (drafts of 2026-11-27; approved by the owner the same day with three edits)
 
-These are drafts for the owner and a second-model review (ChatGPT); the review is advice. Nothing in CLAUDE.md
-changes until the owner approves. Each draft gives the current text, the new text and the reason.
+For the owner and a second-model review (ChatGPT); the review is advice. Each draft gives the current text, the new
+text and the reason. The approved wording, with the owner's edits, is now in CLAUDE.md.
+
+**The owner's three edits (2026-11-27):**
+1. Rule 6: after "each variable after its profile's transformation", add "chosen from the fixed list: identity,
+   log10, inverse square root".
+2. Rule 2, Reader: a quote is required for stated values and for every formula input. A figure value carries its
+   figure identifier and the measurement record instead of a quote. The code follows the same rule, so figure values
+   are not rejected for lacking a quote.
+3. Rule 2, Figure Reader: code's measurement stays the primary method, but the Figure Reader may also give its own
+   reading in two labelled roles. As a cross-check, a large disagreement with code's measurement flags the value. As a
+   fallback, when measurement fails or the overlay is vetoed, its reading is kept under the separate tag "figure, by
+   eye", ranked below measured figure values and reported separately in scoring. It is never merged with measured
+   values. A11 reports what the fallback adds.
+
+Rules 12 and 14 were approved as drafted.
 
 ## Rule 6: the supported models
 

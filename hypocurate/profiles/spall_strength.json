@@ -62,7 +62,7 @@
     "instructions": "spall_strength.reading.md",
     "formulas": ["spall_acoustic", "spall_acoustic_corrected", "spall_two_sound_speed", "hel_longitudinal_stress", "hel_shear_from_sound_speeds", "hel_shear_from_moduli", "bulk_sound_speed_from_speeds", "elastic_moduli_from_sound_speeds", "strain_rate_from_unloading"]
   },
-  "source_priority": ["stated", "calculated", "figure"],
+  "source_priority": ["stated", "calculated", "figure", "figure_by_eye"],
   "scoring": {
     "tolerance_relative": 0.02,
     "side_tolerances": [0.005, 0.05],

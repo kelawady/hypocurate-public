@@ -46,7 +46,11 @@ ALTERNATIVES = ("greater", "less")
 SUFFICIENCY_OPTIONS = ("fixed_minimum", "use_what_is_available")
 MINIMUM_KEYS = ("min_records", "min_materials", "min_groups", "min_resid_df")
 ELIGIBILITY_RULES = ("finite_positive", "band", "allowed_values", "floor")
-SOURCE_TAGS = ("stated", "calculated", "figure")
+SOURCE_TAGS = ("stated", "calculated", "figure", "figure_by_eye")
+# Tags that need an exact quote from the paper (CLAUDE.md rule 2, owner 2026-11-27): a stated value, and every input of
+# a calculated value. A figure value carries its figure identifier and measurement record instead; a reading by eye
+# carries its figure identifier and the Figure Reader's reading record.
+QUOTED_TAGS = ("stated",)
 NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
@@ -140,7 +144,10 @@ def check(p: Mapping) -> None:
           "reading.instructions: a file beside the profile")
     _need(isinstance(r.get("formulas"), list) and all(isinstance(x, str) and NAME.match(x) for x in r["formulas"]),
           "reading.formulas: a list of formula names")
-    _need(sorted(p.get("source_priority", [])) == sorted(SOURCE_TAGS), f"source_priority: an order of {SOURCE_TAGS}")
+    order = list(p.get("source_priority", []))
+    _need(sorted(order) == sorted(SOURCE_TAGS), f"source_priority: an order of {SOURCE_TAGS}")
+    _need(order.index("figure_by_eye") > order.index("figure"),
+          "source_priority: a reading by eye ranks below a measured figure value (owner, 2026-11-27)")
 
     sc = p.get("scoring", {})
     _need(isinstance(sc.get("tolerance_relative"), float) and 0 < sc["tolerance_relative"] < 1,
