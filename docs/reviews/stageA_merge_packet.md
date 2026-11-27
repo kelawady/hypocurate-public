@@ -81,6 +81,7 @@ split}.py`, `hypocurate/profiles/spall_strength.*`. The results, each in its own
 | A9 | Figure tool, frozen (`1f2b3b87…`), the test papers' figure pass once; the diagnosis of three failures, separate | `stageA_a9_figure_tool_freeze.md`, `stageA_a9_figure_pass_results.md`, `stageA_a9_diagnosis.md` |
 | A10 | One reader with tools: built as additive passes on one reading (owner's design; no separate demonstrator) | `stageA_a8_formula_tool.md`, this packet |
 | A11 | What each tool adds, A to B to C: test core P/R 0.88/0.53 → 0.88/0.54 → 0.86/0.55; the test still insufficient with all three (62 records, 7 papers); measured against by eye (a separate version 2 run) | `stageA_a11_what_each_tool_adds.md` |
+| — | Gap analysis (development papers, diagnosis only): where the human table's missing strain rates and spall strengths come from | `stageA_gap_analysis.md` |
 
 **Spending:** Stage A's own ledger, $67.85 of the $150 budget, hash-chained and verified. The site's `model_call` and
 its caps are untouched. Two overruns are reported: the test figure pass cost $11.17 against $8-10 approved; Stage B item
