@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import re
 from decimal import Decimal
 import json
 from pathlib import Path
@@ -35,6 +36,7 @@ NOT_CARRIED = "not_carried"
 NOT_STRICTLY = "not strictly the field"
 READINGS_DISAGREE = "readings disagree"     # owner, 2026-11-28, decision 2 after round 1 (profile/plan v2.1)
 ALTERNATE_READING = "alternate"             # status of the second reading's value where the two disagree
+POSSIBLE_DUPLICATE = "possible duplicate"   # a second-reading record the safety net matches to several (after round 2)
 
 
 def output_schema(profile: Mapping, tags: tuple) -> dict:
@@ -91,26 +93,123 @@ def _same(a: Mapping, b: Mapping, tol: float) -> bool:
     return V.normalize(str(a.get("text", ""))) == V.normalize(str(b.get("text", "")))
 
 
-def combine(first: Mapping, second: Mapping, tol: float) -> tuple[dict, dict]:
+def _label_key(label: str) -> str:
+    """A label with case, spaces and punctuation ignored (owner, 2026-11-28, after round 2): "Exp. 2010 PDV 1" and
+    "Exp. 2010, PDV 1" are the same label. A decimal point between digits is kept ("1.5" is not "15")."""
+    t = V.normalize(str(label or "")).casefold()
+    t = re.sub(r"(?<=\d)\.(?=\d)", "\0", t)
+    return re.sub(r"[^0-9a-z\0]+", "", t)
+
+
+def _number(v: Mapping, unit: str) -> float | None:
+    """A reading's value in the profile field's unit (version 2's parser and unit rules), or None."""
+    from hypocurate.reader.v2 import records as V2R
+    from hypocurate.reader.v2 import units as U
+    parsed, unit_in_text = V2R.parse_value(str(v.get("text", "")))
+    if parsed is None:
+        return None
+    u = (v.get("unit") or unit_in_text or "").strip() or None
+    c = U.read_unit(parsed, u, unit, u)
+    return None if c.value is None else c.value.value
+
+
+SAFETY_NET_FIELDS = ("material", "spall_strength", "strain_rate")
+
+
+def _safety_key(r: Mapping, units: Mapping) -> tuple | None:
+    """(material, spall strength, strain rate) of a reading's record, each its first value; None if one is missing."""
+    from hypocurate.scoring.profile_score import material_key
+    first = {}
+    for v in r.get("values", []):
+        first.setdefault(v.get("field"), v)
+    if any(f not in first for f in SAFETY_NET_FIELDS):
+        return None
+    m = material_key(str(first["material"].get("text", "")))
+    nums = tuple(_number(first[f], units[f]) for f in SAFETY_NET_FIELDS[1:])
+    return None if not m or any(x is None for x in nums) else (m, *nums)
+
+
+def _close(a: float, b: float, tol: float) -> bool:
+    return a == b or (min(abs(a), abs(b)) > 0 and abs(a - b) <= tol * min(abs(a), abs(b)))
+
+
+def _pair(r2: Mapping, recs: list, paired: set, by: dict, profile: Mapping | None, every: list, rules, keys: list,
+          dup_tol: float, units: Mapping) -> tuple:
+    """(the first-reading record's index or None, how). In order: the label with case, spaces and punctuation
+    ignored; decision 7's matcher (the label's quantities, IDs and words identify exactly one first-reading record
+    not yet paired); the safety net (material, spall strength and strain rate all equal exactly one first-reading
+    record's within the profile's duplicate tolerance). A record the safety net matches to several is
+    "possible duplicate"."""
+    k = by.get(_label_key(r2.get("label", "")))
+    if k is not None and k not in paired:
+        from hypocurate.scoring.profile_score import label_key
+        same = label_key(r2.get("label", "")) == label_key(recs[k].get("label", ""))
+        return k, "label_exact" if same else "label"
+    if profile is None:
+        return None, None
+    from hypocurate.reader.v2 import figure_pass as FP
+    m = FP.label_parts(r2.get("label", ""), [e for e in every if e[0] not in paired], rules)
+    if m is not None:
+        return m[0], "matcher"
+    key = _safety_key(r2, units)
+    if key is None:
+        return None, None
+    hits = [i for i, kk in enumerate(keys) if kk is not None and kk[0] == key[0]
+            and all(_close(a, b, dup_tol) for a, b in zip(kk[1:], key[1:]))]
+    if len(hits) == 1:
+        return hits[0], "safety_net"
+    return None, ("possible_duplicate" if hits else None)
+
+
+def combine(first: Mapping, second: Mapping, tol: float, profile: Mapping | None = None) -> tuple[dict, dict]:
     """Two version 2 readings of one paper combined (owner, 2026-11-28, decision 2 after round 1). Records are paired
-    by their label (`label_key`). A field one reading lacks is filled from the other; a record only one reading has
-    is added. Where both give the field and its values differ, the first reading's values are used and the second's
-    are kept with the status `alternate` (never used); all of them carry the label `readings disagree`.
-    Returns (the combined answer, agreement counts)."""
-    from hypocurate.scoring.profile_score import label_key
+    (`_pair`; after round 2, owner: by the label with case, spaces and punctuation ignored, then with a profile by
+    decision 7's matcher and the safety net). A field one reading lacks is filled from the other; a record only one
+    reading has is added (labelled "possible duplicate" when the safety net matches it to several). Where both give
+    the field and its values differ, the first reading's values are used and the second's are kept with the status
+    `alternate` (never used); all of them carry the label `readings disagree`.
+    Returns (the combined answer, agreement and pairing counts)."""
     out = copy.deepcopy(dict(first))
     recs = out.get("records", [])
     by = {}
     for k, r in enumerate(recs):
-        by.setdefault(label_key(r.get("label", "")), k)
+        by.setdefault(_label_key(r.get("label", "")), k)
+    every, rules, keys, units, dup_tol = [], None, [], {}, 0.0
+    if profile is not None:
+        from hypocurate.reader.figures import plots as L
+        rules = L.figure_rules(profile)
+        units = {f["name"]: f.get("unit") for f in profile["fields"]}
+        dup_tol = profile["duplicates"]["tolerance"]
+        for k, r in enumerate(recs):
+            vals = {}
+            for v in r.get("values", []):
+                if v.get("field") in units and v.get("field") not in vals and units[v["field"]]:
+                    x = _number(v, units[v["field"]])
+                    if x is not None:
+                        vals[v["field"]] = x
+            every.append((k, vals, r.get("label", "")))
+        keys = [_safety_key(r, units) for r in recs]
     stats = {"records_first": len(recs), "records_second": len(second.get("records", [])), "records_paired": 0,
-             "records_added": 0, "fields_both": 0, "fields_agree": 0, "fields_disagree": 0, "fields_filled": 0}
+             "records_added": 0, "fields_both": 0, "fields_agree": 0, "fields_disagree": 0, "fields_filled": 0,
+             "paired_by_label_exact": 0, "paired_by_label": 0, "paired_by_matcher": 0, "paired_by_safety_net": 0,
+             "unpaired": 0, "possible_duplicate": 0}
+    paired = set()
     for r2 in second.get("records", []):
-        k = by.get(label_key(r2.get("label", "")))
+        k, how = _pair(r2, recs, paired, by, profile, every, rules, keys, dup_tol, units)
         if k is None:
-            recs.append(copy.deepcopy(r2))
+            added = copy.deepcopy(r2)
+            if how == "possible_duplicate":
+                for v in added.get("values", []):
+                    v["v2_labels"] = sorted(set(v.get("v2_labels", [])) | {POSSIBLE_DUPLICATE})
+                stats["possible_duplicate"] += 1
+            recs.append(added)
             stats["records_added"] += 1
+            stats["unpaired"] += 1
             continue
+        paired.add(k)
+        stats["paired_by_label" if how == "label_exact" else f"paired_by_{how}"] += 1
+        if how == "label_exact":
+            stats["paired_by_label_exact"] += 1
         stats["records_paired"] += 1
         r1 = recs[k]
         if r1.get("spalled", "not stated") == "not stated" and r2.get("spalled") in ("yes", "no"):
@@ -200,7 +299,7 @@ def combined_result(first: Mapping, second: Mapping, profile: Mapping, pages: li
                             "outcome_second": second["outcome"]}
         return base
     a1, a2 = json.loads(first["raw_answer"]), json.loads(second["raw_answer"])
-    both, stats = combine(a1, a2, profile["scoring"]["tolerance_relative"])
+    both, stats = combine(a1, a2, profile["scoring"]["tolerance_relative"], profile)
     text = R.PaperText(pages)
     base["records"] = [r.as_dict() for r in R.check(both.get("records", []), profile, tags, text)]
     p1, p2 = dict(first.get("paper") or {}), dict(second.get("paper") or {})

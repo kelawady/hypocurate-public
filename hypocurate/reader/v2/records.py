@@ -33,6 +33,7 @@ REFERENCE_VALUE = "reference value"
 # owner, 2026-11-28 (decision 4 after round 1): a strain rate from a trace's average slope (peak to pullback minimum)
 # is recorded with this label and left out of plan v2.1's primary set; the steepest measured slope carries none
 AVERAGE_SLOPE = "average slope"
+ADDED_AFTER_READING = "added_after_reading"   # a raw value's mark: not one of the reading's own values
 REFERENCE_TAG = "reference"          # not a paper's value: ranked below every source tag, used only for an empty field
 REFERENCE_FIELDS = ("initial_density", "bulk_sound_speed")
 # profile v2.1 record rule (owner, 2026-11-28, at the plan v2.1 lock): a shot the paper gives no temperature for, in a
@@ -390,7 +391,10 @@ def assemble(index: int, label: str, raw_values: list, profile: Mapping, located
     used = choose(values, profile) if derived else first
     # a possible duplicate is decided by how the record was made: every value it came in with carries the label
     # (values code adds later, such as a reference value, do not; owner, 2026-11-28, round 1 finding 3)
-    dup = bool(raw_values) and all("possible duplicate" in r.get("labels", []) for r in raw_values)
+    # (after round 2, 2026-11-28, a bug: values added after the reading, such as the formula pass's calculated values
+    # and a figure point completing the record, marked `added_after_reading`, do not count either)
+    given = [r for r in raw_values if not r.get(ADDED_AFTER_READING)]
+    dup = bool(given) and all("possible duplicate" in r.get("labels", []) for r in given)
     return Record2(index, label, values, used, list(seen_only_in_figures), dup)
 
 
@@ -410,6 +414,8 @@ def base_raws(records: list, extras: list) -> list:
                 raw["labels"] = sorted(set(raw.get("labels", [])) | set(labels))
                 if status:
                     raw["v2_status"] = status
+            else:                                # appended to the reading's values (Stage A's formula pass)
+                raw[ADDED_AFTER_READING] = True
             raws.append(raw)
         out.append((r.index, r.label, raws, list(r.seen_only_in_figures)))
     _series_group_sizes(out)
@@ -441,7 +447,7 @@ def with_figures(base: list, items: list) -> list:
     one_material = len({material_key(m) for _, m in mats if m}) == 1
     for it in items:
         if it.record is not None and it.record in by_index:
-            out[by_index[it.record]][2].extend(it.values)
+            out[by_index[it.record]][2].extend({**v, ADDED_AFTER_READING: True} for v in it.values)
             continue
         words = set(material_key(it.series).split())
         same = [i for i, m in mats if m and words & set(material_key(m).split())] or \

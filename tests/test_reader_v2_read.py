@@ -108,7 +108,9 @@ def test_two_readings_combined_fill_add_and_label_disagreements():
     both, stats = RD2.combine(first, second, 0.02)
     assert [r["label"] for r in both["records"]] == ["Shot 1", "Shot 2", "Shot 3"]
     assert stats == {"records_first": 2, "records_second": 3, "records_paired": 2, "records_added": 1,
-                     "fields_both": 2, "fields_agree": 1, "fields_disagree": 1, "fields_filled": 1}
+                     "fields_both": 2, "fields_agree": 1, "fields_disagree": 1, "fields_filled": 1,
+                     "paired_by_label_exact": 2, "paired_by_label": 2, "paired_by_matcher": 0,
+                     "paired_by_safety_net": 0, "unpaired": 1, "possible_duplicate": 0}
     s1 = both["records"][0]
     assert [v["field"] for v in s1["values"]] == ["spall_strength", "strain_rate"]       # the rate filled
     assert all(not v.get("v2_labels") for v in s1["values"])
@@ -138,3 +140,110 @@ def test_a_combined_reading_assembles_with_the_first_reading_s_value_used(paper,
     alt = [v for v in out.values if v.field == "spall_strength" and v is not sp][0]
     assert alt.status == RD2.ALTERNATE_READING and not alt.candidate
     assert V2.SERIES in out.used["strain_rate"].labels                                # filled from the second
+
+
+# --- pairing the two readings (owner, 2026-11-28, after round 2: a bug fix) ----------------------------------------
+
+P21 = P.load("spall_strength_v2_1")
+
+
+def shot(label, material, spall, rate, *more):
+    vs = [val("material", material, "", "x"), val("spall_strength", spall, "GPa", "x"),
+          val("strain_rate", rate, "s⁻¹", "x")] if rate is not None else [val("material", material, "", "x"),
+                                                                          val("spall_strength", spall, "GPa", "x")]
+    return rec(label, "not stated", None, *vs, *more)
+
+
+def two(first, second):
+    return {"paper": {}, "notes": "", "records": first}, {"paper": {}, "notes": "", "records": second}
+
+
+def test_labels_pair_with_case_spaces_and_punctuation_ignored_paper_17():
+    a, b = two([shot("Exp. 2010 PDV 1", "Cu", "1.2", "1e5"), shot("Exp. 2010 PDV 2", "Cu", "1.3", "2e5")],
+               [shot("Exp. 2010, PDV 1", "Cu", "1.2", "1e5"), shot("exp 2010 pdv-2", "Cu", "1.3", "2e5")])
+    both, st = RD2.combine(a, b, 0.02, P21)
+    assert len(both["records"]) == 2 and st["records_paired"] == 2 and st["records_added"] == 0
+    assert st["paired_by_label"] == 2 and st["paired_by_label_exact"] == 0
+    assert st["paired_by_matcher"] == st["paired_by_safety_net"] == st["unpaired"] == 0
+
+
+def test_a_decimal_point_between_digits_is_kept_in_the_label():
+    assert RD2._label_key("Shot 1.5") != RD2._label_key("Shot 15")
+    assert RD2._label_key("Exp. 2010, PDV-1") == RD2._label_key("exp 2010 pdv 1")
+    # two first-reading "Shot" records, so the matcher's word "shot" identifies neither
+    a, b = two([shot("Shot 1.5", "Cu", "1.2", "1e5"), shot("Shot 2.5", "Cu", "1.4", "3e5")],
+               [shot("Shot 15", "Cu", "1.9", "9e5")])
+    both, st = RD2.combine(a, b, 0.02, P21)
+    assert len(both["records"]) == 3 and st["unpaired"] == 1 and st["paired_by_label"] == 0
+
+
+def test_labels_pair_by_the_decision_7_matcher_when_exactly_one_record_matches():
+    a, b = two([shot("H-free, 1st shot", "CrMnFeCoNi", "2.15", "1e4"),
+                shot("H-charged, 1st shot", "CrMnFeCoNi", "2.18", "1e4")],
+               [shot("H-free 1st", "CrMnFeCoNi", "2.15", "1e4")])
+    both, st = RD2.combine(a, b, 0.02, P21)
+    assert len(both["records"]) == 2 and st["paired_by_matcher"] == 1 and st["unpaired"] == 0
+    # by a printed quantity: the impact velocity in the label equals exactly one first-reading record's
+    v391, v571 = val("impact_velocity", "391", "m/s", "x"), val("impact_velocity", "571", "m/s", "x")
+    a, b = two([shot("Shot (391 m/s)", "Ta", "5.1", None, v391), shot("Shot (571 m/s)", "Ta", "5.6", None, v571)],
+               [shot("391 m/s shot", "Ta", "5.2", None)])
+    both, st = RD2.combine(a, b, 0.02, P21)
+    assert len(both["records"]) == 2 and st["paired_by_matcher"] == 1
+
+
+def test_the_safety_net_pairs_a_record_whose_three_values_equal_exactly_one_first_record_paper_25():
+    a, b = two([shot("Shot 1", "Mg", "0.80", "2e5"), shot("Shot 2", "Mg", "0.95", "4e5")],
+               [shot("Shot 1 (type I)", "mg", "0.805", "2.02e5"), shot("Shot 2 (type I)", "Mg", "950", None)])
+    b["records"][1]["values"][1]["unit"] = "MPa"          # the same spall strength in another unit, but no rate:
+    both, st = RD2.combine(a, b, 0.02, P21)              # not all three values given, so not the safety net
+    assert st["paired_by_safety_net"] == 1 and st["unpaired"] == 1 and len(both["records"]) == 3
+    assert not any("possible duplicate" in v.get("v2_labels", []) for r in both["records"] for v in r["values"])
+
+
+def test_the_safety_net_adds_a_record_matching_several_first_records_as_a_possible_duplicate():
+    a, b = two([shot("Shot 1", "Mg", "0.80", "2e5"), shot("Shot 2", "Mg", "0.80", "2e5")],
+               [shot("Shot A (type I)", "Mg", "0.80", "2e5"), shot("Shot B (type I)", "Mg", "0.99", "2e5")])
+    both, st = RD2.combine(a, b, 0.02, P21)
+    assert st["possible_duplicate"] == 1 and st["unpaired"] == 2 and len(both["records"]) == 4
+    dup, other = both["records"][2], both["records"][3]
+    assert all("possible duplicate" in v["v2_labels"] for v in dup["values"])
+    assert not any(v.get("v2_labels") for v in other["values"])
+    # assembled, every value it came in with carries the label, so the record is a possible duplicate (A1's rule)
+    raws = [dict(v, labels=v["v2_labels"]) for v in dup["values"]]
+    located = Q.Located(R.PaperText(PAGES))
+    assert V2.assemble(2, dup["label"], raws, P21, located).possible_duplicate
+
+
+def test_the_safety_net_uses_the_profile_s_duplicate_tolerance():
+    assert P21["duplicates"]["tolerance"] == 0.02
+    a, b = two([shot("Shot 1", "Mg", "0.80", "2e5")], [shot("Shot one", "Mg", "0.83", "2e5")])   # 3.75% apart
+    both, st = RD2.combine(a, b, 0.02, P21)
+    assert st["paired_by_safety_net"] == 0 and st["unpaired"] == 1
+
+
+def test_a_possible_duplicate_keeps_its_flag_when_the_formula_pass_or_a_figure_adds_values_paper_25():
+    # a bug found re-assembling round 2 (2026-11-28): Stage A's formula pass appends calculated values (no labels) to
+    # the records it is given, and a figure point may complete a record; the record's flag is decided by the values
+    # the reading gave it, not by values added after the reading
+    from types import SimpleNamespace
+    from hypocurate.reader.v2 import figure_pass as FP
+    a, b = two([shot("Shot 1", "Mg", "0.80", "2e5"), shot("Shot 2", "Mg", "0.80", "2e5")],
+               [shot("Shot A (type I)", "Mg", "0.80", "2e5")])
+    both, _ = RD2.combine(a, b, 0.02, P21)
+    extras = RD2.extras(both)
+    calc = {"field": "bulk_modulus", "text": "158.8", "unit": "GPa", "tag": "calculated", "page": 1,
+            "location": "formula", "quote": None, "figure": None, "measurement": {"formula": "bulk_modulus"}}
+    recs = [SimpleNamespace(index=k, label=r["label"], seen_only_in_figures=[],
+                            values=list(r["values"]) + ([calc] if k == 2 else [])) for k, r in enumerate(both["records"])]
+    rows = V2.base_raws(recs, extras)
+    point = FP.Item(2, "label", [{"field": "spall_pullback_velocity", "text": "130", "unit": "m/s", "tag": "figure",
+                                  "page": None, "location": "fig. 2", "quote": None, "figure": "fig2",
+                                  "measurement": {"kind": "trace"}, "labels": ["from figure"]}], "fig2", "Shot A")
+    rows = V2.with_figures(rows, [point])
+    located = Q.Located(R.PaperText(PAGES))
+    out = V2.assemble_all(rows, P21, located)
+    assert [r.possible_duplicate for r in out] == [False, False, True]
+    # a record of the reading's own values without the label stays not a duplicate, whatever is added to it
+    assert not V2.assemble(0, "x", [dict(calc, labels=["possible duplicate"])] + [dict(v, labels=[]) for v in
+                                                                                  a["records"][0]["values"]],
+                           P21, located).possible_duplicate
