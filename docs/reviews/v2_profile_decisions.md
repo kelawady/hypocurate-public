@@ -66,3 +66,20 @@ was tuned to the papers' values.
 
 **What happens to a value outside its range** is the open part (the next question): Papers 1 and 2 print their
 densities with the unit "kg/m3" at a g/cm³ magnitude, which converts to 0.0105 and 0.0089 g/cm³, far below 0.5.
+
+## Decision 4: the reference table's sources — DECIDED (owner, 2026-11-28)
+
+**Marsh only:** S. P. Marsh (ed.), *LASL Shock Hugoniot Data*, University of California Press, Berkeley, 1980
+(Los Alamos Series on Dynamic Material Properties), ISBN 0-520-04008-2. Density and bulk sound speed (the Hugoniot
+intercept c₀) only; no melting points and no longitudinal or shear speeds. A material not in Marsh gets no reference
+value; no value from a model's memory.
+
+- **The copy used:** an online scan the owner accepted on condition it is the full book. Address:
+  `https://ancient.hydro.nsc.ru/chem/biblio/lasl_shock.pdf` (24,550,553 bytes, SHA-256 `3e6efa19bb7bdc9ba50773adb052df18f840c45e1073b4aa13daf6dace69275b`).
+  Checked: title page "LASL Shock Hugoniot Data, Stanley P. Marsh, Editor, University of California Press"; copyright
+  page "Copyright © 1980 by The Regents of the University of California, ISBN 0-520-04008-2"; 674 scanned pages, the
+  front matter and the printed pages to 658, the index complete to "Zirconium dioxide". Kept outside the repository
+  (`~/hc-work/spall/reference/marsh1980/`); only values and citations enter the repository.
+- **Each value records:** the material as Marsh names it, the value, the unit and the page.
+- **Checked before use:** the table's density and bulk sound speed against the values printed in the development papers
+  for the same materials; any that differ by more than 2% are reported.
