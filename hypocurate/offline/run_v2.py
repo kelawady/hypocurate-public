@@ -63,6 +63,9 @@ class SetSpec:
     drop_most_influential: bool = False
     duplicate_rule: bool = True
     duplicate_kind: str = "same_values_within_tolerance"
+    # plan v2.1 (owner, 2026-11-28, decision 5 after round 1): a set's tags and labels act on the outcome and predictor
+    # values only (inherited labels included); other fields use the primary set's. None: every field (plan v2).
+    primary_view: "SetSpec | None" = None
 
 
 def reader_records(papers: Iterable[tuple], profile: Mapping) -> list[Rec2]:
@@ -83,8 +86,21 @@ def reference_records(reference: Iterable, profile: Mapping) -> list[Rec2]:
             for r in R1.reference_records(reference, profile)]
 
 
+LABEL_SETS_SCOPES = ("all_fields", "outcome_and_predictor")
+
+
 def values_for(rec: Rec2, spec: SetSpec, profile: Mapping) -> dict:
     """{field: (value, tag, text)} the set uses for one record."""
+    if spec.primary_view is not None:
+        t = profile["test"]
+        keep = (t["outcome"]["field"], t["predictor"]["field"])
+        own = _values_for(rec, spec, profile)
+        base = _values_for(rec, spec.primary_view, profile)
+        return {**{k: v for k, v in base.items() if k not in keep}, **{k: v for k, v in own.items() if k in keep}}
+    return _values_for(rec, spec, profile)
+
+
+def _values_for(rec: Rec2, spec: SetSpec, profile: Mapping) -> dict:
     if rec.record is None:          # human-curated: tagged "stated", no labels
         return {k: v for k, v in rec.values.items() if v[1] in spec.tags}
     admit_outside = U.OUTSIDE_RANGE in spec.labels
@@ -209,7 +225,11 @@ def sets_of(plan: Mapping) -> dict:
     kind = plan["duplicate_rule"].get("kind", DUPLICATE_KINDS[0])
     if kind not in DUPLICATE_KINDS:
         raise PL.PlanError(f"duplicate_rule.kind must be one of {DUPLICATE_KINDS}")
-    out = {"primary": SetSpec(base_rules, base_tags, base_labels, duplicate_kind=kind)}
+    scope = plan.get("label_sets_scope", "all_fields")
+    if scope not in LABEL_SETS_SCOPES:
+        raise PL.PlanError(f"label_sets_scope must be one of {LABEL_SETS_SCOPES}")
+    primary = SetSpec(base_rules, base_tags, base_labels, duplicate_kind=kind)
+    out = {"primary": primary}
     for s in plan["sensitivity"]:
         rules, tags, labels, drop, dup = list(base_rules), base_tags, base_labels, False, True
         k = s["kind"]
@@ -230,7 +250,9 @@ def sets_of(plan: Mapping) -> dict:
             dup = False
         else:
             raise PL.PlanError(f"sensitivity kind {k} is not known")
-        out[s["name"]] = SetSpec(rules, tags, labels, drop, dup, kind)
+        narrow = scope == "outcome_and_predictor" and (tags, labels) != (base_tags, base_labels)
+        out[s["name"]] = SetSpec(rules, tags, labels, drop, dup, kind,
+                                 SetSpec(base_rules, base_tags, base_labels, duplicate_kind=kind) if narrow else None)
     return out
 
 

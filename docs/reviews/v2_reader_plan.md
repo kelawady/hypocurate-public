@@ -31,6 +31,9 @@ sections 2-8), which looked at 14 of the 30 papers; this will be said plainly wh
    is about 40% low. It says which method gave Paper 12's values 2-9 times below the human table's: in round 1, the
    steepest measured slope for VA0-300 (1.9 times below) and VA0-470 (3.6), the average slope for VA0-610 (8.7).
 
+9. **(Owner, 2026-11-28, decision 5 after round 1.)** Plan v2 is still reported as locked, with its two degenerate
+   sets (`stated_only`, `drop_series_value`) shown as degenerate and the reason given (series-labelled context values).
+
 **Budget:** version 2 runs under the Stage A ledger, within the $150 total ($82.15 left), with a hard stop per run; a
 round that would pass its stop stops and is reported. **Decisions, one at a time, in this order:** the CLAUDE.md rule 2
 wording, the profile v2 conflict preferences, the plausible ranges, the reference table's sources, the plan v2

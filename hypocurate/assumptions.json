@@ -15103,5 +15103,45 @@
     ],
     "history": [],
     "notes": []
+  },
+  {
+    "key": "v2_1_label_sets_scope",
+    "name": "Plan v2.1: label sets act on the spall strength and strain rate only",
+    "state": "in_force",
+    "statement": "In plan v2.1 (label_sets_scope 'outcome_and_predictor'), a sensitivity set's tags and labels act on the spall strength and strain rate values only, inherited labels included; other fields use the primary set's tags and labels. Rule sets (exclude_assigned_temperature and the others) are unchanged. Plan v2 (locked) applies its sets to every field and is reported with stated_only and drop_series_value shown as degenerate.",
+    "value": {
+      "text": "outcome and predictor only",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which record a figure point completes.",
+    "reason": "Owner, 2026-11-28, decision 5 after round 1: almost every record's material, temperature and experiment type carry 'series value', so plan v2's stated_only kept 0 records and drop_series_value 3.",
+    "evidence": [
+      "docs/reviews/v2_round1_followup.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.offline.run_v2:LABEL_SETS_SCOPES"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_offline_run_v2.py::test_plan_v2_1_label_sets_act_on_the_outcome_and_predictor_only"
+    ],
+    "history": [],
+    "notes": []
   }
 ]

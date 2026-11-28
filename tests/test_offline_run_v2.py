@@ -185,3 +185,30 @@ def test_plan_v2_1_s_duplicate_kind_leaves_out_figure_records_of_a_material_the_
     bad["duplicate_rule"]["kind"] = "nonsense"
     with pytest.raises(PL.PlanError):
         R2.sets_of(bad)
+
+
+def test_plan_v2_1_label_sets_act_on_the_outcome_and_predictor_only():
+    # owner, 2026-11-28 (decision 5 after round 1)
+    S_ = ["series value"]
+    rows = [raw("material", "M1", "", S_), raw("spall_strength", "1.2", "GPa"),
+            raw("initial_temperature", "295", "K", S_), raw("experiment_type", "copper flyer fired from a gas gun", "", S_)]
+    shot_rate = V2.assemble(0, "S0", rows + [raw("strain_rate", "1e5", "s⁻¹")], P2, LOC)
+    series_rate = V2.assemble(1, "S1", rows + [raw("strain_rate", "1e5", "s⁻¹", S_)], P2, LOC)
+    recs = R2.reader_records([("PaperX", [shot_rate, series_rate], {})], P2)
+    v21 = copy.deepcopy(PLAN2)
+    v21["label_sets_scope"] = "outcome_and_predictor"
+    for name in ("drop_series_value", "stated_only"):
+        # plan v2: the series-labelled experiment type is dropped too, so the record cannot be placed (degenerate)
+        d = R2.decide(recs, R2.sets_of(PLAN2)[name], P2, 0.02)
+        assert [d[r.identity][0] for r in recs] == ["scope_not_confirmed", "outcome_or_predictor_missing"]
+        # plan v2.1: only the outcome and predictor are judged by the set; the context keeps the primary set's rules
+        d = R2.decide(recs, R2.sets_of(v21)[name], P2, 0.02)
+        assert [d[r.identity][0] for r in recs] == ["eligible", "outcome_or_predictor_missing"]
+    d = R2.decide(recs, R2.sets_of(v21)["stated_only"], P2, 0.02)
+    assert [d[r.identity][0] for r in recs] == ["eligible", "outcome_or_predictor_missing"]
+    # rule sets are untouched
+    assert R2.sets_of(v21)["exclude_assigned_temperature"].primary_view is None
+    bad = copy.deepcopy(PLAN2)
+    bad["label_sets_scope"] = "nonsense"
+    with pytest.raises(PL.PlanError):
+        R2.sets_of(bad)
