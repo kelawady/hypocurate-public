@@ -14423,9 +14423,9 @@
     "key": "v2_reference_table",
     "name": "Reference constants from Marsh (1980) only",
     "state": "in_force",
-    "statement": "A density or bulk sound speed the paper does not give may come from S. P. Marsh (ed.), LASL Shock Hugoniot Data (University of California Press, 1980), labelled 'reference value' and scored separately; a material not in Marsh gets none; no value from a model's memory. Each value records the material as Marsh names it, the value, the unit and the page, and is checked against the development papers' printed values (gaps over 2% reported). The copy used is a scan confirmed as the full book (SHA-256 3e6efa19…), kept outside the repository.",
+    "statement": "A density or bulk sound speed the paper does not give may come from S. P. Marsh (ed.), LASL Shock Hugoniot Data (University of California Press, 1980), labelled 'reference value' and scored separately; a material not in Marsh gets none; no value from a model's memory. Each value records the material as Marsh names it, the value, the unit and the page, and is checked against the development papers' printed values (gaps over 2% reported). The copy used is a scan confirmed as the full book (SHA-256 3e6efa19…), kept outside the repository. Which entry a material takes (owner, 2026-11-28, fixed before the held-out papers are read): alloys match by exact name only, and no alloy borrows from another alloy's entry; a material the paper names as an element takes the element's entry; a commercially pure grade of an element (99% or more of that element, as the paper states it, with no other element in the material's name) maps to Marsh's entry for the element or for its commercially pure grade (aluminium: ALUMINUM, 1100). A value used through a mapping carries 'reference value' and a note naming the Marsh entry, and the report counts mapped values apart from exact-name values. A held-out material gets a reference value only if the rule covers it as written. Reference values fill only a field the paper leaves empty and never outrank a paper's value. Mappings in the 14 development and diagnosed papers: Paper 13's commercially pure 1060 (99.6%), ultrapure polycrystalline (99.9998%) and single-crystal [100] (99.999%) and [111] (99.98%) aluminium, and Paper 22's aluminium AD1 (Al 99.3 wt%), to ALUMINUM, 1100; Paper 22's magnesium Mg95 (Mg 99.95 wt%) to MAGNESIUM. Exact names: Paper 3's 1100-O, Paper 7's AZ31B, Paper 12's vanadium, Paper 13's 6061, Paper 18's Cu, Paper 25's 304.",
     "value": {
-      "text": "Marsh 1980: density and bulk sound speed only",
+      "text": "Marsh 1980: density and c0 only; exact names, and commercially pure grades (99% or more) mapped",
       "unit": null
     },
     "category": "data_handling",
@@ -14449,14 +14449,30 @@
       "settings": [
         {
           "ref": "file:hypocurate/profiles/spall_strength_v2.json:\"reference_table\": \"spall_strength_v2.reference.json\""
+        },
+        {
+          "ref": "python:hypocurate.reader.v2.reference:PURITY_MIN"
         }
       ],
       "note": null
     },
     "tests": [
-      "tests/test_profiles.py::test_profile_v2_holds_the_owner_s_decisions"
+      "tests/test_profiles.py::test_profile_v2_holds_the_owner_s_decisions",
+      "tests/test_reader_v2_reference.py::test_exact_names",
+      "tests/test_reader_v2_reference.py::test_commercially_pure_grades_are_mapped",
+      "tests/test_reader_v2_reference.py::test_no_reference_value",
+      "tests/test_reader_v2_records.py::test_reference_values_fill_only_empty_fields_and_carry_their_entry_and_mapping",
+      "tests/test_reader_v2_records.py::test_a_reference_value_never_outranks_a_paper_s_value",
+      "tests/test_profiles.py::test_the_marsh_reference_table_records_name_value_unit_and_page_for_every_value"
     ],
-    "history": [],
+    "history": [
+      {
+        "value": "A density or bulk sound speed the paper does not give may come from S. P. Marsh (ed.), LASL Shock Hugoniot Data (University of California Press, 1980), labelled 'reference value' and scored separately; a material not in Marsh gets none; no value from a model's memory. Each value records the material as Marsh names it, the value, the unit and the page, and is checked against the development papers' printed values (gaps over 2% reported). The copy used is a scan confirmed as the full book (SHA-256 3e6efa19…), kept outside the repository.",
+        "from": "2026-11-28",
+        "to": "2026-11-28",
+        "note": "Decision 4 before the material mapping rule (owner chose option B with the commercially-pure-grade rule)."
+      }
+    ],
     "notes": []
   }
 ]

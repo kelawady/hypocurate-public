@@ -150,3 +150,49 @@ def test_a_series_value_that_agrees_with_the_per_shot_value_is_used_by_the_sourc
     d = V2.Value2("spall_strength", "1.21", "GPa", "calculated", None, "derived", None, None, value=1.21,
                   labels=[V2.DERIVED])
     assert V2.choose([d, s], PROFILE)["spall_strength"] is s and not ({V2.ALTERNATE} & set(d.labels))
+
+
+P22 = Q.Located(R.PaperText([{"page": 2, "text": "Metals selected were aluminum AD1 and magnesium Mg95. The aluminum "
+                                                 "AD1 contains wt % Al: 99.3; Fe: 0.3. Shot 7: pullback 120 m/s. "
+                                                 "The density is 2710 kg/m3."}]))
+
+
+def test_reference_values_fill_only_empty_fields_and_carry_their_entry_and_mapping():
+    # owner, 2026-11-28: a commercially pure grade maps to the element's entry or its commercially pure grade
+    # (aluminium: ALUMINUM, 1100); the value carries "reference value" and a note naming the Marsh entry
+    raws = [raw("material", "aluminum AD1", "", "aluminum AD1 and magnesium Mg95"),
+            raw("synthesis_method", "wt % Al: 99.3", "", "AD1 contains wt % Al: 99.3"),
+            raw("spall_pullback_velocity", "120", "m/s", "Shot 7: pullback 120 m/s"),
+            raw("initial_density", "2710", "kg/m³", "The density is 2710 kg/m3")]
+    rec = V2.assemble(0, "7", raws, PROFILE, P22)
+    assert rec.used["initial_density"].tag == "stated"                      # the paper's own value: no reference
+    assert not any(v.reference for v in rec.values if v.field == "initial_density")
+    cb = rec.used["bulk_sound_speed"]
+    assert cb.tag == V2.REFERENCE_TAG and cb.labels == [V2.REFERENCE_VALUE] and cb.value == pytest.approx(5380)
+    assert cb.reference["marsh_name"] == "ALUMINUM, 1100" and cb.reference["match"] == "commercially pure grade"
+    assert "ALUMINUM, 1100, p. 165" in cb.location and "mapped" in cb.location
+    sp = rec.used["spall_strength"]
+    assert sp.formula == "spall_acoustic" and set(sp.labels) == {V2.DERIVED, V2.REFERENCE_VALUE}   # inherited
+    assert sp.value == pytest.approx(0.5 * 2710 * 5380 * 120 * 1e-9)
+
+
+def test_an_exact_name_reference_value_and_no_value_without_a_match():
+    rec = V2.assemble(0, "a", [raw("material", "Cu", "", "x")], PROFILE, L)
+    assert {f: v.reference["match"] for f, v in rec.used.items() if v.reference} == \
+        {"initial_density": "exact name", "bulk_sound_speed": "exact name"}
+    assert "mapped" not in rec.used["bulk_sound_speed"].location
+    assert not any(v.reference for v in V2.assemble(0, "b", [raw("material", "aluminum AD1", "", "x")], PROFILE,
+                                                       L).values)              # purity not stated
+    assert not any(v.reference for v in V2.assemble(0, "c", [], PROFILE, L).values)
+
+
+def test_the_reader_cannot_give_a_reference_value_itself():
+    assert V2.check(raw("initial_density", "8.93", "g/cm³", "x", tag="reference"), PROFILE, L).status == \
+        "tag_not_allowed"
+
+
+def test_a_reference_value_never_outranks_a_paper_s_value():
+    stated = V2.check(raw("initial_density", "8.93", "g/cm³", "The density is 8.93 g/cm3"), PROFILE, L)
+    ref = V2.Value2("initial_density", "8.924", "g/cm³", V2.REFERENCE_TAG, 57, "Marsh", None, None, value=8.924,
+                    labels=[V2.REFERENCE_VALUE])
+    assert V2.choose([ref, stated], PROFILE)["initial_density"] is stated

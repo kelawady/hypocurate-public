@@ -24,10 +24,14 @@ from hypocurate import profiles as P
 from hypocurate.reader import formulas as F
 from hypocurate.reader import values as V
 from hypocurate.reader.v2 import quotes as Q
+from hypocurate.reader.v2 import reference as RF
 from hypocurate.reader.v2 import units as U
 
 ALTERNATE, CONFLICT, DERIVED = "alternate", "conflict", "derived"
 RANGE_MIDPOINT, SERIES = "range midpoint", "series value"
+REFERENCE_VALUE = "reference value"
+REFERENCE_TAG = "reference"          # not a paper's value: ranked below every source tag, used only for an empty field
+REFERENCE_FIELDS = ("initial_density", "bulk_sound_speed")
 METHOD_CORRECTED, METHOD_TWO_SPEEDS = "method: corrected", "method: two sound speeds"
 # words in a spall strength's quote or location that say its method was not the plain acoustic form
 _CORRECTED = re.compile(r"correct|romanchenko|r\s*&\s*s\b|\bdelta\b|δ", re.IGNORECASE)
@@ -54,6 +58,7 @@ class Value2:
     measurement: dict | None = None
     formula: str | None = None
     inputs: dict | None = None
+    reference: dict | None = None     # Marsh entry, page and how the material matched (exact name or mapped)
 
     @property
     def candidate(self) -> bool:
@@ -149,7 +154,7 @@ def _per_shot_first(cands: list, tol: float) -> list:
 
 def choose(values: list, profile: Mapping) -> dict:
     """{field: value used}; every other candidate of the field is labelled `alternate` (and `conflict` for case f)."""
-    order = list(profile["source_priority"])
+    order = list(profile["source_priority"]) + [REFERENCE_TAG]
     tol = profile["scoring"]["tolerance_relative"]
     by_field: dict[str, list] = {}
     for v in values:
@@ -213,6 +218,31 @@ def derive(used: Mapping, profile: Mapping) -> list:
     return [d for d in out if math.isfinite(d.value)]
 
 
+def references(used: Mapping, values: list, profile: Mapping) -> list:
+    """Marsh values for the reference fields the paper leaves empty (decision 4 and the owner's mapping rule)."""
+    empty = [f for f in REFERENCE_FIELDS if f not in used and not any(v.field == f and v.candidate for v in values)]
+    material = used.get("material")
+    if not empty or material is None:
+        return []
+    others = [v.text for v in values if v.field in ("material", "synthesis_method", "treatment") and v.status == "usable"]
+    m = RF.match(material.text, others, profile)
+    if m is None:
+        return []
+    units = {f["name"]: f["unit"] for f in profile["fields"]}
+    out = []
+    for f, (text, unit, page) in RF.values_for(m, profile).items():
+        if f not in empty:
+            continue
+        conv = V.convert(V.parse(text), unit, units[f])
+        note = (f"Marsh (1980), {m.marsh_name}, p. {page}" + ("" if m.kind == RF.EXACT else
+                f"; mapped: a commercially pure grade ({m.element} {m.purity:g}%) to {m.marsh_name}"))
+        out.append(Value2(f, text, unit, REFERENCE_TAG, page, note, None, None, "usable", conv.value,
+                          labels=[REFERENCE_VALUE], reason=note,
+                          reference={"marsh_name": m.marsh_name, "page": page, "match": m.kind,
+                                     "element": m.element, "purity": m.purity, "purity_text": m.purity_text}))
+    return out
+
+
 @dataclass
 class Record2:
     index: int
@@ -234,6 +264,10 @@ def assemble(index: int, label: str, raw_values: list, profile: Mapping, located
     derivation only (a derived value is never an input to another)."""
     values = [check(r, profile, located) for r in raw_values]
     first = choose(values, profile)
+    refs = references(first, values, profile)
+    if refs:
+        values += refs
+        first = choose(values, profile)
     derived = derive(first, profile)
     if derived:
         for v in values:   # the first choice's labels are recomputed with the derived values among the candidates

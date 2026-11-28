@@ -73,3 +73,38 @@ names c₀, and only c₀ was transcribed. In the materials the check covers, c�
 
 The material mapping (section 1, "Proposed for"): exact matches only, AZ31B to its own entry for Paper 7. It is a new
 rule, so it goes into the register (`v2_reference_table`) once approved.
+
+## 5. The mapping rule (owner, 2026-11-28: option B with a rule; fixed before the held-out papers are read)
+
+- **Alloys match by exact name only;** no alloy borrows from another alloy's entry.
+- **A material the paper names as an element** takes Marsh's entry for the element (exact name).
+- **A commercially pure grade of an element** (99% or more of that element, as the paper states it, with no other
+  element in the material's name) maps to Marsh's entry for the element or for its commercially pure grade
+  (aluminium: ALUMINUM, 1100). A value used through a mapping carries "reference value" and a note naming the Marsh
+  entry; the report counts mapped values apart from exact-name values.
+- **A held-out material** gets a reference value only if the rule covers it as written. Code applies it from the record's
+  own text (`hypocurate/reader/v2/reference.py`), the same way on every paper; the reading instructions ask the reader to
+  give a printed purity in `synthesis_method` with its quote.
+- Reference values fill only a field the paper leaves empty, and never outrank a paper's value.
+
+**Mappings in the 14 development and diagnosed papers** (each purity as the paper prints it, p. 2 in both papers):
+
+| Paper | Material | Purity printed | Marsh entry |
+|---|---|---|---|
+| 13 | commercially pure aluminium, 1060 | 99.6% | ALUMINUM, 1100 |
+| 13 | ultrapure polycrystalline aluminium | 99.9998% Al | ALUMINUM, 1100 |
+| 13 | single-crystal aluminium, [100] | 99.999% | ALUMINUM, 1100 |
+| 13 | single-crystal aluminium, [111] | 99.98% | ALUMINUM, 1100 |
+| 22 | aluminium AD1 | wt % Al: 99.3 | ALUMINUM, 1100 |
+| 22 | magnesium Mg95 | wt % Mg: 99.95 | MAGNESIUM |
+
+**Exact names:** Paper 3's 1100-O (ALUMINUM, 1100), Paper 7's AZ31B (MAGNESIUM, AZ31B), Paper 12's vanadium (VANADIUM;
+the paper names the element, though it also prints 99.38% purity), Paper 13's 6061 (ALUMINUM, 6061), Paper 18's Cu
+(COPPER; "high purity", no number printed), Paper 25's 304 (STEEL, 304).
+
+**No other commercially pure grade** is in the 14 papers: the other materials are alloys (AF9628, HSLA, 93W, the
+copper alloys, the high-entropy alloys, Inconel 625, GRCop-84) with no Marsh entry of their own.
+
+**On the saved Stage A readings** (no cost), exact-name reference values fill 22 empty bulk sound speeds (Paper 13's
+6061, 10; Paper 25's 304, 12); no record gains both a spall strength and a strain rate from them. No mapped value is
+used yet: Stage A's reader did not record the purities of Papers 13 and 22, which the version 2 re-read will.
