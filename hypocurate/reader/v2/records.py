@@ -88,6 +88,9 @@ class Value2:
     inputs: dict | None = None
     reference: dict | None = None     # Marsh entry, page and how the material matched (exact name or mapped)
     group_size: int | None = None     # a series value: how many of the paper's records carry the same statement
+    # a derived value: True when every input is a series value (the value is the same on every shot), False when an
+    # input is the shot's own; it inherits its inputs' labels either way (owner, 2026-11-28, before the freeze)
+    series_inputs_only: bool | None = None
 
     @property
     def candidate(self) -> bool:
@@ -175,7 +178,7 @@ def _prefer(cands: list, tol: float) -> tuple:
         top = [c for c in cands if keep(c)]
         return top if top and len(top) < len(cands) else None
     for keep in (lambda c: not any(l.startswith("method: ") for l in c.labels),     # (a) acoustic over other methods
-                 lambda c: SERIES not in c.labels,                                    # (b) per shot over a series value
+                 lambda c: not is_series(c),                                          # (b) per shot over a series value
                  lambda c: "table" in (c.location or "").lower()):                    # (c) a table over the text
         top = split(keep)
         if top is not None and all(_agree(top[0], c, tol) for c in top[1:]):
@@ -187,8 +190,8 @@ def _per_shot_first(cands: list, tol: float) -> list:
     """Decision 2b ahead of 2d (owner, 2026-11-28, as the locked profile lists them): when a value stated once for a
     series disagrees with a per-shot value, of any tag (a derived one included), the per-shot values are the pool the
     source priority chooses from; the series value stays, labelled `alternate`."""
-    shot = [c for c in cands if SERIES not in c.labels]
-    series = [c for c in cands if SERIES in c.labels]
+    shot = [c for c in cands if not is_series(c)]
+    series = [c for c in cands if is_series(c)]
     if shot and series and any(not _agree(s, c, tol) for s in series for c in shot):
         return shot
     return cands
@@ -289,7 +292,14 @@ def derived_tag(inputs) -> str:
 
 def _derived(field_name: str, value: float, unit: str, formula: str, inputs: dict, labels: list, location: str) -> Value2:
     return Value2(field_name, f"{value:.10g}", unit, derived_tag(inputs.values()), None, location, None, None,
-                  "usable", value, labels=labels, formula=formula, inputs={k: v.value for k, v in inputs.items()})
+                  "usable", value, labels=labels, formula=formula, inputs={k: v.value for k, v in inputs.items()},
+                  series_inputs_only=all(SERIES in i.labels for i in inputs.values()))
+
+
+def is_series(v: Value2) -> bool:
+    """A series value for the conflict preferences (per shot over series; owner, decision 2b: "of any tag, a derived
+    one included"): labelled `series value`, unless it is derived from an input that is the shot's own."""
+    return SERIES in v.labels and v.series_inputs_only is not False
 
 
 def derive(used: Mapping, profile: Mapping, candidates: list | None = None) -> list:
@@ -418,8 +428,25 @@ def base_raws(records: list, extras: list) -> list:
                 raw[ADDED_AFTER_READING] = True
             raws.append(raw)
         out.append((r.index, r.label, raws, list(r.seen_only_in_figures)))
+    _series_by_repetition(out)
     _series_group_sizes(out)
     return out
+
+
+def _series_by_repetition(rows: list) -> None:
+    """Scope decided by the quote (owner, 2026-11-28, before the freeze; a bug): when the same quote supports the same
+    value of a field on two or more of the paper's records, that value is a series value, whatever scope the reading
+    gave it. A value quoted for one record keeps the reading's scope. Only the reading's own values count."""
+    key = lambda raw: (raw.get("field"), V.normalize(str(raw.get("text", ""))), V.normalize(str(raw.get("quote") or "")))  # noqa: E731
+    seen: dict = {}
+    for i, (_, _, raws, _) in enumerate(rows):
+        for x in raws:
+            if x.get("quote") and not x.get(ADDED_AFTER_READING):
+                seen.setdefault(key(x), set()).add(i)
+    for _, _, raws, _ in rows:
+        for x in raws:
+            if x.get("quote") and not x.get(ADDED_AFTER_READING) and len(seen[key(x)]) >= 2:
+                x["labels"] = sorted(set(x.get("labels", [])) | {SERIES})
 
 
 def _series_group_sizes(rows: list) -> None:

@@ -76,7 +76,10 @@ def test_a_version_2_reading_and_its_assembly(paper, tmp_path):
     records = R.from_saved(result["records"])
     out = V2.assemble_saved(records, result["v2"], PROFILE, Q.Located(R.PaperText(PAGES)))
     s1, s2, s3 = out
-    assert s1.used["spall_strength"].labels == [] and V2.SERIES in s1.used["strain_rate"].labels
+    # Shots 1 and 2 carry the same spall strength with the same quote, so it is a series value on both, whatever scope
+    # the reading gave Shot 1's (owner, 2026-11-28, before the freeze: scope decided by the quote; this assertion was
+    # `labels == []` before that rule)
+    assert s1.used["spall_strength"].labels == [V2.SERIES] and V2.SERIES in s1.used["strain_rate"].labels
     # Shot 2: the paper says it did not spall, so the series spall strength is not carried; the strain rate is
     spall2 = [v for v in s2.values if v.field == "spall_strength"]
     assert spall2[0].status == RD2.NOT_CARRIED and "spall_strength" not in s2.used

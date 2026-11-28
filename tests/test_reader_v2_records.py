@@ -295,3 +295,67 @@ def test_brackets_are_removed_only_around_a_range_followed_by_a_power_of_ten():
     for text in ("(1.5)×10^6", "(0.13–1.5)", "2.3 (0.4)", "(a–b)×10^6"):
         from hypocurate.reader import values as RV
         assert V2.parse_value(text) == (RV.parse(text), None)
+
+
+# --- scope decided by a value's quote on several records; a value derived from a per-shot input is per shot ---------
+# (owner, 2026-11-28, before the freeze, a bug: Paper 27's re-read gave the abstract's 6.8 GPa to all 15 shots and it
+# was used over each shot's own acoustic value, which inherited 'series value' from the series density and sound speed)
+
+P27B = Q.Located(R.PaperText([{"page": 1, "text": "In the abstract, a spall strength of 6.8 GPa are reported. The density "
+                                                  "of the steel was 7.77 g/cm3 and its bulk sound speed 4605 m/s. "
+                                                  "Table 2: FY16-39 pullback 303 m/s; FY16-40 pullback 307 m/s; "
+                                                  "FY16-47 pullback 299 m/s; FY16-48 spall strength 5.2 GPa; "
+                                                  "FY16-49 spall strength 5.2 GPa."}]))
+
+
+def _p27_rows():
+    abstract = raw("spall_strength", "6.8", "GPa", "a spall strength of 6.8 GPa are reported", location="Abstract")
+    rho = dict(raw("initial_density", "7.77", "g/cm³", "The density of the steel was 7.77 g/cm3"), labels=[V2.SERIES])
+    cb = dict(raw("bulk_sound_speed", "4605", "m/s", "its bulk sound speed 4605 m/s"), labels=[V2.SERIES])
+    rows = []
+    for i, (shot, du) in enumerate((("FY16-39", "303"), ("FY16-40", "307"), ("FY16-47", "299"))):
+        own = raw("spall_pullback_velocity", du, "m/s", f"{shot} pullback {du} m/s", location="Table 2")
+        # the reading gave the abstract's value as this shot's own (scope "shot", no label) on two of the three
+        a = dict(abstract, labels=[V2.SERIES] if i == 0 else [])
+        rows.append((i, shot, [a, dict(rho), dict(cb), own], []))
+    return rows
+
+
+def test_paper_27_the_abstract_s_value_on_several_records_is_a_series_value_and_each_shot_s_own_value_is_used():
+    rows = _p27_rows()
+    V2._series_by_repetition(rows)
+    V2._series_group_sizes(rows)
+    for _, _, raws, _ in rows:
+        assert V2.SERIES in raws[0]["labels"] and raws[0]["series_group_size"] == 3
+    v21 = P.load("spall_strength_v2_1")
+    for rec, du in zip(V2.assemble_all(rows, v21, P27B), (303, 307, 299)):
+        used = rec.used["spall_strength"]
+        assert used.formula == "spall_acoustic" and used.value == pytest.approx(0.5 * 7770 * 4605 * du * 1e-9)
+        assert V2.SERIES in used.labels                     # the inherited label stays (the label sets use it)
+        abstract = [v for v in rec.values if v.field == "spall_strength" and v.tag == "stated"][0]
+        assert {V2.SERIES, V2.ALTERNATE} <= set(abstract.labels) and abstract.value == pytest.approx(6.8)
+
+
+def test_a_table_row_quoted_for_one_record_keeps_its_per_shot_scope():
+    rows = [(0, "FY16-48", [raw("spall_strength", "5.2", "GPa", "FY16-48 spall strength 5.2 GPa")], []),
+            (1, "FY16-49", [raw("spall_strength", "5.2", "GPa", "FY16-49 spall strength 5.2 GPa")], [])]
+    V2._series_by_repetition(rows)
+    assert all(V2.SERIES not in r[2][0].get("labels", []) for r in rows)        # same value, each its own row
+    rec = V2.assemble_all(rows, P.load("spall_strength_v2_1"), P27B)[0]
+    assert V2.SERIES not in rec.used["spall_strength"].labels
+
+
+def test_a_value_derived_only_from_series_values_is_a_series_value_for_the_preferences():
+    # every input stated once for the series: the derived value is the same on every shot, so it is a series value
+    rho = dict(raw("initial_density", "7.77", "g/cm³", "The density of the steel was 7.77 g/cm3"), labels=[V2.SERIES])
+    cb = dict(raw("bulk_sound_speed", "4605", "m/s", "its bulk sound speed 4605 m/s"), labels=[V2.SERIES])
+    du = dict(raw("spall_pullback_velocity", "303", "m/s", "FY16-39 pullback 303 m/s"), labels=[V2.SERIES])
+    shot_value = raw("spall_strength", "5.2", "GPa", "FY16-48 spall strength 5.2 GPa")
+    rec = V2.assemble(0, "x", [rho, cb, du, shot_value], P.load("spall_strength_v2_1"), P27B)
+    assert rec.used["spall_strength"].tag == "stated" and rec.used["spall_strength"].value == pytest.approx(5.2)
+    derived = [v for v in rec.values if v.formula == "spall_acoustic"][0]
+    assert derived.series_inputs_only is True and V2.ALTERNATE in derived.labels
+    # against a stated series value it does not count as per shot: the source priority decides (stated over calculated)
+    abstract = dict(raw("spall_strength", "6.8", "GPa", "a spall strength of 6.8 GPa are reported"), labels=[V2.SERIES])
+    rec = V2.assemble(0, "x", [dict(rho), dict(cb), dict(du), abstract], P.load("spall_strength_v2_1"), P27B)
+    assert rec.used["spall_strength"].tag == "stated" and rec.used["spall_strength"].value == pytest.approx(6.8)
