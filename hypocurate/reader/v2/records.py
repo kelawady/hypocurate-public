@@ -295,10 +295,11 @@ class Record2:
     values: list = field(default_factory=list)       # every value, checked and labelled, derived ones included
     used: dict = field(default_factory=dict)         # field -> the Value2 used
     seen_only_in_figures: list = field(default_factory=list)
+    possible_duplicate: bool = False                 # a new record made from a figure point (fix 5)
 
     def as_dict(self) -> dict:
         return {"index": self.index, "label": self.label, "seen_only_in_figures": list(self.seen_only_in_figures),
-                "values": [v.as_dict() for v in self.values],
+                "possible_duplicate": self.possible_duplicate, "values": [v.as_dict() for v in self.values],
                 "used": {k: self.values.index(v) for k, v in self.used.items()}}
 
 
@@ -319,7 +320,10 @@ def assemble(index: int, label: str, raw_values: list, profile: Mapping, located
             v.labels = sorted(set(v.labels) - {ALTERNATE, CONFLICT})
         values += derived
     used = choose(values, profile) if derived else first
-    return Record2(index, label, values, used, list(seen_only_in_figures))
+    # a possible duplicate is decided by how the record was made: every value it came in with carries the label
+    # (values code adds later, such as a reference value, do not; owner, 2026-11-28, round 1 finding 3)
+    dup = bool(raw_values) and all("possible duplicate" in r.get("labels", []) for r in raw_values)
+    return Record2(index, label, values, used, list(seen_only_in_figures), dup)
 
 
 def base_raws(records: list, extras: list) -> list:

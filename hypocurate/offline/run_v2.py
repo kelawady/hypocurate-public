@@ -8,8 +8,8 @@ is unchanged; this module applies a format 2 plan, reusing its eligibility logic
   so a set that drops a label lets the next candidate be used. A reference value carries code's own tag ("reference",
   not a paper's source tag) and enters through its label `reference value`, which plan v2's primary set includes.
   `outside plausible range` enters only in the set that adds it back.
-- **The duplicate rule.** A possible-duplicate record (a new record made from a figure point: every value labelled
-  `possible duplicate`) is left out, as `duplicate_of_eligible_record`, when an eligible record of the same paper and
+- **The duplicate rule.** A possible-duplicate record (a new record made from a figure point,
+  `Record2.possible_duplicate`) is left out, as `duplicate_of_eligible_record`, when an eligible record of the same paper and
   material that is not a possible duplicate has the same outcome and predictor within the plan's tolerance. It stays
   in the records and is counted; the set `keep_possible_duplicates` puts it back.
 - **Sensitivity kinds** `drop_labels`, `add_labels`, `keep_possible_duplicates`, and `tags_in_primary` with labels.
@@ -67,7 +67,7 @@ def reader_records(papers: Iterable[tuple], profile: Mapping) -> list[Rec2]:
     for pid, recs, info in papers:
         for r in recs:
             m = r.used.get(material)
-            dup = bool(r.values) and all(POSSIBLE_DUPLICATE in v.labels for v in r.values)
+            dup = bool(r.possible_duplicate)
             out.append(Rec2(f"reader|{pid}|{r.index:04d}", "reader", pid, r.label, None if m is None else m.text, {},
                             r, dict(info or {}), dup))
     return out

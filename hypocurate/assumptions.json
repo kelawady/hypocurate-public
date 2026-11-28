@@ -14852,5 +14852,73 @@
     ],
     "history": [],
     "notes": []
+  },
+  {
+    "key": "v2_scoring_material_names",
+    "name": "Scoring: material names that differ only by an element prefix or punctuation are the same",
+    "state": "in_force",
+    "statement": "In the version 2 report's scoring (report only), a reader's material name and the human table's count as the same when, lower-cased with spaces and punctuation removed, they are equal or equal once a leading element symbol or element name is removed from either ('AD1' and 'Al-AD1'). Precision is shown with and without the rule.",
+    "value": {
+      "text": "same after removing a leading element prefix, punctuation, spaces, case",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "The version 2 report's accuracy numbers.",
+    "reason": "Owner, 2026-11-28, after round 1: short names such as 'AD1' counted as wrong against 'Al-AD1'.",
+    "evidence": [
+      "docs/reviews/v2_round1_report.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "not_yet",
+      "step": "stage-b",
+      "note": "Applied now in the version 2 report's scoring script (outside the package); in package code when Stage B mounts the scorer."
+    },
+    "tests": [],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "v2_scoring_reference_apart",
+    "name": "Scoring: reference values and values derived from them scored apart from core",
+    "state": "in_force",
+    "statement": "In the version 2 report's scoring (report only), a value used that is a reference value or carries the label 'reference value' (derived from one) is scored in its own group, apart from core precision and recall, as the JHU scoring does for external-reference fields.",
+    "value": {
+      "text": "reference-based values in their own group",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "The version 2 report's accuracy numbers.",
+    "reason": "Owner, 2026-11-28, after round 1: Marsh's values differ from the human table's by 2-4% and dominated core precision.",
+    "evidence": [
+      "docs/reviews/v2_round1_report.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "not_yet",
+      "step": "stage-b",
+      "note": "Applied now in the version 2 report's scoring script (outside the package); in package code when Stage B mounts the scorer."
+    },
+    "tests": [],
+    "history": [],
+    "notes": []
   }
 ]

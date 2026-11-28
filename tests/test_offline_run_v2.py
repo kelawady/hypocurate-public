@@ -106,14 +106,20 @@ def test_a_reference_value_enters_through_its_label():
     assert "bulk_sound_speed" not in R2.values_for(r, s["drop_reference_value"], P2)
 
 
+def dup_rec(i, spall, rate, material="M1"):
+    """A new record made from a figure point: every value it comes in with carries 'possible duplicate'."""
+    rows = [raw("material", material, "", ["possible duplicate"]),
+            raw("spall_strength", spall, "GPa", ["possible duplicate"]),
+            raw("strain_rate", rate, "s⁻¹", ["possible duplicate"]),
+            raw("initial_temperature", "295", "K", ["possible duplicate"]),
+            raw("experiment_type", "copper flyer fired from a gas gun", "", ["possible duplicate"])]
+    return V2.assemble(i, f"F{i}", rows, P2, LOC)
+
+
 def test_the_duplicate_rule():
     a = reader_rec(0, "1.20", "1.0e5")
-    dup = reader_rec(1, "1.21", "1.01e5", ["possible duplicate"], ["possible duplicate"])
-    for v in dup.values:
-        v.labels = sorted(set(v.labels) | {"possible duplicate"})
-    other = reader_rec(2, "1.50", "5e5", ["possible duplicate"], ["possible duplicate"])
-    for v in other.values:
-        v.labels = sorted(set(v.labels) | {"possible duplicate"})
+    dup = dup_rec(1, "1.21", "1.01e5")
+    other = dup_rec(2, "1.50", "5e5")
     recs = R2.reader_records([("PaperX", [a, dup, other], {})], P2)
     assert [r.possible_duplicate for r in recs] == [False, True, True]
     s = specs()
@@ -141,9 +147,19 @@ def test_every_sensitivity_kind_of_plan_v2_is_known_and_the_sets_never_change_th
 
 def test_a_possible_duplicate_needs_both_values_close_to_be_left_out():
     a = reader_rec(0, "1.20", "1.0e5")
-    same_spall = reader_rec(1, "1.20", "3.0e5")
-    for v in same_spall.values:
-        v.labels = sorted(set(v.labels) | {"possible duplicate"})
+    same_spall = dup_rec(1, "1.20", "3.0e5")
     recs = R2.reader_records([("PaperX", [a, same_spall], {})], P2)
     d = R2.decide(recs, specs()["primary"], P2, 0.02)
     assert [d[r.identity][0] for r in recs] == ["eligible", "eligible"]
+
+
+def test_a_new_figure_record_with_a_reference_value_is_still_a_possible_duplicate():
+    # round 1, finding 3: Marsh's values (here copper's) are added by code without the label; the record is still one
+    # made from a figure point, and the duplicate rule must see it
+    a = reader_rec(0, "1.20", "1.0e5", material="Cu")
+    dup = dup_rec(1, "1.21", "1.01e5", material="Cu")
+    assert any(v.reference for v in dup.values) and dup.possible_duplicate
+    assert not a.possible_duplicate
+    recs = R2.reader_records([("PaperX", [a, dup], {})], P2)
+    d = R2.decide(recs, specs()["primary"], P2, 0.02)
+    assert [d[r.identity][0] for r in recs] == ["eligible", R2.DUPLICATE]
