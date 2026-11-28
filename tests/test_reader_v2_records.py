@@ -276,3 +276,22 @@ def test_profile_v2_1_a_not_strictly_value_is_used_when_it_is_the_only_candidate
     rec = V2.assemble(0, "thick 1", [general], _v21(), P13)
     sr = rec.used["strain_rate"]
     assert sr.value == pytest.approx(0.815e6) and "not strictly the field" in sr.labels
+
+
+@pytest.mark.parametrize("text, low, high", [("(0.13–1.5)×10^6 s^-1", 0.13e6, 1.5e6), ("(0.13-1.5)x10^6 s^-1", 0.13e6, 1.5e6),
+                                             ("( 2 – 5 ) × 10^{5} s^{-1}", 2e5, 5e5), ("(1-3)×10^4/s", 1e4, 3e4)])
+def test_a_range_in_brackets_sharing_one_power_of_ten_is_read_as_a_range_paper_13(text, low, high):
+    # a bug found in development round 2 (2026-11-28): the second reading of Paper 13 wrote its loading rate as
+    # "(0.13–1.5)×10^6 s^-1", which neither parser read, so 25 thick samples had no strain rate. Version 2 only.
+    v = V2.check(raw("strain_rate", text, "", "x"), PROFILE, L)
+    assert v.candidate and v.low == pytest.approx(low) and v.high == pytest.approx(high)
+    assert v.value == pytest.approx((low + high) / 2) and V2.RANGE_MIDPOINT in v.labels
+    from hypocurate.reader import values as RV
+    assert RV.parse("(0.13–1.5)×10^6 s^-1") is None                    # Stage A's parser, frozen, unchanged
+
+
+def test_brackets_are_removed_only_around_a_range_followed_by_a_power_of_ten():
+    assert V2.parse_value("(0.13–1.5)×10^6")[0].low == pytest.approx(0.13e6)
+    for text in ("(1.5)×10^6", "(0.13–1.5)", "2.3 (0.4)", "(a–b)×10^6"):
+        from hypocurate.reader import values as RV
+        assert V2.parse_value(text) == (RV.parse(text), None)

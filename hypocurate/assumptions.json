@@ -15193,6 +15193,47 @@
     "notes": []
   },
   {
+    "key": "v2_bracketed_range_parse",
+    "name": "Version 2 reads a range in brackets sharing one power of ten as a range",
+    "state": "in_force",
+    "statement": "Version 2 reads a range written in brackets with one power of ten after it ('(0.13–1.5)×10^6 s^-1') as the range 0.13×10^6 to 1.5×10^6, its midpoint used and labelled 'range midpoint', by removing the brackets before the shared parser reads it. Brackets are removed only around two numbers joined by a dash and followed by a multiplier. Stage A's parser (reader/values.py, frozen) is unchanged and does not read it (Stage B list item 20).",
+    "value": {
+      "text": "(a–b)×10^N read as a×10^N to b×10^N",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which record a figure point completes.",
+    "reason": "A bug found in development round 2 (2026-11-28): Paper 13's second reading wrote its loading rate in this form, neither parser read it, and 25 thick samples had no strain rate. Fixed as a bug under the owner's instruction for after round 2 (only bugs fixed before the freeze).",
+    "evidence": [
+      "docs/reviews/v2_round2_report.md"
+    ],
+    "decided": {
+      "by": "builder (Claude Code), as a bug fix the owner allowed after round 2 on 2026-11-28",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.v2.records:parse_value"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_v2_records.py::test_a_range_in_brackets_sharing_one_power_of_ten_is_read_as_a_range_paper_13",
+      "tests/test_reader_v2_records.py::test_brackets_are_removed_only_around_a_range_followed_by_a_power_of_ten"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
     "key": "v2_not_strictly_last",
     "name": "Profile v2.1: a value 'not strictly the field' is used only when nothing else is allowed",
     "state": "in_force",

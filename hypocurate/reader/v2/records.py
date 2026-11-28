@@ -44,6 +44,9 @@ FORMULA_METHOD = {"spall_acoustic_corrected": (METHOD_CORRECTED,), "spall_two_so
 # A bare power of ten followed by a unit ("10^4 s^-1", "10^{6} s^{-1}", "10^5/s"): Stage A's parser (frozen) reads it
 # as 10 (owner, 2026-11-28, decision 6 after round 1: fixed in version 2 only)
 _BARE_POWER_UNIT = re.compile(r"^\s*(?:~|≈|about\s+)?10\s*\^\s*\{?\s*([-+−]?\d+)\s*\}?\s*(\S.*)$")
+# A range in brackets sharing one power of ten ("(0.13–1.5)×10^6 s^-1"): neither parser reads it; version 2 removes
+# the brackets and reads "0.13–1.5 ×10^6 s^-1" (a bug found in development round 2, 2026-11-28: Paper 13)
+_BRACKETED_RANGE = re.compile(r"^\s*\(\s*(\d[\d.]*\s*[–\-−]\s*\d[\d.]*)\s*\)\s*([×xX*]\s*10\b.*)$")
 
 
 def parse_value(text: str) -> tuple:
@@ -51,6 +54,9 @@ def parse_value(text: str) -> tuple:
     m = _BARE_POWER_UNIT.match(text or "")
     if m:
         return V.Parsed(10.0 ** int(m.group(1).replace("−", "-"))), m.group(2).strip()
+    m = _BRACKETED_RANGE.match(text or "")
+    if m:
+        return V.parse(f"{m.group(1)} {m.group(2)}"), None
     return V.parse(text), None
 
 
