@@ -15310,14 +15310,14 @@
     "key": "v2_scope_by_quote",
     "name": "A value's scope decided by its quote on several records; a value derived from a shot's own input is per shot",
     "state": "in_force",
-    "statement": "When the same quote supports the same value of a field on two or more of a paper's records, that value is a series value and carries 'series value', whatever scope the reading gave it; a value quoted for one record keeps the reading's scope. Only the reading's own values count. For the conflict preferences (per shot over series, decision 2b: 'of any tag, a derived one included'), a value code derives counts as per shot when any of its inputs is the shot's own, and as a series value when every input is one; it still inherits its inputs' labels, so the label sets are unchanged. The existing preferences then apply (per shot over series, narrower series over wider).",
+    "statement": "When the same quote supports the same value of a field on two or more of a paper's records, that value is a series value and carries 'series value', whatever scope the reading gave it; a value quoted for one record keeps the reading's scope. Only the reading's own values count. For the conflict preferences (per shot over series, decision 2b: 'of any tag, a derived one included'), a value code derives counts as the shot's own only when one of its inputs is a value the paper prints for that shot (tag stated or calculated); a value derived from series values or from a figure reading counts as a series value, so it does not outrank a printed series value (it still beats a 'not strictly the field' value, and is still used where the paper prints nothing for the field); it still inherits its inputs' labels, so the label sets are unchanged. The existing preferences then apply (per shot over series, narrower series over wider).",
     "value": {
       "text": "same quote and value on 2 or more records: series",
       "unit": null
     },
     "category": "data_handling",
     "affects": "Which value a record uses when a value stated once for the paper and the shot's own value disagree.",
-    "reason": "Owner, 2026-11-28, before the freeze (a bug in how scope is decided): Paper 27's re-read gave the abstract's 6.8 GPa to all 15 shots and it was used over each shot's own acoustic value, which inherited 'series value' from the series density and sound speed; Paper 27 went from 10 of 15 agreeing with the human table to 0. The per-shot rule for derived values is the builder's, needed for the owner's stated outcome (the per-shot calculated values used).",
+    "reason": "Owner, 2026-11-28, before the freeze (a bug in how scope is decided): Paper 27's re-read gave the abstract's 6.8 GPa to all 15 shots and it was used over each shot's own acoustic value, which inherited 'series value' from the series density and sound speed; Paper 27 went from 10 of 15 agreeing with the human table to 0. The per-shot rule for derived values was the builder's, needed for the owner's stated outcome; the owner then set it to printed inputs only.",
     "evidence": [
       "docs/reviews/v2_round2_report.md",
       "docs/reviews/v2_freeze_report.md"
@@ -15340,6 +15340,9 @@
         },
         {
           "ref": "python:hypocurate.reader.v2.records:is_series"
+        },
+        {
+          "ref": "python:hypocurate.reader.v2.records:PRINTED_TAGS"
         }
       ],
       "note": null
@@ -15348,9 +15351,18 @@
       "tests/test_reader_v2_records.py::test_paper_27_the_abstract_s_value_on_several_records_is_a_series_value_and_each_shot_s_own_value_is_used",
       "tests/test_reader_v2_records.py::test_a_table_row_quoted_for_one_record_keeps_its_per_shot_scope",
       "tests/test_reader_v2_records.py::test_a_value_derived_only_from_series_values_is_a_series_value_for_the_preferences",
-      "tests/test_reader_v2_read.py::test_a_version_2_reading_and_its_assembly"
+      "tests/test_reader_v2_read.py::test_a_version_2_reading_and_its_assembly",
+      "tests/test_reader_v2_records.py::test_paper_27_a_trace_derived_strain_rate_does_not_beat_the_printed_series_rate",
+      "tests/test_reader_v2_records.py::test_a_figure_derived_value_still_beats_not_strictly_and_is_used_where_the_paper_prints_nothing"
     ],
-    "history": [],
+    "history": [
+      {
+        "value": "When the same quote supports the same value of a field on two or more of a paper's records, that value is a series value and carries 'series value', whatever scope the reading gave it; a value quoted for one record keeps the reading's scope. Only the reading's own values count. For the conflict preferences (per shot over series, decision 2b: 'of any tag, a derived one included'), a value code derives counts as per shot when any of its inputs is the shot's own, and as a series value when every input is one; it still inherits its inputs' labels, so the label sets are unchanged. The existing preferences then apply (per shot over series, narrower series over wider).",
+        "from": "2026-11-28",
+        "to": "2026-11-28",
+        "note": "Owner, 2026-11-28, before the pin: 'Printed input only' (with the earlier rule, a strain rate derived from a shot's trace beat the paper's printed series rate; Paper 27 3 of 15 agreeing)."
+      }
+    ],
     "notes": []
   },
   {

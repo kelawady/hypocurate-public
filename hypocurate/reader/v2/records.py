@@ -88,8 +88,10 @@ class Value2:
     inputs: dict | None = None
     reference: dict | None = None     # Marsh entry, page and how the material matched (exact name or mapped)
     group_size: int | None = None     # a series value: how many of the paper's records carry the same statement
-    # a derived value: True when every input is a series value (the value is the same on every shot), False when an
-    # input is the shot's own; it inherits its inputs' labels either way (owner, 2026-11-28, before the freeze)
+    # a derived value: False when an input is a value the paper prints for this shot (the value is the shot's own),
+    # True otherwise (every input a series value or a figure reading); it inherits its inputs' labels either way
+    # (owner, 2026-11-28, before the freeze: a value derived from a figure reading does not outrank a printed series
+    # value)
     series_inputs_only: bool | None = None
 
     @property
@@ -293,12 +295,15 @@ def derived_tag(inputs) -> str:
 def _derived(field_name: str, value: float, unit: str, formula: str, inputs: dict, labels: list, location: str) -> Value2:
     return Value2(field_name, f"{value:.10g}", unit, derived_tag(inputs.values()), None, location, None, None,
                   "usable", value, labels=labels, formula=formula, inputs={k: v.value for k, v in inputs.items()},
-                  series_inputs_only=all(SERIES in i.labels for i in inputs.values()))
+                  series_inputs_only=all(SERIES in i.labels or i.tag not in PRINTED_TAGS for i in inputs.values()))
+
+
+PRINTED_TAGS = ("stated", "calculated")   # a value the paper prints (or code calculates from printed values)
 
 
 def is_series(v: Value2) -> bool:
     """A series value for the conflict preferences (per shot over series; owner, decision 2b: "of any tag, a derived
-    one included"): labelled `series value`, unless it is derived from an input that is the shot's own."""
+    one included"): labelled `series value`, unless it is derived from a value the paper prints for this shot."""
     return SERIES in v.labels and v.series_inputs_only is not False
 
 

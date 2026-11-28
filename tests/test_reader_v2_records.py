@@ -359,3 +359,34 @@ def test_a_value_derived_only_from_series_values_is_a_series_value_for_the_prefe
     abstract = dict(raw("spall_strength", "6.8", "GPa", "a spall strength of 6.8 GPa are reported"), labels=[V2.SERIES])
     rec = V2.assemble(0, "x", [dict(rho), dict(cb), dict(du), abstract], P.load("spall_strength_v2_1"), P27B)
     assert rec.used["spall_strength"].tag == "stated" and rec.used["spall_strength"].value == pytest.approx(6.8)
+
+
+# owner, 2026-11-28, before the freeze: a derived value counts as the shot's own only when its per-shot inputs are
+# values the paper prints for that shot; a value derived from a figure reading does not outrank a printed series value
+
+def _trace_rate(value):
+    cb = dict(raw("bulk_sound_speed", "4605", "m/s", "its bulk sound speed 4605 m/s"), labels=[V2.SERIES])
+    cbv = V2.check(cb, P.load("spall_strength_v2_1"), P27B)
+    trace = V2.Value2("spall_pullback_velocity", "305", "m/s", "figure", None, "fig. 4, trace FY16-39", None, "fig4",
+                      value=305.0, labels=["from figure"])
+    return V2._derived("strain_rate", value, "s⁻¹", "strain_rate_from_unloading",
+                       {"bulk_sound_speed": cbv, "spall_pullback_velocity": trace},
+                       V2._inherit(cbv, trace), "derived: unloading of the trace")
+
+
+def test_paper_27_a_trace_derived_strain_rate_does_not_beat_the_printed_series_rate():
+    v21 = P.load("spall_strength_v2_1")
+    printed = V2.check(dict(raw("strain_rate", "approximately 1.1×10^5", "s⁻¹", "its bulk sound speed 4605 m/s"),
+                            labels=[V2.SERIES]), v21, P27B)
+    derived = _trace_rate(8.1e4)
+    assert derived.series_inputs_only is True and V2.is_series(derived)        # from a figure reading: not per shot
+    assert V2.choose([printed, derived], v21)["strain_rate"] is printed and V2.ALTERNATE in derived.labels
+
+
+def test_a_figure_derived_value_still_beats_not_strictly_and_is_used_where_the_paper_prints_nothing():
+    v21 = P.load("spall_strength_v2_1")
+    model = V2.check(dict(raw("strain_rate", "10^4 s^-1", "", "its bulk sound speed 4605 m/s"),
+                          labels=[V2.SERIES, "not strictly the field"]), v21, P27B)
+    derived = _trace_rate(1.7e5)
+    assert V2.choose([model, derived], v21)["strain_rate"] is derived            # not strictly the field: used last
+    assert V2.choose([_trace_rate(1.7e5)], v21)["strain_rate"].value == pytest.approx(1.7e5)   # nothing printed
