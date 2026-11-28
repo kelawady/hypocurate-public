@@ -4,7 +4,8 @@ frozen Stage A checks (`reader/records.py`).
 - `check`: every value the reader gave, checked by version 2's quote search (`v2/quotes.py`), unit reading and plausible
   range (`v2/units.py`), and kept with its labels. Only values that cannot be data are unusable: an unknown field, a
   source tag outside the profile's, or a number that cannot be parsed.
-- `choose`: per field, the value used, by the profile's source priority and then its conflict preferences
+- `choose`: per field, the value used: a per-shot value over a series value first (decision 2b, ahead of the source
+  priority; owner, 2026-11-28), then the profile's source priority, then its other conflict preferences
   (decision 2); every other candidate stays, labelled `alternate`. Two same-kind candidates that no preference settles:
   the first is used and both are labelled `conflict`.
 - `derive`: values computed by a named formula (`reader.formulas.LIBRARY`): the plain acoustic spall strength from a
@@ -135,6 +136,17 @@ def _prefer(cands: list, tol: float) -> tuple:
     return cands[0], cands[1:], True                                                   # (f) the first; both "conflict"
 
 
+def _per_shot_first(cands: list, tol: float) -> list:
+    """Decision 2b ahead of 2d (owner, 2026-11-28, as the locked profile lists them): when a value stated once for a
+    series disagrees with a per-shot value, of any tag (a derived one included), the per-shot values are the pool the
+    source priority chooses from; the series value stays, labelled `alternate`."""
+    shot = [c for c in cands if SERIES not in c.labels]
+    series = [c for c in cands if SERIES in c.labels]
+    if shot and series and any(not _agree(s, c, tol) for s in series for c in shot):
+        return shot
+    return cands
+
+
 def choose(values: list, profile: Mapping) -> dict:
     """{field: value used}; every other candidate of the field is labelled `alternate` (and `conflict` for case f)."""
     order = list(profile["source_priority"])
@@ -145,8 +157,9 @@ def choose(values: list, profile: Mapping) -> dict:
             by_field.setdefault(v.field, []).append(v)
     used = {}
     for name, cands in by_field.items():
-        best = min(order.index(c.tag) for c in cands)
-        top = [c for c in cands if order.index(c.tag) == best]
+        pool = _per_shot_first(cands, tol)
+        best = min(order.index(c.tag) for c in pool)
+        top = [c for c in pool if order.index(c.tag) == best]
         if all(_agree(top[0], c, tol) for c in top[1:]):
             chosen, others, conflict = top[0], [], False
         else:

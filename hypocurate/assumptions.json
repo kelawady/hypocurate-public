@@ -14327,14 +14327,14 @@
     "key": "v2_conflict_preferences",
     "name": "Conflict preferences: no conflict drops both values",
     "state": "in_force",
-    "statement": "When two candidates of one field on one record disagree beyond 2%, version 2 keeps the preferred one and the other as 'alternate': the acoustic spall strength over a corrected or two-speed one (a non-acoustic stated value carries a method label and is counted); a per-shot value over a series value; a table's value over the text's; stated over derived; for traces, the vision reading over the pixel measurement; two same-kind candidates: the first, both labelled 'conflict'.",
+    "statement": "When two candidates of one field on one record disagree beyond 2%, version 2 keeps the preferred one and the other as 'alternate', the preferences applied in the order the profile lists them: first a per-shot value over a value stated once for a series, of any source tag (a per-shot derived value over a stated series value), ahead of the source priority; then stated over derived (the source priority); among values of one tag, the acoustic spall strength over a corrected or two-speed one (a non-acoustic stated value carries a method label and is counted), a table's value over the text's; for traces, the vision reading over the pixel measurement; two same-kind candidates: the first, both labelled 'conflict'.",
     "value": {
       "text": "acoustic preferred; per-shot; table; stated; vision (traces); first",
       "unit": null
     },
     "category": "data_handling",
     "affects": "Which candidate a version 2 record uses.",
-    "reason": "Owner, decision 2, 2026-11-28 (Paper 27: 16 records lost both values in Stage A).",
+    "reason": "Owner, decision 2, 2026-11-28 (Paper 27: 16 records lost both values in Stage A). Order (owner, 2026-11-28, Paper 27): per shot over series ahead of stated over derived, as the locked profile lists them.",
     "evidence": [
       "docs/reviews/v2_reader_plan.md; docs/reviews/v2_profile_decisions.md; docs/reviews/v2_plan_draft.md."
     ],
@@ -14362,9 +14362,18 @@
     },
     "tests": [
       "tests/test_profiles.py::test_profile_v2_holds_the_owner_s_decisions",
-      "tests/test_profiles.py::test_a_broken_format_2_profile_is_refused"
+      "tests/test_profiles.py::test_a_broken_format_2_profile_is_refused",
+      "tests/test_reader_v2_records.py::test_decision_2b_ahead_of_2d_paper_27_the_per_shot_derived_value_over_the_stated_series_value",
+      "tests/test_reader_v2_records.py::test_decision_2a_the_acoustic_spall_strength_is_used_and_the_corrected_one_kept_as_alternate"
     ],
-    "history": [],
+    "history": [
+      {
+        "value": "When two candidates of one field on one record disagree beyond 2%, version 2 keeps the preferred one and the other as 'alternate': the acoustic spall strength over a corrected or two-speed one (a non-acoustic stated value carries a method label and is counted); a per-shot value over a series value; a table's value over the text's; stated over derived; for traces, the vision reading over the pixel measurement; two same-kind candidates: the first, both labelled 'conflict'.",
+        "from": "2026-11-28",
+        "to": "2026-11-28",
+        "note": "Decision 2 as first recorded; the order between 'per shot over series' and 'stated over derived' was not stated (the code applied the source priority first)."
+      }
+    ],
     "notes": []
   },
   {

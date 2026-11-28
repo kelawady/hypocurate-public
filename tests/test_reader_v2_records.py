@@ -117,3 +117,36 @@ def test_nothing_is_derived_without_all_inputs():
     rho = V2.check(raw("initial_density", "8.93", "g/cm³", "The density is 8.93 g/cm3"), PROFILE, L)
     du = V2.check(raw("spall_pullback_velocity", "68", "m/s", "The pullback was 68 m/s"), PROFILE, L)
     assert V2.derive({"initial_density": rho, "spall_pullback_velocity": du}, PROFILE) == []
+
+
+P27 = Q.Located(R.PaperText([{"page": 1, "text": "Table 4: AF9628 (this work) 2.33 1.37 5.5 6.8 BCT. Table 2: shot "
+                                                 "FY16-39 pullback 289 m/s. Density 7.86 g/cm3, bulk sound speed "
+                                                 "4560 m/s."}]))
+
+
+def test_decision_2b_ahead_of_2d_paper_27_the_per_shot_derived_value_over_the_stated_series_value():
+    # Paper 27's case (made-up text): Table 4 states one acoustic (5.5) and one corrected (6.8) spall strength for the
+    # whole material; the shot's pullback with the printed constants gives its own acoustic value. Owner, 2026-11-28:
+    # per shot wins over series, ahead of stated over derived; the stated series values are kept as alternates.
+    raws = [dict(raw("spall_strength", "5.5", "GPa", "AF9628 (this work) 2.33 1.37 5.5 6.8", location="Table 4"),
+                 labels=[V2.SERIES]),
+            dict(raw("spall_strength", "6.8", "GPa", "AF9628 (this work) 2.33 1.37 5.5 6.8",
+                     location="Table 4 (R&S corrected)"), labels=[V2.SERIES]),
+            raw("spall_pullback_velocity", "289", "m/s", "shot FY16-39 pullback 289 m/s", location="Table 2"),
+            raw("initial_density", "7.86", "g/cm³", "Density 7.86 g/cm3"),
+            raw("bulk_sound_speed", "4560", "m/s", "bulk sound speed 4560 m/s")]
+    rec = V2.assemble(0, "FY16-39", raws, PROFILE, P27)
+    used = rec.used["spall_strength"]
+    assert used.tag == "calculated" and used.formula == "spall_acoustic" and V2.DERIVED in used.labels
+    assert used.value == pytest.approx(0.5 * 7860 * 4560 * 289 * 1e-9)          # 5.18 GPa, per shot
+    stated = [v for v in rec.values if v.field == "spall_strength" and v.tag == "stated"]
+    assert len(stated) == 2 and all({V2.ALTERNATE, V2.SERIES} <= set(v.labels) for v in stated)
+    assert V2.METHOD_CORRECTED in stated[1].labels and V2.ALTERNATE not in used.labels
+
+
+def test_a_series_value_that_agrees_with_the_per_shot_value_is_used_by_the_source_priority():
+    s = V2.check(dict(raw("spall_strength", "1.20", "GPa", "spall strength 1.20 GPa (acoustic)"), labels=[V2.SERIES]),
+                 PROFILE, L)
+    d = V2.Value2("spall_strength", "1.21", "GPa", "calculated", None, "derived", None, None, value=1.21,
+                  labels=[V2.DERIVED])
+    assert V2.choose([d, s], PROFILE)["spall_strength"] is s and not ({V2.ALTERNATE} & set(d.labels))

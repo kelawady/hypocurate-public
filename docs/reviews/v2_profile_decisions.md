@@ -8,6 +8,11 @@ Version 2026-11-28 v1. Each decision becomes a setting in profile `spall_strengt
 method label (`method: corrected`, `method: two sound speeds`, `method: other`), so the report can count how many
 primary-set values are not acoustic.
 
+**Order (owner, 2026-11-28, Paper 27):** the preferences apply in the order the locked profile lists them, so
+"per shot over series" (b) comes ahead of "stated over derived" (d): a per-shot value, derived ones included, is used
+over a value stated once for a series, and the stated series value is kept as `alternate`. Test:
+`tests/test_reader_v2_records.py::test_decision_2b_ahead_of_2d_paper_27_the_per_shot_derived_value_over_the_stated_series_value`.
+
 When two candidates of the same field on one record disagree beyond the scoring tolerance (2%), version 2 keeps the
 preferred one as the value and the other with the label `alternate`. Stage A used neither. The kinds of conflict:
 
