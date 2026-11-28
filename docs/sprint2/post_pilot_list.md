@@ -69,3 +69,8 @@ Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
     Stage A's `reader/values.parse` reads a bare power of ten followed by a unit ("10^4 s^-1", "10^4 s-1") as 10 and
     does not read "10^{6} s^{-1}". Version 2 corrects it in its own code only (`v2/records.parse_value`), so Stage A's
     freeze stands; the site must not carry the bug.
+21. **The spall profile defines strain rate as the tensile (unloading) rate** (owner, 2026-11-28, after the held-out
+    report): a compressive, plastic-wave or model rate is recorded with its own label and kept out of the primary set.
+    The reference table's strain-rate column mixes these (Papers 1, 2 and 12 compressive or plastic-wave, Paper 10 a
+    model rate; `docs/reviews/v2_strain_rate_classes.md`), and version 2 used compressive figure points (Paper 1) and a
+    model rate (Paper 10) as strain rates.
