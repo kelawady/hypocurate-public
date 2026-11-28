@@ -15143,5 +15143,89 @@
     ],
     "history": [],
     "notes": []
+  },
+  {
+    "key": "v2_bare_power_parse",
+    "name": "Version 2 reads a bare power of ten followed by a unit as the power",
+    "state": "in_force",
+    "statement": "Version 2 reads a value written as a bare power of ten followed by a unit ('10^4 s^-1', '10^4 s-1', '10^{6} s^{-1}', '10^5/s') as 10^N, taking the rest as the unit when the reader gave none. Stage A's parser (reader/values.py, frozen) is unchanged and still reads these as 10; the site's reader must not carry the bug (Stage B list item 20).",
+    "value": {
+      "text": "10^N",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which record a figure point completes.",
+    "reason": "Owner, 2026-11-28, decision 6 after round 1 (Paper 10's model-imposed rate '10^4 s^-1' was read as 10).",
+    "evidence": [
+      "docs/reviews/v2_round1_followup.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.v2.records:parse_value"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_v2_records.py::test_a_bare_power_of_ten_followed_by_a_unit_is_read_as_the_power"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "v2_not_strictly_last",
+    "name": "Profile v2.1: a value 'not strictly the field' is used only when nothing else is allowed",
+    "state": "in_force",
+    "statement": "Profile v2.1's conflict preferences add 'not_strictly_last': a value labelled 'not strictly the field' (carried or inherited) is used only when the field has no other candidate allowed in the set; otherwise it is kept as 'alternate'. Profile v2 (locked) does not have it.",
+    "value": {
+      "text": "used only when no other allowed candidate",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which record a figure point completes.",
+    "reason": "Owner, 2026-11-28, decision 6 after round 1 (Paper 10: a model-imposed rate against a steepest-slope rate from the trace; Paper 13: the loading rate is the only candidate).",
+    "evidence": [
+      "docs/reviews/v2_round1_followup.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.profiles:CONFLICT_KINDS_OPTIONAL"
+        },
+        {
+          "ref": "python:hypocurate.reader.v2.records:not_strictly_last_enabled"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_v2_records.py::test_profile_v2_1_a_not_strictly_value_yields_to_any_other_candidate_paper_10",
+      "tests/test_reader_v2_records.py::test_profile_v2_1_a_not_strictly_value_is_used_when_it_is_the_only_candidate_paper_13"
+    ],
+    "history": [],
+    "notes": []
   }
 ]

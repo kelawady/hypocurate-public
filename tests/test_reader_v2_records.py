@@ -237,3 +237,42 @@ def test_the_profile_loader_accepts_the_optional_narrower_series_preference_once
     twice = {**raw_p, "conflict_preferences": ok["conflict_preferences"] + [{"kind": "narrower_series", "prefer": "x"}]}
     with pytest.raises(P.ProfileError, match="at most one"):
         P._check_v2(twice, by_name)
+
+
+@pytest.mark.parametrize("text, unit", [("10^4 s^-1", ""), ("10^4 s-1", ""), ("10^{6} s^{-1}", ""), ("10^5/s", ""),
+                                        ("10^4 s^-1", "s^-1")])
+def test_a_bare_power_of_ten_followed_by_a_unit_is_read_as_the_power(text, unit):
+    # owner, 2026-11-28 (decision 6 after round 1): Stage A's frozen parser reads these as 10; version 2 does not
+    expected = {"10^4 s^-1": 1e4, "10^4 s-1": 1e4, "10^{6} s^{-1}": 1e6, "10^5/s": 1e5}[text]
+    v = V2.check(raw("strain_rate", text, unit, "x"), PROFILE, L)
+    assert v.candidate and v.value == pytest.approx(expected) and U.OUTSIDE_RANGE not in v.labels
+    from hypocurate.reader import values as RV
+    assert RV.parse("10^4 s^-1").value == 10.0          # Stage A's parser, frozen, unchanged
+
+
+def _v21():
+    return {**PROFILE, "conflict_preferences": [dict(x) for x in PROFILE["conflict_preferences"]]
+            + [{"kind": "narrower_series", "prefer": "narrower group"},
+               {"kind": "not_strictly_last", "prefer": "any other allowed candidate"}]}
+
+
+def test_profile_v2_1_a_not_strictly_value_yields_to_any_other_candidate_paper_10():
+    # owner, 2026-11-28 (decision 6 after round 1): Paper 10's model-imposed rate against the steepest-slope rate
+    # derived from the shot's trace. Without the rule the stated value wins by its tag.
+    model = raw("strain_rate", "10^4 s^-1", "", "Imposed strain rate in the model")
+    model["labels"] = ["not strictly the field"]
+    trace = V2.Value2("strain_rate", "1.7e5", "s⁻¹", "figure", 2, "derived: unloading of the trace", None, None,
+                      value=1.7e5, labels=[V2.DERIVED, "from figure"], formula="strain_rate_from_unloading")
+    m = V2.check(model, _v21(), L)
+    used = V2.choose([m, trace], _v21())["strain_rate"]
+    assert used is trace and V2.ALTERNATE in m.labels and m.value == pytest.approx(1e4)
+    m2 = V2.check(model, PROFILE, L)
+    assert V2.choose([m2, trace], PROFILE)["strain_rate"] is m2        # profile v2 (locked): no such preference
+
+
+def test_profile_v2_1_a_not_strictly_value_is_used_when_it_is_the_only_candidate_paper_13():
+    general = raw("strain_rate", "0.13–1.5×10^6", "s⁻¹", "the loading rate, which varied from about 0.13–1.5×10^6 s−1")
+    general["labels"] = [V2.SERIES, "not strictly the field"]
+    rec = V2.assemble(0, "thick 1", [general], _v21(), P13)
+    sr = rec.used["strain_rate"]
+    assert sr.value == pytest.approx(0.815e6) and "not strictly the field" in sr.labels

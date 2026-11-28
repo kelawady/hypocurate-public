@@ -65,3 +65,7 @@ Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
 19. **The site reads each uploaded paper twice by default, with the cost shown** (owner, 2026-11-28, reader version 2
     decision 2): one reading lost Papers 11's and 13's strain rates in development round 1; two readings combined
     (a field one lacks filled from the other; a disagreement labelled "readings disagree") remove most of that variance.
+20. **Fix the shared number parser when the site's reader is built** (owner, 2026-11-28, reader version 2 decision 6):
+    Stage A's `reader/values.parse` reads a bare power of ten followed by a unit ("10^4 s^-1", "10^4 s-1") as 10 and
+    does not read "10^{6} s^{-1}". Version 2 corrects it in its own code only (`v2/records.parse_value`), so Stage A's
+    freeze stands; the site must not carry the bug.

@@ -37,6 +37,19 @@ REFERENCE_TAG = "reference"          # not a paper's value: ranked below every s
 REFERENCE_FIELDS = ("initial_density", "bulk_sound_speed")
 METHOD_CORRECTED, METHOD_TWO_SPEEDS = "method: corrected", "method: two sound speeds"
 FORMULA_METHOD = {"spall_acoustic_corrected": (METHOD_CORRECTED,), "spall_two_sound_speed": (METHOD_TWO_SPEEDS,)}
+# A bare power of ten followed by a unit ("10^4 s^-1", "10^{6} s^{-1}", "10^5/s"): Stage A's parser (frozen) reads it
+# as 10 (owner, 2026-11-28, decision 6 after round 1: fixed in version 2 only)
+_BARE_POWER_UNIT = re.compile(r"^\s*(?:~|≈|about\s+)?10\s*\^\s*\{?\s*([-+−]?\d+)\s*\}?\s*(\S.*)$")
+
+
+def parse_value(text: str) -> tuple:
+    """(Parsed or None, the unit written after a bare power of ten or None)."""
+    m = _BARE_POWER_UNIT.match(text or "")
+    if m:
+        return V.Parsed(10.0 ** int(m.group(1).replace("−", "-"))), m.group(2).strip()
+    return V.parse(text), None
+
+
 # words in a spall strength's quote or location that say its method was not the plain acoustic form
 _CORRECTED = re.compile(r"correct|romanchenko|r\s*&\s*s\b|\bdelta\b|δ", re.IGNORECASE)
 _TWO_SPEEDS = re.compile(r"two[- ]sound|1\s*\+\s*c[_ ]?l\s*/\s*c[_ ]?b|c_?l\s*/\s*c_?[b0]", re.IGNORECASE)
@@ -111,13 +124,15 @@ def check(raw: Mapping, profile: Mapping, located: Q.Located) -> Value2:
         labels.add(Q.UNVERIFIED)
         v.reason = "a figure value without its figure and measurement record"
     if number:
-        parsed = V.parse(v.text)
+        parsed, unit_in_text = parse_value(v.text)
         if parsed is None:
             v.status = "not_readable"
             v.labels = sorted(labels)
             return v
+        if unit_in_text and not v.unit:
+            v.unit = unit_in_text
         c = U.read_unit(parsed, v.unit or None, f["unit"], v.unit or None)
-        c = U.check_range(c, v.field, v.unit, f["unit"], v.text, profile)
+        c = U.check_range(c, v.field, v.unit, f["unit"], f"{parsed.value:.12g}" if unit_in_text else v.text, profile)
         labels |= set(c.labels)
         v.value, v.low, v.high, v.printed = c.value.value, c.value.low, c.value.high, c.printed
         if c.value.low is not None and c.value.high is not None and c.value.low != c.value.high:
@@ -193,19 +208,36 @@ def narrower_series_enabled(profile: Mapping) -> bool:
     return any(x.get("kind") == "narrower_series" for x in profile.get("conflict_preferences", []))
 
 
+NOT_STRICTLY = "not strictly the field"
+
+
+def not_strictly_last_enabled(profile: Mapping) -> bool:
+    return any(x.get("kind") == "not_strictly_last" for x in profile.get("conflict_preferences", []))
+
+
+def _not_strictly_last(cands: list) -> list:
+    """Profile v2.1 (owner, 2026-11-28, decision 6 after round 1): a value labelled `not strictly the field` (carried
+    or inherited) is used only when the field has no other candidate; otherwise the others are the pool and it stays,
+    labelled `alternate` when it disagrees with the one used."""
+    others = [c for c in cands if NOT_STRICTLY not in c.labels]
+    return others if others else cands
+
+
 def choose(values: list, profile: Mapping, admit_outside_range: bool = False) -> dict:
     """{field: value used}; every other candidate of the field is labelled `alternate` (and `conflict` for case f).
     A value outside its plausible range is a candidate only when the caller admits it (plan v2's sensitivity set)."""
     order = list(profile["source_priority"]) + [REFERENCE_TAG]
     tol = profile["scoring"]["tolerance_relative"]
     narrower = narrower_series_enabled(profile)
+    strict_last = not_strictly_last_enabled(profile)
     by_field: dict[str, list] = {}
     for v in values:
         if v.candidate or (admit_outside_range and v.status == "usable" and v.value is not None):
             by_field.setdefault(v.field, []).append(v)
     used = {}
     for name, cands in by_field.items():
-        pool = _per_shot_first(cands, tol)
+        pool = _not_strictly_last(cands) if strict_last else cands
+        pool = _per_shot_first(pool, tol)
         if narrower:
             pool = _narrower_series_first(pool, tol)
         best = min(order.index(c.tag) for c in pool)

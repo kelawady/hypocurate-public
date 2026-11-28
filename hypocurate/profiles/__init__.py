@@ -36,8 +36,9 @@ V2_KEYS = ("labels", "plausible_ranges", "unit_reread_groups", "conflict_prefere
            "trace_cross_check", "reference_table", "label_inheritance")
 CONFLICT_KINDS = ("spall_strength_two_methods", "per_shot_vs_series", "two_places", "stated_vs_derived",
                   "trace_vision_vs_pixel", "same_kind_same_place")
-# Profile v2.1 (owner, 2026-11-28, decision 3 after round 1): a series value stated for the narrower group wins.
-CONFLICT_KINDS_OPTIONAL = ("narrower_series",)
+# Profile v2.1 (owner, 2026-11-28, decisions 3 and 6 after round 1): a series value stated for the narrower group
+# wins; a value labelled "not strictly the field" is used only when the field has no other allowed candidate.
+CONFLICT_KINDS_OPTIONAL = ("narrower_series", "not_strictly_last")
 
 # The coded menus. A profile may use only these names.
 UNITS = MappingProxyType({  # unit: what it measures (conversions live with the code that converts)
