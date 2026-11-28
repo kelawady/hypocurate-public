@@ -37,3 +37,12 @@ def test_a_change_to_a_companion_file_changes_the_fingerprint(tmp_path, monkeypa
 def test_the_plan_is_part_of_the_fingerprint():
     p = P.load("spall_strength_v2_1")
     assert FZ.fingerprints(p, "a")["version_2"] != FZ.fingerprints(p, "b")["version_2"]
+
+
+def test_the_code_part_covers_what_the_plan_runner_relies_on():
+    # a gap found writing the freeze report (2026-11-28): the profile loader, the plan checker, plan v1's runner
+    # functions, the loading categories and the statistics decide how version 2's records are tested
+    for rel in ("profiles/__init__.py", "offline/plan.py", "offline/run.py", "offline/categories.py",
+                "pipeline/statistics.py"):
+        assert rel in FZ.V2_CODE, rel
+        assert (FZ.ROOT / rel).exists()

@@ -11,7 +11,9 @@ Covered, beyond the profile's own fingerprint (owner: the files outside it are f
 - `figure_rules`: the axis-title, unit and label rules (`<name>.figures.json`);
 - `prompt`: the version 2 text reading as sent (system prompt, request text, output schema, model, effort, limit),
   and the Figure Reader's by-eye requests (texts and schemas);
-- `code`: version 2's code (`reader/v2/*.py` other than this file) and the plan runner (`offline/run_v2.py`);
+- `code`: version 2's code (`reader/v2/*.py` other than this file), the plan runner (`offline/run_v2.py`) and what it
+  relies on outside Stage A's pins (the profile loader, the plan checker, plan v1's runner functions, the loading
+  categories, the statistics module);
 - `stage_a_tools`: the frozen Stage A pieces version 2 runs (the formula pass and the figure tool), by their own pins;
 - `plan`: the plan's fingerprint (plan v2 or v2.1, whichever the owner locks).
 """
@@ -28,7 +30,10 @@ from hypocurate.reader import read as RD
 ROOT = Path(__file__).resolve().parents[2]
 V2_CODE = ("reader/v2/__init__.py", "reader/v2/units.py", "reader/v2/quotes.py", "reader/v2/records.py",
            "reader/v2/reference.py", "reader/v2/read.py", "reader/v2/by_eye.py", "reader/v2/figure_pass.py",
-           "reader/v2/figures.py", "offline/run_v2.py")
+           "reader/v2/figures.py", "offline/run_v2.py",
+           # what the plan runner relies on outside version 2 and Stage A's pins (added at the freeze report):
+           "profiles/__init__.py", "offline/plan.py", "offline/run.py", "offline/categories.py",
+           "pipeline/statistics.py")
 
 
 def _sha(data: bytes) -> str:
