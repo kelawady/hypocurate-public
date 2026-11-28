@@ -22,3 +22,38 @@ preferred one as the value and the other with the label `alternate`. Stage A use
 
 Paper 22's table-against-figure disagreement (Al-t-40) is not a conflict of this kind: the stated value already wins by
 the source priority, and the figure value is kept with both values and the gap (Stage A, unchanged).
+
+## Decision 3: plausible ranges per field (for catching slips, not judging values)
+
+Wide physical bounds for metals and alloys in spall experiments, in the profile's units. They are meant to catch a
+slip of a factor of 10 to 1,000 (a wrong unit, a lost power of ten), never to remove an unusual but real value. None
+was tuned to the papers' values.
+
+| Field | Unit | Low | High | Note |
+|---|---|---|---|---|
+| initial_density | g/cm³ | 0.5 | 23 | lithium 0.53 to osmium 22.6 |
+| longitudinal_sound_speed | m/s | 1,000 | 13,000 | beryllium about 12,900 |
+| shear_sound_speed | m/s | 500 | 9,000 | |
+| bulk_sound_speed | m/s | 1,000 | 11,000 | |
+| bulk_modulus | GPa | 1 | 500 | |
+| shear_modulus | GPa | 1 | 300 | |
+| youngs_modulus | GPa | 1 | 700 | |
+| poissons_ratio | 1 | 0.05 | 0.5 | |
+| melting_point | K | 200 | 4,000 | tungsten about 3,700 |
+| initial_temperature | K | 4 | 3,000 | cryogenic to near melting |
+| quasi_static_yield_stress | MPa | 1 | 5,000 | |
+| hardness | HV | 1 | 2,500 | |
+| grain_size | µm | 0.001 | 50,000 | nanocrystalline to very coarse |
+| sample_thickness, flyer_thickness | mm | 0.01 | 100 | laser targets to thick plates |
+| sample_diameter, flyer_diameter, gas_gun_diameter | mm | 1 | 500 | |
+| impact_velocity | m/s | 1 | 10,000 | |
+| free_surface_velocity_hel | m/s | 1 | 1,000 | |
+| longitudinal_stress_hel, shear_stress_hel | GPa | 0.001 | 30 | |
+| peak_stress | GPa | 0.01 | 500 | up to laser-driven shots |
+| strain_rate | s⁻¹ | 100 | 10¹⁰ | |
+| pulse_duration | µs | 0.0001 | 100 | 0.1 ns laser pulses to long plates |
+| spall_strength | GPa | 0.01 | 50 | |
+| spall_pullback_velocity | m/s | 1 | 3,000 | |
+
+**What happens to a value outside its range** is the open part (the next question): Papers 1 and 2 print their
+densities with the unit "kg/m3" at a g/cm³ magnitude, which converts to 0.0105 and 0.0089 g/cm³, far below 0.5.
