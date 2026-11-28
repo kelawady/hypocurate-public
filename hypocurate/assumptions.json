@@ -14949,7 +14949,7 @@
       "unit": null
     },
     "category": "data_handling",
-    "affects": "Which record a figure point completes.",
+    "affects": "Which profile field a data plot's series is read as.",
     "reason": "Owner, 2026-11-28, after round 1 (a bug): Paper 12's fig. 5a axis 'stress at HEL σHEL and spall strength σsp' was read as spall strength, so σHEL values became spall strengths.",
     "evidence": [
       "docs/reviews/v2_round1_followup.md"
@@ -14986,13 +14986,13 @@
     "key": "v2_two_readings",
     "name": "Each paper read twice with the version 2 instructions; the readings combined",
     "state": "in_force",
-    "statement": "Each paper is read twice with the version 2 instructions and the two readings are combined. Records are paired, in order: by label with case, spaces and punctuation ignored (a decimal point between digits kept); then by decision 7's matcher (the second reading's label: its quantities, IDs and words identify exactly one first-reading record not yet paired); then by a safety net (material, spall strength and strain rate, each the record's first value, all equal to exactly one first-reading record's within the profile's duplicate tolerance). A second-reading record that pairs with nothing is added; when the safety net matches it to several first-reading records, it is added with the label 'possible duplicate'. A field one reading lacks is filled from the other; where both give a field and the values differ (2%), the first reading's value is used and the second's is kept as 'alternate' (never used), and both carry the label 'readings disagree', which gets its own sensitivity set in plan v2.1. How often the readings agree, and how each record paired, is reported per paper.",
+    "statement": "Each paper is read twice with the version 2 instructions and the two readings are combined. Records are paired, in order: by label with case, spaces and punctuation ignored (a decimal point between digits kept); then by decision 7's matcher in either direction (all of one label's quantities, IDs and words are in the other's, a bare number counting as an ID, and exactly one first-reading record not yet paired fits); then by a safety net (material, spall strength and strain rate, each the record's first value, all equal to exactly one first-reading record's within the profile's duplicate tolerance). A second-reading record that pairs with nothing is added; when the safety net matches it to several first-reading records, it is added with the label 'possible duplicate'. A field one reading lacks is filled from the other; where both give a field and the values differ (2%), the first reading's value is used and the second's is kept as 'alternate' (never used), and both carry the label 'readings disagree', which gets its own sensitivity set in plan v2.1. How often the readings agree, and how each record paired, is reported per paper.",
     "value": {
       "text": "two readings; paired by label (punctuation ignored), matcher, safety net; first reading's value used on disagreement",
       "unit": null
     },
     "category": "data_handling",
-    "affects": "Which record a figure point completes.",
+    "affects": "Which value each record uses, and whether one shot enters the records once or twice.",
     "reason": "Owner, 2026-11-28, decision 2 after round 1: one reading lost Papers 11's and 13's strain rates.",
     "evidence": [
       "docs/reviews/v2_round1_followup.md",
@@ -15038,7 +15038,9 @@
       "tests/test_reader_v2_read.py::test_the_safety_net_pairs_a_record_whose_three_values_equal_exactly_one_first_record_paper_25",
       "tests/test_reader_v2_read.py::test_the_safety_net_adds_a_record_matching_several_first_records_as_a_possible_duplicate",
       "tests/test_reader_v2_read.py::test_the_safety_net_uses_the_profile_s_duplicate_tolerance",
-      "tests/test_reader_v2_read.py::test_a_possible_duplicate_keeps_its_flag_when_the_formula_pass_or_a_figure_adds_values_paper_25"
+      "tests/test_reader_v2_read.py::test_a_possible_duplicate_keeps_its_flag_when_the_formula_pass_or_a_figure_adds_values_paper_25",
+      "tests/test_reader_v2_read.py::test_the_matcher_works_in_both_directions_paper_7",
+      "tests/test_reader_v2_read.py::test_a_bare_number_in_a_label_is_an_identifier_when_pairing_readings_so_nothing_pairs_by_elimination"
     ],
     "history": [
       {
@@ -15046,6 +15048,12 @@
         "from": "2026-11-28",
         "to": "2026-11-28",
         "note": "Owner, 2026-11-28, after development round 2 (a bug fix): on Papers 7, 17 and 25 the two readings worded every label differently, so no record paired and every shot entered twice; pairing by decision 7's matcher and the safety net added as a bug fix, labels compared with case, spaces and punctuation ignored."
+      },
+      {
+        "value": "Each paper is read twice with the version 2 instructions and the two readings are combined. Records are paired, in order: by label with case, spaces and punctuation ignored (a decimal point between digits kept); then by decision 7's matcher (the second reading's label: its quantities, IDs and words identify exactly one first-reading record not yet paired); then by a safety net (material, spall strength and strain rate, each the record's first value, all equal to exactly one first-reading record's within the profile's duplicate tolerance). A second-reading record that pairs with nothing is added; when the safety net matches it to several first-reading records, it is added with the label 'possible duplicate'. A field one reading lacks is filled from the other; where both give a field and the values differ (2%), the first reading's value is used and the second's is kept as 'alternate' (never used), and both carry the label 'readings disagree', which gets its own sensitivity set in plan v2.1. How often the readings agree, and how each record paired, is reported per paper.",
+        "from": "2026-11-28",
+        "to": "2026-11-28",
+        "note": "Owner, 2026-11-28, before the freeze (a bug fix): the matcher works in both directions (Paper 7). The builder also counts a bare number in a label as an ID when pairing readings, so that no record pairs by elimination ('Shot 3' with the one record left over, 'Shot 2'); decision 7's figure-point matcher is unchanged. Put to the owner in the freeze report."
       }
     ],
     "notes": [
@@ -15063,7 +15071,7 @@
       "unit": null
     },
     "category": "data_handling",
-    "affects": "Which record a figure point completes.",
+    "affects": "Which series value a record uses when two disagree.",
     "reason": "Owner, 2026-11-28, decision 3 after round 1 (Paper 13: 'samples about 1 mm thick, where the rate is about 10^6/s' over 'the loading rate varied from about 0.13 to 1.5 × 10^6 s^-1').",
     "evidence": [
       "docs/reviews/v2_round1_followup.md"
@@ -15107,7 +15115,7 @@
       "unit": null
     },
     "category": "data_handling",
-    "affects": "Which record a figure point completes.",
+    "affects": "Which values carry 'not strictly the field', and whether a paper's loading rate is recorded.",
     "reason": "Owner, 2026-11-28, decision 3 after round 1: the caveat was on 655 values, justified on 14; Paper 13's loading rates were never recorded.",
     "evidence": [
       "docs/reviews/v2_round1_followup.md"
@@ -15147,7 +15155,7 @@
       "unit": null
     },
     "category": "data_handling",
-    "affects": "Which record a figure point completes.",
+    "affects": "Which records each of plan v2.1's label sensitivity sets keeps.",
     "reason": "Owner, 2026-11-28, decision 5 after round 1: almost every record's material, temperature and experiment type carry 'series value', so plan v2's stated_only kept 0 records and drop_series_value 3.",
     "evidence": [
       "docs/reviews/v2_round1_followup.md"
@@ -15187,7 +15195,7 @@
       "unit": null
     },
     "category": "data_handling",
-    "affects": "Which record a figure point completes.",
+    "affects": "The value read from a bare power of ten followed by a unit.",
     "reason": "Owner, 2026-11-28, decision 6 after round 1 (Paper 10's model-imposed rate '10^4 s^-1' was read as 10).",
     "evidence": [
       "docs/reviews/v2_round1_followup.md"
@@ -15227,7 +15235,7 @@
       "unit": null
     },
     "category": "data_handling",
-    "affects": "Which record a figure point completes.",
+    "affects": "The value read from a range in brackets sharing one power of ten.",
     "reason": "A bug found in development round 2 (2026-11-28): Paper 13's second reading wrote its loading rate in this form, neither parser read it, and 25 thick samples had no strain rate. Fixed as a bug under the owner's instruction for after round 2 (only bugs fixed before the freeze).",
     "evidence": [
       "docs/reviews/v2_round2_report.md"
@@ -15308,7 +15316,7 @@
       "unit": null
     },
     "category": "data_handling",
-    "affects": "Which record a figure point completes.",
+    "affects": "Which value a record uses when one candidate is labelled 'not strictly the field'.",
     "reason": "Owner, 2026-11-28, decision 6 after round 1 (Paper 10: a model-imposed rate against a steepest-slope rate from the trace; Paper 13: the loading rate is the only candidate).",
     "evidence": [
       "docs/reviews/v2_round1_followup.md"

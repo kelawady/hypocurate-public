@@ -192,8 +192,9 @@ def test_labels_pair_by_the_decision_7_matcher_when_exactly_one_record_matches()
 
 
 def test_the_safety_net_pairs_a_record_whose_three_values_equal_exactly_one_first_record_paper_25():
+    # labels no matcher step can pair (the readings name the shots differently), so the safety net decides
     a, b = two([shot("Shot 1", "Mg", "0.80", "2e5"), shot("Shot 2", "Mg", "0.95", "4e5")],
-               [shot("Shot 1 (type I)", "mg", "0.805", "2.02e5"), shot("Shot 2 (type I)", "Mg", "950", None)])
+               [shot("First sample (type I)", "mg", "0.805", "2.02e5"), shot("Second sample (type I)", "Mg", "950", None)])
     b["records"][1]["values"][1]["unit"] = "MPa"          # the same spall strength in another unit, but no rate:
     both, st = RD2.combine(a, b, 0.02, P21)              # not all three values given, so not the safety net
     assert st["paired_by_safety_net"] == 1 and st["unpaired"] == 1 and len(both["records"]) == 3
@@ -216,7 +217,7 @@ def test_the_safety_net_adds_a_record_matching_several_first_records_as_a_possib
 
 def test_the_safety_net_uses_the_profile_s_duplicate_tolerance():
     assert P21["duplicates"]["tolerance"] == 0.02
-    a, b = two([shot("Shot 1", "Mg", "0.80", "2e5")], [shot("Shot one", "Mg", "0.83", "2e5")])   # 3.75% apart
+    a, b = two([shot("Shot 1", "Mg", "0.80", "2e5")], [shot("Sample one", "Mg", "0.83", "2e5")])  # 3.75% apart
     both, st = RD2.combine(a, b, 0.02, P21)
     assert st["paired_by_safety_net"] == 0 and st["unpaired"] == 1
 
@@ -258,3 +259,37 @@ def test_version_2_reads_with_its_own_output_limit_stage_a_s_unchanged(paper, tm
     assert sdk.sent[0]["max_tokens"] == RD2.V2_MAX_TOKENS
     from hypocurate.reader.v2 import freeze as FZ
     assert FZ.prompt_settings()["max_tokens"] == RD2.V2_MAX_TOKENS
+
+
+def test_the_matcher_works_in_both_directions_paper_7():
+    # owner, 2026-11-28, before the freeze (a bug fix): two records pair when all of one label's IDs, quantities and
+    # words are in the other's, in either direction, and exactly one record fits
+    v = {n: val("impact_velocity", f"approximately {n}", "m/s", "x") for n in (391, 571, 187)}
+    a, b = two([shot("391 m/s spall shot", "AZ31B", "0.9", None, v[391]),
+                shot("571 m/s spall shot", "AZ31B", "1.0", None, v[571]),
+                shot("Recovery 187 m/s", "AZ31B", "0.1", None, v[187])],
+               [shot("Spall shot, peak free-surface velocity 391.0 m/s (shock stress 1.68 GPa)", "AZ31B-4E", "0.9",
+                     None, v[391]),
+                shot("Recovery experiment, 187 m/s", "AZ31B-4E", "0.1", None, v[187])])
+    both, st = RD2.combine(a, b, 0.02, P21)
+    assert st["paired_by_matcher"] == 2 and st["unpaired"] == 0 and len(both["records"]) == 3
+    # a short label that fits several records in the other direction pairs with none of them
+    a, b = two([shot("Spall shot", "Mg", "0.8", None), shot("Spall shot B", "Mg", "0.9", None)],
+               [shot("Spall shot at 391 m/s", "Mg", "1.5", None)])
+    both, st = RD2.combine(a, b, 0.02, P21)
+    assert st["paired_by_matcher"] == 0 and st["unpaired"] == 1
+
+
+def test_a_bare_number_in_a_label_is_an_identifier_when_pairing_readings_so_nothing_pairs_by_elimination():
+    # "Shot 3 (type I)" must not pair with the one first-reading record left over ("Shot 2")
+    a, b = two([shot("Shot 1", "Mg", "0.80", "2e5"), shot("Shot 2", "Mg", "0.95", "4e5")],
+               [shot("Shot 1 (type I)", "Mg", "0.81", "2e5"), shot("Shot 3 (type I)", "Mg", "1.30", "9e5")])
+    both, st = RD2.combine(a, b, 0.02, P21)
+    assert st["paired_by_matcher"] == 1 and st["unpaired"] == 1 and len(both["records"]) == 3
+    assert both["records"][2]["label"] == "Shot 3 (type I)"
+    # the figure-point matcher (decision 7) is unchanged: there a bare number is not an identifier
+    from hypocurate.reader.v2 import figure_pass as FP
+    from hypocurate.reader.figures import plots as L
+    rules = L.figure_rules(P21)
+    assert FP.label_parts("Shot 3", [(0, {}, "Shot 2")], rules) is not None
+    assert FP.label_parts("Shot 3", [(0, {}, "Shot 2")], rules, numbers_as_ids=True) is None

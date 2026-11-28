@@ -116,6 +116,18 @@ def _number(v: Mapping, unit: str) -> float | None:
     return None if c.value is None else c.value.value
 
 
+def _numbers(r: Mapping, units: Mapping) -> dict:
+    """{field: the record's first readable value in the field's unit}, for the matcher's quantities."""
+    vals = {}
+    for v in r.get("values", []):
+        f = v.get("field")
+        if f in units and f not in vals and units[f]:
+            x = _number(v, units[f])
+            if x is not None:
+                vals[f] = x
+    return vals
+
+
 SAFETY_NET_FIELDS = ("material", "spall_strength", "strain_rate")
 
 
@@ -139,8 +151,8 @@ def _close(a: float, b: float, tol: float) -> bool:
 def _pair(r2: Mapping, recs: list, paired: set, by: dict, profile: Mapping | None, every: list, rules, keys: list,
           dup_tol: float, units: Mapping) -> tuple:
     """(the first-reading record's index or None, how). In order: the label with case, spaces and punctuation
-    ignored; decision 7's matcher (the label's quantities, IDs and words identify exactly one first-reading record
-    not yet paired); the safety net (material, spall strength and strain rate all equal exactly one first-reading
+    ignored; decision 7's matcher in either direction (all of one label's quantities, IDs and words are in the other's,
+    and exactly one first-reading record not yet paired fits); the safety net (material, spall strength and strain rate all equal exactly one first-reading
     record's within the profile's duplicate tolerance). A record the safety net matches to several is
     "possible duplicate"."""
     k = by.get(_label_key(r2.get("label", "")))
@@ -151,9 +163,13 @@ def _pair(r2: Mapping, recs: list, paired: set, by: dict, profile: Mapping | Non
     if profile is None:
         return None, None
     from hypocurate.reader.v2 import figure_pass as FP
-    m = FP.label_parts(r2.get("label", ""), [e for e in every if e[0] not in paired], rules)
-    if m is not None:
-        return m[0], "matcher"
+    # in either direction (owner, before the freeze): all of one label's IDs, quantities and words are in the other's
+    mine = (None, _numbers(r2, units), r2.get("label", ""))
+    fits = [e[0] for e in every if e[0] not in paired
+            and (FP.label_parts(r2.get("label", ""), [e], rules, numbers_as_ids=True) is not None
+                 or FP.label_parts(e[2], [mine], rules, numbers_as_ids=True) is not None)]
+    if len(fits) == 1:
+        return fits[0], "matcher"
     key = _safety_key(r2, units)
     if key is None:
         return None, None
@@ -183,14 +199,7 @@ def combine(first: Mapping, second: Mapping, tol: float, profile: Mapping | None
         rules = L.figure_rules(profile)
         units = {f["name"]: f.get("unit") for f in profile["fields"]}
         dup_tol = profile["duplicates"]["tolerance"]
-        for k, r in enumerate(recs):
-            vals = {}
-            for v in r.get("values", []):
-                if v.get("field") in units and v.get("field") not in vals and units[v["field"]]:
-                    x = _number(v, units[v["field"]])
-                    if x is not None:
-                        vals[v["field"]] = x
-            every.append((k, vals, r.get("label", "")))
+        every = [(k, _numbers(r, units), r.get("label", "")) for k, r in enumerate(recs)]
         keys = [_safety_key(r, units) for r in recs]
     stats = {"records_first": len(recs), "records_second": len(second.get("records", [])), "records_paired": 0,
              "records_added": 0, "fields_both": 0, "fields_agree": 0, "fields_disagree": 0, "fields_filled": 0,
