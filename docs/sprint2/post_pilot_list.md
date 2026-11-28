@@ -55,6 +55,10 @@ Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
 16. **The figure tool, version 2** (Stage A diagnosis): `pixels.fit_axis` refuses an axis whose labels all snap to one
     position (now a TypeError; five test figures), and a series on a right-hand axis that was not calibrated is not
     read on the left axis (Paper 25 Fig. 8; the locator's box cut off the right axis).
-17. **The `hc-runtime-8b` Docker image was lost in a Codespace restart (2026-11-27) and has not been rebuilt** (owner:
-    not now). It may back the step 8b image-hash proof. The restart also lost `hypocurate:runtime` and `hypocurate:test`,
-    which can be rebuilt from the repository.
+17. **The `hc-runtime-8b` Docker image was lost in a Codespace restart (2026-11-27) and can only be rebuilt** (owner:
+    not now). No hash of it was ever recorded, so a rebuilt image cannot be shown to equal it. About 10 October runtime
+    image configs left in the local container store could not be identified as it and were removed with their stale
+    leases (owner, 2026-11-28). The restart also lost `hypocurate:runtime` and `hypocurate:test`, which can be rebuilt
+    from the repository.
+18. **Record the digest of any image a proof depends on, at the time the proof is made** (owner, 2026-11-28), so the
+    image can later be identified or its rebuild compared.
