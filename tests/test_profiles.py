@@ -123,3 +123,23 @@ def test_a_broken_format_2_profile_is_refused(change, message):
     change(raw)
     with pytest.raises(P.ProfileError, match=message):
         P.check(raw)
+
+
+def test_the_marsh_reference_table_records_name_value_unit_and_page_for_every_value():
+    # Decision 4 (owner, 2026-11-28): Marsh (1980) only; density and c0 only; each value with Marsh's name, the value,
+    # the unit and the page; a material Marsh does not cover (or a c0 Marsh does not print) gets nothing.
+    import json
+    from hypocurate.reader import values as V
+    t = json.loads((P.HERE / "spall_strength_v2.reference.json").read_text(encoding="utf-8"))
+    assert "ISBN 0-520-04008-2" in t["source"] and t["fields"] == ["initial_density", "bulk_sound_speed"]
+    seen = set()
+    for m in t["materials"]:
+        assert m["marsh_name"] and m["for_materials"]
+        for v in m["values"]:
+            assert v["field"] in t["fields"] and isinstance(v["page"], int) and 13 <= v["page"] <= 658
+            assert v["unit"] in ("g/cm³", "km/s") and V.parse(v["text"]) is not None
+            seen.add((m["marsh_name"], v["field"]))
+        for name in m["for_materials"]:
+            assert name not in t["not_in_marsh"]
+    assert ("IRON", "initial_density") in seen and ("IRON", "bulk_sound_speed") not in seen   # no fit printed
+    assert len(t["materials"]) == 13
