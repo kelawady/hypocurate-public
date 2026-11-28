@@ -46,3 +46,16 @@ def test_the_code_part_covers_what_the_plan_runner_relies_on():
                 "pipeline/statistics.py"):
         assert rel in FZ.V2_CODE, rel
         assert (FZ.ROOT / rel).exists()
+
+
+# The version 2 freeze, approved by the owner on 2026-11-28 (docs/reviews/v2_freeze_report.md v2), before the 16
+# held-out papers were read. Any change to what the fingerprint covers fails this test and needs the owner's decision.
+V2_FROZEN = "d0bbac372ec54ca8130d88636c4b5cdb561fbd3c7d4147b22bcb40cd669274e1"
+
+
+def test_version_2_is_as_frozen():
+    from hypocurate.offline import plan as PL
+    p = P.load("spall_strength_v2_1")
+    plan = PL.load("spall_strength_v2_1", p)
+    assert PL.fingerprint(plan) == "1c37574019371d5d368a69fcefe7b5af63a1ce435320de0e4fc1683c94c1c783"
+    assert FZ.fingerprints(p, PL.fingerprint(plan))["version_2"] == V2_FROZEN
