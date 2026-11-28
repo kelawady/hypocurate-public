@@ -97,6 +97,7 @@ def _raw(field_name: str, value: float, unit: str, tag: str, figure: str, page: 
 # --- traces --------------------------------------------------------------------------------------------------------
 
 _ID = re.compile(r"^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9.]+$")
+_WORD = re.compile(r"^[A-Za-z]{2,}$")
 
 
 def _tokens(text: str) -> list:
@@ -106,7 +107,8 @@ def _tokens(text: str) -> list:
 def label_parts(label: str, every: list, rules: Mapping) -> tuple | None:
     """Version 2's third matching step (owner, fix 5: what the point matches identifies exactly one record): every
     quantity the label prints with a unit (`label_units`: an impact velocity, a temperature ...) equals the record's
-    value within 1%, and every ID-like token it prints (letters and digits, "VA0") is a token of the record's label.
+    value within 1%, and every ID-like token it prints (letters and digits, "VA0") and every word of two or more letters
+    ("charged") is a token of the record's label.
     A label that prints neither, or matches several records or none, gives no match."""
     if not label:
         return None
@@ -117,7 +119,8 @@ def label_parts(label: str, every: list, rules: Mapping) -> tuple | None:
         for m in rx.finditer(rest):
             quantities.append((f_name, L.to_field_unit(float(m.group(1).replace(",", ".")), f_name, u, rules)))
         rest = rx.sub(" ", rest)
-    ids = [t.lower() for t in _tokens(rest) if _ID.match(t)]
+    # IDs (letters and digits) and, since decision 7 after round 1 (owner, 2026-11-28), words of two or more letters
+    ids = [t.lower() for t in _tokens(rest) if _ID.match(t) or _WORD.match(t)]
     if not quantities and not ids:
         return None
     hits = []

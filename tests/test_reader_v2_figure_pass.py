@@ -247,3 +247,12 @@ def test_an_axis_naming_two_quantities_gives_a_field_only_through_the_legend():
     assert counts["no_field"] == 1
     assert sorted(v["field"] for it in items for v in it.values) == ["spall_strength", "strain_rate"]
     assert [float(v["text"]) for it in items for v in it.values if v["field"] == "spall_strength"] == [2.4]
+
+
+def test_labels_match_by_their_words_too_paper_10():
+    # owner, 2026-11-28 (decision 7 after round 1): Paper 10's traces "1st H-charged" against records "H-charged, 1st"
+    every = [(0, {}, "H-free, 1st"), (1, {}, "H-charged, 1st"), (2, {}, "H-free, 2nd"), (3, {}, "H-charged, 2nd")]
+    assert FP2.label_parts("1st H-charged", every, RULES) == (1, "label_parts")
+    assert FP2.label_parts("2nd H-free", every, RULES) == (2, "label_parts")
+    assert FP2.label_parts("1st", every, RULES) is None                 # two records
+    assert FP2.label_parts("1st H-charged sample", every, RULES) is None  # a word no record label carries

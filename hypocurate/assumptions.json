@@ -14625,7 +14625,7 @@
     "key": "v2_label_parts_match",
     "name": "A third matching step: every quantity and ID a label prints",
     "state": "in_force",
-    "statement": "After Stage A's two matching steps, a figure point whose printed label holds quantities with units and ID tokens completes the one record whose values equal every quantity within 1% and whose label holds every ID token; several or none: no match (a new record, 'possible duplicate').",
+    "statement": "After Stage A's two matching steps, a figure point whose printed label holds quantities with units, ID tokens (letters and digits) or words (two or more letters) completes the one record whose values equal every quantity within 1% and whose label holds every ID and word; several or none: no match (a new record, 'possible duplicate').",
     "value": {
       "text": "all printed quantities (1%) and IDs; exactly one record",
       "unit": null
@@ -14656,9 +14656,17 @@
       "note": null
     },
     "tests": [
-      "tests/test_reader_v2_figure_pass.py::test_a_label_printing_an_id_and_a_quantity_matches_only_the_one_record_both_identify"
+      "tests/test_reader_v2_figure_pass.py::test_a_label_printing_an_id_and_a_quantity_matches_only_the_one_record_both_identify",
+      "tests/test_reader_v2_figure_pass.py::test_labels_match_by_their_words_too_paper_10"
     ],
-    "history": [],
+    "history": [
+      {
+        "value": "After Stage A's two matching steps, a figure point whose printed label holds quantities with units and ID tokens completes the one record whose values equal every quantity within 1% and whose label holds every ID token; several or none: no match (a new record, 'possible duplicate').",
+        "from": "2026-11-28",
+        "to": "2026-11-28",
+        "note": "Before decision 7 after round 1: words were not used (Paper 10's traces '1st H-charged' did not match 'H-charged, 1st')."
+      }
+    ],
     "notes": []
   },
   {
