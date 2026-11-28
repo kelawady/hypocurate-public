@@ -1,6 +1,6 @@
 # Reader version 2: draft wording for CLAUDE.md rule 2 (for the owner's approval)
 
-Version 2026-11-28 v1. The Stage A text of the Reader and Figure Reader bullets stays as it is: it describes the frozen
+Version 2026-11-28 v2: **approved by the owner with one edit** (a figure point completes a record only when what it matches identifies exactly one record). The Stage A text of the Reader and Figure Reader bullets stays as it is: it describes the frozen
 Stage A tools, whose results stand. Each bullet gains one sub-paragraph for version 2. Rule 1 (code decides), the
 access contract, and rules 3-14 are unchanged. A safeguard change: owner's approval and a second-model review.
 
@@ -23,10 +23,10 @@ access contract, and rules 3-14 are unchanged. A safeguard change: owner's appro
 > that code cannot calibrate is read by the Figure Reader alone, with the label "by eye". For data plots code's
 > measurement stays primary, as in Stage A. A spall strength or a strain rate derived from a figure reading (a pullback
 > or an unloading slope) by a named formula, with inputs the paper prints or the cited reference table gives, enters the
-> record with the label "derived" and its formula and inputs; code does the arithmetic. A figure point is matched to an
-> existing record by anything the paper prints (shot label, impact velocity, thickness, temperature) and completes it
-> with the label "from figure"; a point that matches no record becomes a new record with the label "possible
-> duplicate".
+> record with the label "derived" and its formula and inputs; code does the arithmetic. A figure point completes an
+> existing record, with the label "from figure", only when the printed quantities it matches (shot label, impact
+> velocity, thickness, temperature) identify exactly one record; a point that matches several records or none becomes
+> a new record with the label "possible duplicate".
 
 ## What this changes against Stage A
 
@@ -36,4 +36,4 @@ access contract, and rules 3-14 are unchanged. A safeguard change: owner's appro
 | Code's pixel measurement primary; a reading by eye only a cross-check and a fallback, ranked below | Traces: the vision reading primary, the pixel measurement the cross-check. Plots: unchanged |
 | A flagged measured trace value withheld (owner, 2026-11-27) | Kept, labelled "cross-check disagrees" |
 | Formulas from figure inputs kept apart ("figure_plain_formula", decision 3) | Enter the record, labelled "derived" |
-| A figure point matched only through a stated quantity or an exact sample ID | Also by any printed quantity; an unmatched point becomes a new record, "possible duplicate" |
+| A figure point matched only through a stated quantity or an exact sample ID | Also by any printed quantity, when what it matches identifies exactly one record; otherwise (several or none) a new record, "possible duplicate" |
