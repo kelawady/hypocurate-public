@@ -247,3 +247,14 @@ def test_a_possible_duplicate_keeps_its_flag_when_the_formula_pass_or_a_figure_a
     assert not V2.assemble(0, "x", [dict(calc, labels=["possible duplicate"])] + [dict(v, labels=[]) for v in
                                                                                   a["records"][0]["values"]],
                            P21, located).possible_duplicate
+
+
+def test_version_2_reads_with_its_own_output_limit_stage_a_s_unchanged(paper, tmp_path):
+    # owner, 2026-11-28, after round 2: 3 of 28 readings stopped at Stage A's 64,000 tokens; version 2 sends its
+    # readings (streamed) with the reader model's streamed maximum; Stage A's limit, frozen, is unchanged
+    assert RD2.V2_MAX_TOKENS == 128_000 and RD.READER_MAX_TOKENS == 64_000
+    sdk = FakeSDK(FakeMessage(json.dumps(ANSWER)))
+    RD2.read(paper, PROFILE, ReaderClient(ledger(tmp_path), sdk_client=sdk), page_text={"pages": PAGES})
+    assert sdk.sent[0]["max_tokens"] == RD2.V2_MAX_TOKENS
+    from hypocurate.reader.v2 import freeze as FZ
+    assert FZ.prompt_settings()["max_tokens"] == RD2.V2_MAX_TOKENS

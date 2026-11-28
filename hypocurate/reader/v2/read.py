@@ -36,6 +36,9 @@ NOT_CARRIED = "not_carried"
 NOT_STRICTLY = "not strictly the field"
 READINGS_DISAGREE = "readings disagree"     # owner, 2026-11-28, decision 2 after round 1 (profile/plan v2.1)
 ALTERNATE_READING = "alternate"             # status of the second reading's value where the two disagree
+# owner, 2026-11-28, after round 2 (3 of 28 readings stopped at Stage A's 64,000): version 2's own output limit, the
+# reader model's maximum for a streamed request (the client streams every request); Stage A's limit stays frozen
+V2_MAX_TOKENS = 128_000
 POSSIBLE_DUPLICATE = "possible duplicate"   # a second-reading record the safety net matches to several (after round 2)
 
 
@@ -254,7 +257,7 @@ def read(paper: RD.Paper, profile: Mapping, client: ReaderClient, *, tags: tuple
     fingerprints = {"pdf": hashlib.sha256(paper.bytes()).hexdigest(), "profile": profile["fingerprint"],
                     "prompt": hashlib.sha256((system + json.dumps(schema, sort_keys=True)).encode()).hexdigest()}
     reply = client.send(model=RD.READER_MODEL, system=system, messages=[{"role": "user", "content": content}],
-                        max_tokens=RD.READER_MAX_TOKENS, purpose="read_paper", paper=paper.paper_id,
+                        max_tokens=V2_MAX_TOKENS, purpose="read_paper", paper=paper.paper_id,
                         profile=profile["profile"], note=f"v2 mode=pdf tags={','.join(tags)}",
                         output_config={"effort": RD.READER_EFFORT,
                                        "format": {"type": "json_schema", "schema": schema}})

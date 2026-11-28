@@ -46,6 +46,12 @@ def _companion(name: str) -> str:
     return _sha((P.HERE / name).read_bytes())
 
 
+def prompt_settings() -> dict:
+    """The model, effort and output limit a version 2 text reading is sent with."""
+    from hypocurate.reader.v2 import read as RD2
+    return {"model": RD.READER_MODEL, "effort": RD.READER_EFFORT, "max_tokens": RD2.V2_MAX_TOKENS}
+
+
 def fingerprints(profile: Mapping, plan_fingerprint: str) -> dict:
     from hypocurate.reader.freeze import formula_pass_fingerprints
     from hypocurate.reader.v2 import by_eye as BE
@@ -55,7 +61,7 @@ def fingerprints(profile: Mapping, plan_fingerprint: str) -> dict:
     placeholder = RD.Paper("PLACEHOLDER", Path("/dev/null"))
     ask = [b for b in RD.user_content(placeholder, "parsed", "") if b["type"] == "text"][-1]["text"]
     prompt = {"system": RD2.system_prompt(profile, tags), "ask": ask, "schema": RD2.output_schema(profile, tags),
-              "model": RD.READER_MODEL, "effort": RD.READER_EFFORT, "max_tokens": RD.READER_MAX_TOKENS,
+              **prompt_settings(),
               "by_eye": {"traces": [BE.TRACES_ASK, BE.TRACES_SCHEMA], "plot": [BE.PLOT_ASK, BE.PLOT_SCHEMA]}}
     stage_a_profile = P.load("spall_strength")
     parts = {

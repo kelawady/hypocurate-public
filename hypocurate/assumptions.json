@@ -15259,6 +15259,46 @@
     "notes": []
   },
   {
+    "key": "v2_output_limit",
+    "name": "Version 2 text readings are sent with an output limit of 128,000 tokens",
+    "state": "in_force",
+    "statement": "Version 2 sends each text reading (streamed, as every reader request) with an output limit of 128,000 tokens, the reader model's maximum for a streamed request. Stage A's limit (64,000, reader/read.py, frozen) is unchanged, and Stage A's formula pass keeps it. The ledger reserves each request's maximum cost at this limit before it is sent.",
+    "value": {
+      "text": "128000",
+      "unit": "tokens"
+    },
+    "category": "data_handling",
+    "affects": "Whether a long paper's reading is cut off before it ends.",
+    "reason": "Owner, 2026-11-28, after development round 2: 3 of 28 readings (Papers 13, 22 and 27) stopped at 64,000 tokens, so each of those papers was built from one reading.",
+    "evidence": [
+      "docs/reviews/v2_round2_report.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.v2.read:V2_MAX_TOKENS"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_v2_read.py::test_version_2_reads_with_its_own_output_limit_stage_a_s_unchanged"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
     "key": "v2_not_strictly_last",
     "name": "Profile v2.1: a value 'not strictly the field' is used only when nothing else is allowed",
     "state": "in_force",
