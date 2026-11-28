@@ -172,13 +172,14 @@ def _reported_first(top: list, tol: float) -> list:
     return top
 
 
-def choose(values: list, profile: Mapping) -> dict:
-    """{field: value used}; every other candidate of the field is labelled `alternate` (and `conflict` for case f)."""
+def choose(values: list, profile: Mapping, admit_outside_range: bool = False) -> dict:
+    """{field: value used}; every other candidate of the field is labelled `alternate` (and `conflict` for case f).
+    A value outside its plausible range is a candidate only when the caller admits it (plan v2's sensitivity set)."""
     order = list(profile["source_priority"]) + [REFERENCE_TAG]
     tol = profile["scoring"]["tolerance_relative"]
     by_field: dict[str, list] = {}
     for v in values:
-        if v.candidate:
+        if v.candidate or (admit_outside_range and v.status == "usable" and v.value is not None):
             by_field.setdefault(v.field, []).append(v)
     used = {}
     for name, cands in by_field.items():

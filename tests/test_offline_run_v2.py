@@ -1,0 +1,149 @@
+"""The offline run under plan v2 (reader version 2; owner, 2026-11-28): values by tag and label, the sensitivity sets
+that drop or add labels, the duplicate rule, and the human-curated records giving plan v1's results under plan v2.
+Made-up records; no model call."""
+import copy
+import random
+
+import pytest
+
+from hypocurate import profiles as P
+from hypocurate.offline import plan as PL
+from hypocurate.offline import run as R1
+from hypocurate.offline import run_v2 as R2
+from hypocurate.reader import records as R
+from hypocurate.reader.v2 import quotes as Q
+from hypocurate.reader.v2 import records as V2
+from hypocurate.scoring.reference_table import Cell, ReferenceRecord
+
+P1, P2 = P.load("spall_strength"), P.load("spall_strength_v2")
+PLAN1, PLAN2 = PL.load("spall_strength_v1", P1), PL.load("spall_strength_v2", P2)
+LOC = Q.Located(R.PaperText([{"page": 1, "text": "made-up text: 1.2 1e5 295 M1 copper flyer fired from a gas gun"}]))
+
+
+def human(n_papers=12, per=4, seed=7):
+    rnd = random.Random(seed)
+    out = []
+    for p in range(n_papers):
+        mat = f"M{p % 6}"
+        for i in range(per):
+            rate = 10 ** rnd.uniform(4, 7)
+            spall = 10 ** (0.2 + 0.08 * (len(str(int(rate))) - 5) + rnd.gauss(0, 0.05))
+            cells = {"material": Cell(mat), "spall_strength": Cell(f"{spall:.3f}", spall),
+                     "strain_rate": Cell(f"{rate:.4g}", rate), "experiment_type": Cell("Planar Impact")}
+            if i % 2:
+                cells["initial_temperature"] = Cell("295", 295.0)
+            out.append(ReferenceRecord(f"Paper{p}", f"S{i}", i, cells))
+    return out
+
+
+def test_human_records_under_plan_v2_give_plan_v1_s_results():
+    ref = human()
+    v1 = R1.test(R1.reference_records(ref, P1), PLAN1, P1, "human")
+    v2 = R2.test(R2.reference_records(ref, P2), PLAN2, P2, "human")
+    shared = set(v1["sets"]) & set(v2["sets"])
+    assert {"primary", "exclude_assigned_temperature", "drop_explosively_driven", "widen_band_to_600k",
+            "without_most_influential_paper"} <= shared
+    for name in shared:
+        a, b = v1["sets"][name], v2["sets"][name]
+        assert (a["eligible"], a["reasons"], a["analysis"]) == (b["eligible"], b["reasons"], b["analysis"]), name
+    assert v1["sets"]["primary"]["decision"]["verdict"] == v2["sets"]["primary"]["decision"]["verdict"]
+    # every label set leaves the unlabelled human records alone
+    for name, s in v2["sets"].items():
+        if name.startswith("drop_") and name not in ("drop_explosively_driven",):
+            assert s["eligible"] == v2["sets"]["primary"]["eligible"], name
+
+
+def raw(field, text, unit, labels=(), tag="stated", **kw):
+    return {"field": field, "text": text, "unit": unit, "tag": tag, "page": 1, "location": "p. 1",
+            "quote": "made-up text", "figure": None, "labels": list(labels), **kw}
+
+
+def reader_rec(i, spall, rate, labels_spall=(), labels_rate=(), material="M1", extra=()):
+    rows = [raw("material", material, ""), raw("spall_strength", spall, "GPa", labels_spall),
+            raw("strain_rate", rate, "s⁻¹", labels_rate), raw("initial_temperature", "295", "K"),
+            raw("experiment_type", "copper flyer fired from a gas gun", ""), *extra]
+    return V2.assemble(i, f"S{i}", rows, P2, LOC)
+
+
+def specs():
+    return R2.sets_of(PLAN2)
+
+
+def test_values_enter_a_set_by_tag_and_every_label():
+    rec = R2.reader_records([("PaperX", [reader_rec(0, "1.2", "1e5", labels_rate=["series value"])], {})], P2)[0]
+    s = specs()
+    assert R2.values_for(rec, s["primary"], P2)["strain_rate"][0] == pytest.approx(1e5)
+    assert "strain_rate" not in R2.values_for(rec, s["drop_series_value"], P2)
+    assert "strain_rate" not in R2.values_for(rec, s["stated_only"], P2)            # labelled: not "stated only"
+    assert R2.values_for(rec, s["stated_only"], P2)["spall_strength"][0] == pytest.approx(1.2)
+
+
+def test_dropping_a_label_lets_the_next_candidate_be_used():
+    extra = [raw("strain_rate", "3e5", "s⁻¹", ["derived"], tag="calculated")]
+    rec = R2.reader_records([("PaperX", [reader_rec(0, "1.2", "1e5", labels_rate=["series value"], extra=extra)],
+                              {})], P2)[0]
+    s = specs()
+    # primary: a per-shot value (here a derived one) over a series value (decision 2b, ahead of the source priority)
+    assert R2.values_for(rec, s["primary"], P2)["strain_rate"][0] == pytest.approx(3e5)
+    assert R2.values_for(rec, s["drop_derived"], P2)["strain_rate"][0] == pytest.approx(1e5)
+    assert "strain_rate" not in R2.values_for(rec, s["stated_only"], P2)
+
+
+def test_outside_plausible_range_enters_only_the_set_that_adds_it():
+    # 100,000 GPa: out of range, and its only reread (MPa: 100 GPa) is out of range too
+    rec = R2.reader_records([("PaperX", [reader_rec(0, "100000", "1e5")], {})], P2)[0]
+    s = specs()
+    assert "spall_strength" not in R2.values_for(rec, s["primary"], P2)
+    assert R2.values_for(rec, s["add_outside_plausible_range"], P2)["spall_strength"][0] == pytest.approx(1e5)
+
+
+def test_a_reference_value_enters_through_its_label():
+    rec = V2.assemble(0, "S0", [raw("material", "Cu", ""), raw("spall_strength", "1.2", "GPa"),
+                                raw("strain_rate", "1e5", "s⁻¹")], P2, LOC)
+    r = R2.reader_records([("PaperX", [rec], {})], P2)[0]
+    s = specs()
+    assert R2.values_for(r, s["primary"], P2)["bulk_sound_speed"][1] == V2.REFERENCE_TAG
+    assert "bulk_sound_speed" not in R2.values_for(r, s["drop_reference_value"], P2)
+
+
+def test_the_duplicate_rule():
+    a = reader_rec(0, "1.20", "1.0e5")
+    dup = reader_rec(1, "1.21", "1.01e5", ["possible duplicate"], ["possible duplicate"])
+    for v in dup.values:
+        v.labels = sorted(set(v.labels) | {"possible duplicate"})
+    other = reader_rec(2, "1.50", "5e5", ["possible duplicate"], ["possible duplicate"])
+    for v in other.values:
+        v.labels = sorted(set(v.labels) | {"possible duplicate"})
+    recs = R2.reader_records([("PaperX", [a, dup, other], {})], P2)
+    assert [r.possible_duplicate for r in recs] == [False, True, True]
+    s = specs()
+    d = R2.decide(recs, s["primary"], P2, PLAN2["duplicate_rule"]["tolerance"])
+    assert [d[r.identity][0] for r in recs] == ["eligible", R2.DUPLICATE, "eligible"]
+    d = R2.decide(recs, s["keep_possible_duplicates"], P2, 0.02)
+    assert [d[r.identity][0] for r in recs] == ["eligible", "eligible", "eligible"]
+    d = R2.decide(recs, s["drop_possible_duplicate"], P2, 0.02)
+    assert [d[r.identity][0] for r in recs] == ["eligible", "outcome_or_predictor_missing",
+                                               "outcome_or_predictor_missing"]
+
+
+def test_every_sensitivity_kind_of_plan_v2_is_known_and_the_sets_never_change_the_verdict():
+    s = specs()
+    assert set(s) == {"primary"} | {x["name"] for x in PLAN2["sensitivity"]}
+    ref = human()
+    out = R2.test(R2.reference_records(ref, P2), PLAN2, P2, "human")
+    assert "decision" in out["sets"]["primary"] and all("decision" not in v for k, v in out["sets"].items()
+                                                         if k != "primary")
+    bad = copy.deepcopy(PLAN2)
+    bad["sensitivity"].append({"name": "x", "kind": "nonsense"})
+    with pytest.raises(PL.PlanError):
+        R2.sets_of(bad)
+
+
+def test_a_possible_duplicate_needs_both_values_close_to_be_left_out():
+    a = reader_rec(0, "1.20", "1.0e5")
+    same_spall = reader_rec(1, "1.20", "3.0e5")
+    for v in same_spall.values:
+        v.labels = sorted(set(v.labels) | {"possible duplicate"})
+    recs = R2.reader_records([("PaperX", [a, same_spall], {})], P2)
+    d = R2.decide(recs, specs()["primary"], P2, 0.02)
+    assert [d[r.identity][0] for r in recs] == ["eligible", "eligible"]
