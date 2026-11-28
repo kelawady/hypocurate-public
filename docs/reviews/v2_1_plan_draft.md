@@ -1,5 +1,7 @@
 # Plan v2.1 and profile v2.1 for the spall test — LOCKED (owner, 2026-11-28)
 
+*Wording (owner, 2026-11-28): "the reference table" is JHU's table. It is not human curation: it was built from Gemini and Claude extractions, kept where the two agreed and hand-checked only where they disagreed. Earlier versions of this document called it the "human table" and its records "human records"; code names and the locked plan files keep their old wording.*
+
 Version 2026-11-28 v1, for the owner's review. Drafted by Claude Code from the owner's decisions 1-7 after development
 round 1; no model call. Files beside the locked ones (which stay as they are):
 
@@ -21,7 +23,7 @@ held-out paper was read by version 2.** The report says so wherever plan v2.1's 
 
 ## 2. What does not change
 
-- **The human-curated records:** nothing changes for them. They carry no labels, so under plan v2.1, as under plan v2,
+- **The reference-table records:** nothing changes for them. They carry no labels, so under plan v2.1, as under plan v2,
   they meet plan v1's eligibility and give plan v1's results (none of the changes below touches an unlabelled value).
 - **The claim, the model, the eligibility rules and the minimums** are those of plans v1 and v2: the claim and the
   question as tested; log10 spall strength against log10 strain rate, a baseline per material, standard errors clustered
@@ -40,7 +42,7 @@ held-out paper was read by version 2.** The report says so wherever plan v2.1's 
 | 4 | **Preference `narrower_series`:** when series values of one field disagree, the one stated for the narrower group wins; the other is `alternate` | profile: `conflict_preferences` | Decision 3 | Paper 13 states its loading rate for all samples (0.13-1.5 × 10⁶ s⁻¹) and for the thin ones (about 10⁶ s⁻¹) |
 | 5 | **Preference `not_strictly_last`:** a value labelled `not strictly the field` is used only when the field has no other candidate allowed in the set | profile: `conflict_preferences` | Decision 6 | Paper 10's model-imposed strain rate, against rates derived from its traces |
 | 6 | **Label sets act on spall strength and strain rate only** (inherited labels included); other fields use the primary set's rules; rule sets (such as `exclude_assigned_temperature`) unchanged | plan: `label_sets_scope` | Decision 5 | Plan v2's `stated_only` kept 0 records and `drop_series_value` 3, because almost every material, temperature and experiment type carries `series value` (follow-up C) |
-| 7 | **Record rule `assumed room temperature`:** when a paper states an initial temperature only for specific named shots, a shot it gives no temperature for gets 295 K, labelled `assumed room temperature` (tag "assumed", ranked below every paper value). Not when the paper describes a heated or cooled series without saying which shots belong to it (it reports a non-ambient test but no record carries a temperature outside the band). The label is in the primary set; `exclude_assigned_temperature` also drops these records (in every field). The plan's eligibility rules and the human records do not change | profile: `record_rules`, `labels`; plan: `labels_in_primary`, `exclude_assigned_temperature.also_drop_labels` | Owner, at the plan v2.1 review | Paper 27 (follow-up B4): the paper states a temperature for one shot only (FY18-30, 73 °C, in a table footnote) and nothing for the other 14, which plan v2's band rule marks "scope not confirmed"; the human table assigns them room temperature |
+| 7 | **Record rule `assumed room temperature`:** when a paper states an initial temperature only for specific named shots, a shot it gives no temperature for gets 295 K, labelled `assumed room temperature` (tag "assumed", ranked below every paper value). Not when the paper describes a heated or cooled series without saying which shots belong to it (it reports a non-ambient test but no record carries a temperature outside the band). The label is in the primary set; `exclude_assigned_temperature` also drops these records (in every field). The plan's eligibility rules and the reference-table records do not change | profile: `record_rules`, `labels`; plan: `labels_in_primary`, `exclude_assigned_temperature.also_drop_labels` | Owner, at the plan v2.1 review | Paper 27 (follow-up B4): the paper states a temperature for one shot only (FY18-30, 73 °C, in a table footnote) and nothing for the other 14, which plan v2's band rule marks "scope not confirmed"; the reference table assigns them room temperature |
 
 **Changes in code and instructions, not in the plan or the profile** (each in the register, each with tests), which
 apply to every version 2 reading, under plan v2 and v2.1 alike:
@@ -57,9 +59,9 @@ out of plan v2's sets; plan v2 is reported with that said, and with its two dege
 
 ## 4. In the report
 
-Plan v2 and plan v2.1 side by side, each with all its sets; the human-curated records under both (equal to plan v1);
+Plan v2 and plan v2.1 side by side, each with all its sets; the reference-table records under both (equal to plan v1);
 the reader's records under both, with plan v1's results beside them; the three paper groups apart; the test on all 30
-papers said to be not blind (11 of the 14 papers informative in the human records are development or diagnosed papers).
+papers said to be not blind (11 of the 14 papers informative in the reference-table records are development or diagnosed papers).
 
 ## 5. The version 2 freeze
 

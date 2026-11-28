@@ -1,5 +1,7 @@
 # Reader version 2, round 1 follow-up: fixes A, checks B, proposal C
 
+*Wording (owner, 2026-11-28): "the reference table" is JHU's table. It is not human curation: it was built from Gemini and Claude extractions, kept where the two agreed and hand-checked only where they disagreed. Earlier versions of this document called it the "human table" and its records "human records"; code names and the locked plan files keep their old wording.*
+
 Version 2026-11-28 v1, for the owner. No model call; nothing changed in response to the checks. The 14 development and
 diagnosed papers only; aggregate numbers (per-record detail under `~/hc-work/spall/`).
 
@@ -12,7 +14,7 @@ code adds later no longer hide it. Re-assembled at no cost: possible duplicates 
 the newly recognised duplicates has both values within 2% of an eligible record.
 
 **A2, material names in scoring (report only; register `v2_scoring_material_names`).** Rule: a reader's material name
-and the human table's count as the same when, lower-cased with spaces and punctuation removed, they are equal, or equal
+and the reference table's count as the same when, lower-cased with spaces and punctuation removed, they are equal, or equal
 once a leading element symbol or element name is removed from either ("AD1" and "Al-AD1"; "Mg95" and "Mg-Mg95").
 
 **A3, reference values apart (report only; register `v2_scoring_reference_apart`).** A used value that is a reference
@@ -47,7 +49,7 @@ records). Ratio derived / stated:
 (not added to the table): Co 4.529, Cu 3.927, Fe 4.595, Mg 4.440, Mo 5.033, Ni 4.523, Ag 3.176, V 5.307, Al 1100 5.234,
 Al 6061 5.266, AZ31B 4.482, 304 4.507 km/s; Nb has no ssp row (its table starts at U_p = 0.496).
 - Against the bulk sound speeds the papers print (3 materials, 4 values): c₀ closer for 3 (Al 1100, V twice), ssp for 1 (Cu).
-- Against the human table (17 material values): c₀ closer for 9, ssp for 8; each within 2% for 8. The human table's
+- Against the reference table (17 material values): c₀ closer for 9, ssp for 8; each within 2% for 8. The reference table's
   value for Paper 13's 1060, pure Al and 6061 (5,770 m/s) is 7-9% from both.
 - **Neither is consistently closer.**
 
@@ -68,10 +70,10 @@ the legend and caption:
 footnote) and nothing for the other 14. The reading recorded that one value and answered "non-ambient test: yes" with
 that quote. Plan v1's temperature rule (kept by plan v2) assigns room temperature only when a paper states none for any
 record and reports no non-ambient test, so the other 14 are "scope not confirmed". The reading did what the paper says;
-the human table assigns room temperature by decision.
+the reference table assigns room temperature by decision.
 
 **B5. Reading variance: a union of this reading and Stage A's** (records matched by label; a field missing from one
-filled from the other; a record only in Stage A's reading added). Human records with both values, gives / agree:
+filled from the other; a record only in Stage A's reading added). Reference-table records with both values, gives / agree:
 
 | | Development | Diagnosed |
 |---|---|---|
@@ -90,7 +92,7 @@ assignment, units or method ("acoustic approximation"), not statements that the 
 **B7. Paper 10: why nothing matched.**
 - Strain rate: the reader recorded the paper's model-imposed rate "10^4 s^-1" (correctly caveated). Stage A's number
   parser reads a bare power of ten followed by a unit as 10, so the value is outside the plausible range and not used.
-  Even read as 10⁴, it is not the human table's value (1.61-1.77 × 10⁵).
+  Even read as 10⁴, it is not the reference table's value (1.61-1.77 × 10⁵).
 - Spall strengths: all 8 read and stated.
 - Traces: labelled "1st H-charged" etc., the records "H-charged, 1st": the third matching step counts only tokens with
   letters and digits ("1st", which fits two records), so no match; four new records.

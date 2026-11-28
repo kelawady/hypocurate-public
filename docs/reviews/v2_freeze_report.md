@@ -1,5 +1,7 @@
 # Reader version 2: the freeze report (for the owner's approval, before the held-out read)
 
+*Wording (owner, 2026-11-28): "the reference table" is JHU's table. It is not human curation: it was built from Gemini and Claude extractions, kept where the two agreed and hand-checked only where they disagreed. Earlier versions of this document called it the "human table" and its records "human records"; code names and the locked plan files keep their old wording.*
+
 Version 2026-11-28 v2 (v1's fingerprint `8c5dc2c5573e37f4ae5d3e30ea2f38213b4a9c8ed3ef3880d77b08e0da8a46dc` before changes 5 and 6 below). Branch `reader-v2` (unpushed). **No held-out paper has been read by version 2.** After the
 owner approves this report, the fingerprint below is pinned in `tests/test_reader_v2_freeze.py` (`V2_FROZEN`); from
 then on any change to what it covers fails that test and needs the owner's decision, and the held-out runner refuses to
@@ -40,7 +42,7 @@ The pin test will hold the `version_2` value.
 | `v2_report_r2.py` | `af239df422081251700c80996a9c81faf088787ccacdde28576c36c39966143c` | The round 2 tables (plans side by side, Paper 13, B1, Paper 12, agreement, the owner's report-only tables) |
 | `v2_recombine.py`, `v2_reread.py` | `3ffc777a52203f4061a9f89ff63ef983aa749b3e81e83c2f50919377e4fbcd04`, `e30687a0c53b716c0c060f30ba42d5cae5c92586e7200d81822fda04d4e730b8` | Round 2 only (re-combination at no cost; the three re-reads) |
 
-The human tables and the 30 PDFs stay outside the repository. No container image is used by any of this, so no image
+The reference tables and the 30 PDFs stay outside the repository. No container image is used by any of this, so no image
 digest is recorded.
 
 ## 2. What version 2 is at the freeze
@@ -60,15 +62,15 @@ Every change since plan v2.1 was locked, each with tests and a register entry:
 | A derived value counts as the shot's own only when a per-shot input is a value the paper prints | owner ("printed input only") | `v2_scope_by_quote` (history) |
 
 Round 2's final results on the 14 development and diagnosed papers: `docs/reviews/v2_round2_report.md` (v3). In one
-line: plan v2.1's primary set 136 records, 11 papers, k = −0.070 ± 0.103, p = 0.74, not supported (human records
+line: plan v2.1's primary set 136 records, 11 papers, k = −0.070 ± 0.103, p = 0.74, not supported (reference-table records
 k = 0.021 ± 0.074, not supported); these 14 papers shaped the fixes, so this says nothing about unseen papers.
 
 **Known weaknesses carried into the held-out read** (none changed, reported as they are):
-1. A range is used at its midpoint; the human table used the lower end on Papers 13 and 22.
+1. A range is used at its midpoint; the reference table used the lower end on Papers 13 and 22.
 2. A paper that prints only a longitudinal sound speed for an alloy without a Marsh entry gets no rate from its traces
    (Paper 10).
 3. Trace-derived strain rates: the steepest-slope check rests on two papers (Paper 27 agrees, Paper 15 about 40% low).
-4. Figure records (possible duplicates) carry many values the human table has no counterpart for (core precision 0.58
+4. Figure records (possible duplicates) carry many values the reference table has no counterpart for (core precision 0.58
    and 0.36 with them, 0.71 and 0.73 without).
 5. Plan v2 (locked) is degenerate on two-reading records (2 papers eligible): its label rules act on every field.
 

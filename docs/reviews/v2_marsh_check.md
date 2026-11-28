@@ -1,5 +1,7 @@
 # Reader version 2: the Marsh reference table and its check (decision 4)
 
+*Wording (owner, 2026-11-28): "the reference table" is JHU's table. It is not human curation: it was built from Gemini and Claude extractions, kept where the two agreed and hand-checked only where they disagreed. Earlier versions of this document called it the "human table" and its records "human records"; code names and the locked plan files keep their old wording.*
+
 Version 2026-11-28 v1, for the owner. No model call. The scan stays outside the repository
 (`~/hc-work/spall/reference/marsh1980/lasl_shock.pdf`, SHA-256 `3e6efa19…`); only values and citations are in
 `hypocurate/profiles/spall_strength_v2.reference.json`.
@@ -7,7 +9,7 @@ Version 2026-11-28 v1, for the owner. No model call. The scan stays outside the 
 ## 1. What was transcribed
 
 S. P. Marsh (ed.), *LASL Shock Hugoniot Data*, University of California Press, 1980, ISBN 0-520-04008-2. For each
-material in the human table that Marsh covers **under the same name** (an element to its element entry, an alloy to the
+material in the reference table that Marsh covers **under the same name** (an element to its element entry, an alloy to the
 entry naming that alloy), two values per material: the density (the header's "Average ρ₀", g/cm³) and c₀, the intercept
 of the fit "U_s = c₀ + s·U_p" printed on the U_s–U_p plot (km/s). Each value records Marsh's name, the value as printed,
 the unit and the printed page. Every value was read from the page image at 300 dpi; the densities also match the scan's
@@ -27,7 +29,7 @@ every page used: each page's header names the material).
 | VANADIUM | 152 | 6.099 | 5.07 | V |
 | ALUMINUM, 1100 | 165 | 2.712 | 5.38 | Al-1100-O |
 | ALUMINUM, 6061 | 182 | 2.703 | 5.35 | Al-6061 |
-| MAGNESIUM, AZ31B | 208 | 1.776 | 4.57 | AZ31B (Paper 7; the human table writes "Mg") |
+| MAGNESIUM, AZ31B | 208 | 1.776 | 4.57 | AZ31B (Paper 7; the reference table writes "Mg") |
 | STEEL, 304 | 212 | 7.890 | 4.58 | 304 SS |
 
 - **Iron:** Marsh prints no linear fit for iron (its phase transition), so iron has a density and no c₀.

@@ -1,5 +1,7 @@
 # Plan v2 for the spall test — LOCKED (owner, 2026-11-28)
 
+*Wording (owner, 2026-11-28): "the reference table" is JHU's table. It is not human curation: it was built from Gemini and Claude extractions, kept where the two agreed and hand-checked only where they disagreed. Earlier versions of this document called it the "human table" and its records "human records"; code names and the locked plan files keep their old wording.*
+
 **Locked:** `hypocurate/offline/plans/spall_strength_v2.json`, plan format 2, SHA-256
 `16c24bbd30661cd3636d0d212b3b83b9d1bc261b794a1962d0e8f28b67f0a786`, pinned by
 `tests/test_offline_plan.py::test_the_locked_spall_plan_v2_is_unchanged` and the register (`spall_plan_v2`), before any
@@ -7,7 +9,7 @@ version 2 reading. It records profile `spall_strength_v2` (format 2), fingerprin
 `49d739466403…` (`hypocurate/profiles/spall_strength_v2.json`), which holds the owner's decisions 2-5; the Marsh table
 and the reading instructions are companion files outside that fingerprint.
 
-Version 2026-11-28 v2: **approved by the owner with two edits** (duplicates; inherited labels) and one statement (human-curated records). Drafted by Claude Code from the owner's decisions of 2026-11-28 (`v2_reader_plan.md`,
+Version 2026-11-28 v2: **approved by the owner with two edits** (duplicates; inherited labels) and one statement (reference-table records). Drafted by Claude Code from the owner's decisions of 2026-11-28 (`v2_reader_plan.md`,
 `v2_claude_md_drafts.md`, `v2_profile_decisions.md`); no model call. Plan v1 (`94b4ecc6…`) and its results stay as
 they are. Plan v2 is locked, and its fingerprint pinned, before the first version 2 reading of any paper.
 
@@ -25,9 +27,9 @@ they are. Plan v2 is locked, and its fingerprint pinned, before the first versio
 - **The minimums (decision 5, kept on review):** 30 records, 5 materials, 10 informative papers, 10 residual degrees of
   freedom; the fixed-minimum option. Reviewed after plan v1's results were known; none computed from them.
 - **Calibration:** as plan v1.
-- **The four runs:** the reader's records and the human-curated records, each under the plan and without it, each
+- **The four runs:** the reader's records and the reference-table records, each under the plan and without it, each
   tested on its own and never pooled; plan v1's results shown beside them.
-- **The human-curated records carry no labels** (owner). Their plan v2 runs therefore use plan v1's eligibility and
+- **The reference-table records carry no labels** (owner). Their plan v2 runs therefore use plan v1's eligibility and
   are expected to equal the plan v1 results; they are reported, and the report says so.
 
 ## 2. What is new: labels
@@ -76,11 +78,11 @@ same paper and material already has the same spall strength and strain rate with
 
 ## 4. Which claim rests on which papers (owner, decision 5)
 
-- **The test runs on all 30 papers.** Of the 14 papers informative in the human records, 11 are development or
+- **The test runs on all 30 papers.** Of the 14 papers informative in the reference-table records, 11 are development or
   diagnosed papers (3, 15, 22, 27, 28; 10, 11, 12, 13, 17, 25) and 3 are held out (14, 23, 24). **The test on the
   reader's records is therefore not a blind result**, and the report says so wherever it appears.
 - **The 16 held-out papers measure reading accuracy and completeness on unseen papers**: precision, recall, accuracy by
-  label (values and agreement with the human table), and records with both values, against the human table.
+  label (values and agreement with the reference table), and records with both values, against the reference table.
 - **The 14 development and diagnosed papers** show what the fixes recover where they were designed; expected by
   construction.
 
@@ -91,7 +93,7 @@ same paper and material already has the same spall strength and strain rate with
   unloading slope.
 - **Spall strength:** the acoustic form preferred where a paper states two methods; non-acoustic values labelled with
   their method and counted in the report.
-- **Not copied from the human table:** no spall strength for a shot the paper says did not spall; no value copied
+- **Not copied from the reference table:** no spall strength for a shot the paper says did not spall; no value copied
   from another shot.
 
 ## 6. Before the lock

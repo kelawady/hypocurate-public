@@ -1,10 +1,12 @@
 # What each paper's strain rate is: a new analysis beside the held-out report
 
+*Wording (owner, 2026-11-28): "the reference table" is JHU's table. It is not human curation: it was built from Gemini and Claude extractions, kept where the two agreed and hand-checked only where they disagreed. Earlier versions of this document called it the "human table" and its records "human records"; code names and the locked plan files keep their old wording.*
+
 Version 2026-11-28 v1. Branch `reader-v2` (unpushed). **This is a new analysis, made after every result was known.**
 The classification below was made by the builder (Claude, in this session), reading the saved paper texts after the
 held-out read, the held-out report and the owner's finding were all in hand. It is not blind and was not fixed in
 advance. It does not replace any earlier number: the held-out report (`v2_heldout_report.md`) stands as it is. No model
-call was made. Nothing in the frozen reader (`d0bbac37…`), the profiles or the plans changed. Aggregates only; the human
+call was made. Nothing in the frozen reader (`d0bbac37…`), the profiles or the plans changed. Aggregates only; the reference
 tables and the 30 PDFs stay outside the repository.
 
 ## 1. The owner's finding (checked by digitizing the papers' figures with WebPlotDigitizer)
@@ -13,7 +15,8 @@ The reference table's "Strain Rate" column mixes quantities:
 - **Paper 2:** its values are Fig. 7's, "the strain rate at the midpoint of the plastic wave" (compression), not the
   tensile rate.
 - **Paper 12:** its values are above the whole range of the paper's own tensile strain rates (Fig. 5c, 2.3e5 to 4.2e5);
-  they are the compressive rates of Fig. 4c. Digitized tensile rates for the undeformed shots: 2.90e5, 3.52e5, 4.07e5.
+  they are the compressive rates of Fig. 4c. Digitized tensile rates for the undeformed shots: 2.90e5, 3.52e5, 4.07e5, assigned to the 300, 470 and
+  610 m/s shots in rising order by assumption (the figure does not label them; owner, 2026-11-28).
 - **Paper 10:** its values equal impact velocity times about 322 per metre, the paper's model formula for an imposed
   rate.
 - **Paper 1:** the paper reports plastic strain rates in the compression wave.
@@ -21,9 +24,9 @@ The reference table's "Strain Rate" column mixes quantities:
 The paper texts below agree with each point. (The owner's digitized Paper 12 values are not used anywhere in this
 analysis.)
 
-## 2. What the paper says the human table's strain rate is
+## 2. What the paper says the reference table's strain rate is
 
-Every human-table record with a strain rate, in all 30 papers: 214 records in 16 papers (the other 14 papers have
+Every reference-table record with a strain rate, in all 30 papers: 214 records in 16 papers (the other 14 papers have
 none). In each paper all its records' rates are the same kind of quantity, so the class is given per paper, with the
 paper's own words (the saved pymupdf text, the reader's own extraction; page in brackets).
 
@@ -59,7 +62,7 @@ Two judgement calls, for the owner:
 - (a) **Paper 11** calls the value "initial damage rate", but its formula is the unloading slope over twice the bulk
   sound speed, so it is classed as tensile or unloading.
 - (b) **Paper 13**'s quantity comes from the unloading wave and the paper calls it "an estimate of the tensile loading
-  rate". The paper also writes [p8] "We do not interpret the normalized deceleration as strain rate", and the human
+  rate". The paper also writes [p8] "We do not interpret the normalized deceleration as strain rate", and the reference-table
   values are the ends of a paper-wide range ("about (0.13–1.5)×10^6 s−1"), not per-shot values. It is classed as
   tensile or unloading. **Variant B** below treats it as unclear and removes it.
 
@@ -100,14 +103,14 @@ Every other candidate is tensile or unloading. That includes:
 
 ## 4. The test on all 30 papers, with only tensile or unloading rates
 
-The human records are the same under plans v1, v2 and v2.1 (as in the held-out report), so one row gives all three.
+The reference-table records are the same under plans v1, v2 and v2.1 (as in the held-out report), so one row gives all three.
 Each "±" is one cluster-robust standard error.
 
 | Records | Rates kept | Plan | Eligible | Papers | Materials | k | p | Outcome |
 |---|---|---|---|---|---|---|---|---|
-| Human | all (held-out report) | v1 = v2 = v2.1 | 157 | 14 | 19 | 0.059 ± 0.072 | 0.21 | not supported |
-| Human | **tensile or unloading** | v1 = v2 = v2.1 | **139** | **12** | **17** | **0.058 ± 0.081** | **0.24** | not supported |
-| Human | tensile, Paper 13 unclear (B) | v1 = v2 = v2.1 | 110 | 11 | 14 | 0.032 ± 0.097 | 0.38 | not supported |
+| Reference table | all (held-out report) | v1 = v2 = v2.1 | 157 | 14 | 19 | 0.059 ± 0.072 | 0.21 | not supported |
+| Reference table | **tensile or unloading** | v1 = v2 = v2.1 | **139** | **12** | **17** | **0.058 ± 0.081** | **0.24** | not supported |
+| Reference table | tensile, Paper 13 unclear (B) | v1 = v2 = v2.1 | 110 | 11 | 14 | 0.032 ± 0.097 | 0.38 | not supported |
 | Version 2 | all (held-out report) | v2.1 | 178 | 17 | 21 | −0.037 ± 0.122 | 0.62 | not supported |
 | Version 2 | **compressive and model removed** | v2.1 | **170** | **17** | **21** | **−0.037 ± 0.122** | **0.62** | not supported |
 | Version 2 | the same, Paper 13 unclear (B) | v2.1 | 141 | 16 | 17 | −0.048 ± 0.133 | 0.64 | not supported |
@@ -118,14 +121,14 @@ Each "±" is one cluster-robust standard error.
 What the removal changes:
 - **Version 2:** the primary set loses Paper 10's 8 records only. Each of them had the same model rate, so they carried
   no slope information, and k, its standard error and p are unchanged.
-- **Human records:** the primary set loses Paper 10 and Paper 12. Paper 12 carried 0.106 of the slope information, and
+- **Reference-table records:** the primary set loses Paper 10 and Paper 12. Paper 12 carried 0.106 of the slope information, and
   removing it leaves k almost unchanged and widens the standard error.
 
 **Sensitivity sets.** All are in `~/hc-work/spall/reads/sr_class/report.json`; the main ones:
 
-| Set | Human, tensile | Human, tensile (B) | Version 2 (v2.1), tensile | Version 2 (v2.1), tensile (B) |
+| Set | Reference table, tensile | Reference table, tensile (B) | Version 2 (v2.1), tensile | Version 2 (v2.1), tensile (B) |
 |---|---|---|---|---|
-| drop explosively driven (= without the most influential paper, Paper 22, for the human records) | 121 rec, 11 papers, 0.162 ± 0.030, p 0.0001 | 92, 10, 0.187 ± 0.038, p 0.0004 | 146, 16, 0.067 ± 0.136, p 0.31 | 117, 15, 0.069 ± 0.161, p 0.34 |
+| drop explosively driven (= without the most influential paper, Paper 22, for the reference-table records) | 121 rec, 11 papers, 0.162 ± 0.030, p 0.0001 | 92, 10, 0.187 ± 0.038, p 0.0004 | 146, 16, 0.067 ± 0.136, p 0.31 | 117, 15, 0.069 ± 0.161, p 0.34 |
 | widen band to 600 K | 144, 12, 0.059 ± 0.079, p 0.24 | 115, 11, 0.032 ± 0.095, p 0.37 | 175, 17, −0.036 ± 0.119, p 0.62 | 146, 16, −0.046 ± 0.130, p 0.64 |
 | drop series value | — | — | 98, 12, 0.053 ± 0.136, p 0.35 | 97, 12, 0.053 ± 0.136, p 0.35 |
 | drop derived | — | — | 145, 12, 0.020 ± 0.132, p 0.44 | 116, 11, 0.015 ± 0.130, p 0.46 |
@@ -133,23 +136,23 @@ What the removal changes:
 | drop readings disagree | — | — | 133, 15, −0.115 ± 0.118, p 0.83 | 132, 15, −0.115 ± 0.118, p 0.83 |
 | add average slope | — | — | 183, 20, −0.016 ± 0.120, p 0.55 | 154, 19, −0.024 ± 0.131, p 0.57 |
 
-The human records' other sets (add figure by eye, stated only, exclude assigned temperature) equal their primary.
+The reference-table records' other sets (add figure by eye, stated only, exclude assigned temperature) equal their primary.
 
 **Share of the slope information** (primary set):
-- **Human records, tensile only:**
+- **Reference-table records, tensile only:**
 
   | Paper | 22 | 13 | 23 | 24 | 27 | 28 | 11 | 15 | 25 | 17 | 3 | 14 |
   |---|---|---|---|---|---|---|---|---|---|---|---|---|
   | Share | 0.393 | 0.271 | 0.177 | 0.076 | 0.021 | 0.019 | 0.015 | 0.014 | 0.007 | 0.004 | 0.001 | 0.001 |
 
-- **Human records, variant B:** Paper 22 0.539, Paper 23 0.243, Paper 24 0.104.
+- **Reference-table records, variant B:** Paper 22 0.539, Paper 23 0.243, Paper 24 0.104.
 - **Version 2:** unchanged from the held-out report (Paper 22 0.389, Paper 23 0.239, Paper 24 0.103, Paper 13 0.097, …).
 
 ## 5. What this does not do
 
 - **Version 2 is not re-read or re-assembled.** A rate the paper prints but version 2 did not take is not added. This
   includes the owner's digitized Paper 12 tensile rates.
-- **The human table is not corrected.** Its non-tensile rates are only left out of this analysis.
+- **The reference table is not corrected.** Its non-tensile rates are only left out of this analysis.
 - **The sufficiency outcomes and verdicts of the held-out report are unchanged.** This is a sensitivity analysis made
   after the fact.
 - **The rule for the site's reader goes on the Stage B list** (item 21 of `docs/sprint2/post_pilot_list.md`): the spall

@@ -74,3 +74,15 @@ Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
     The reference table's strain-rate column mixes these (Papers 1, 2 and 12 compressive or plastic-wave, Paper 10 a
     model rate; `docs/reviews/v2_strain_rate_classes.md`), and version 2 used compressive figure points (Paper 1) and a
     model rate (Paper 10) as strain rates.
+22. **Rename the trace slope's "steepest" label** (owner, 2026-11-28, after the slope diagnosis): version 2 records
+    "pixel measurement, steepest", but Stage A's `traces.features` fits one least-squares line over the middle 60% of
+    the drop from peak to pull-back minimum (20% to 80%). The label must say what the value is.
+23. **Convert a bulk sound speed printed in km/s** (owner, 2026-11-28): on Paper 24 version 2 kept "4.58 km s^-1" as
+    4.58 with "unit unverified" (and "outside plausible range"), so no strain rate was derived from its traces.
+24. **A strain rate from a trace is an estimate** (owner, 2026-11-28): recorded with two measurements, the overall
+    fit and the steepest-window slope, shown as a low-to-high range, labelled unverified, and kept out of the primary
+    set. A paper's own printed or plotted tensile rate is always preferred. (No single slope rule reproduces the
+    papers: a steepest window fixed on Paper 14 closes the gap on Papers 12 and 14 and part of 15 but overshoots
+    Papers 24 and 27 by up to 47%.)
+25. **Matching figure points, panels and insets to shots** (owner, 2026-11-28): Paper 3 Fig. 6, Paper 18 Fig. 4c,
+    Paper 8's inset.

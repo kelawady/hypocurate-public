@@ -1,5 +1,7 @@
 # Reader version 2: the plan (for the owner's approval; no code before it)
 
+*Wording (owner, 2026-11-28): "the reference table" is JHU's table. It is not human curation: it was built from Gemini and Claude extractions, kept where the two agreed and hand-checked only where they disagreed. Earlier versions of this document called it the "human table" and its records "human records"; code names and the locked plan files keep their old wording.*
+
 Version 2026-11-28 v2: **approved by the owner with five changes** (section 0). Branch `reader-v2` from `main` (`838c641`). Principle (owner): collect what a careful human
 curator collects; **label, don't discard**. Stage A's numbers, plan v1 and its results stay reported as they are.
 Version 2 is reported beside them, never mixed with them, and **its fixes followed the Stage A diagnosis** (gap analysis,
@@ -7,7 +9,7 @@ sections 2-8), which looked at 14 of the 30 papers; this will be said plainly wh
 
 ## 0. The owner's approval and changes (2026-11-28)
 
-1. **Accuracy by label:** for each label, how many values and how many agree with the human table, on each of the three
+1. **Accuracy by label:** for each label, how many values and how many agree with the reference table, on each of the three
    paper groups.
 2. **Fix 5, figure points:** before a point becomes a new record, it is matched to an existing record by anything the
    paper prints (shot label, impact velocity, thickness, temperature). A matched point completes that record, labelled
@@ -16,19 +18,19 @@ sections 2-8), which looked at 14 of the 30 papers; this will be said plainly wh
    primary set, with the sensitivity set that drops it. Only the label rules and the minimums are open.
 4. **Minimums:** options laid out, but not a power-based one computed from plan v1's results. The report says the
    minimums were reviewed after plan v1's results were known.
-5. **The test four ways again under plan v2** (reader and human records, each with and without the plan), with plan v1's
+5. **The test four ways again under plan v2** (reader and reference-table records, each with and without the plan), with plan v1's
    results beside them.
 
 6. **(Owner, 2026-11-28, later.)** In the accuracy-by-label table, `range midpoint` disagreements are shown apart
-   from other disagreements, with what the human table used (the lower end of the range, in Papers 22 and 13).
+   from other disagreements, with what the reference table used (the lower end of the range, in Papers 22 and 13).
 
 7. **(Owner, 2026-11-28, decision 3 after round 1.)** The report shows Paper 13's strain rates under `range midpoint`
-   and `not strictly the field`, says what the human table used (the lower end for thick samples, 10^6 for thin), and
+   and `not strictly the field`, says what the reference table used (the lower end for thick samples, 10^6 for thin), and
    gives Paper 13's share of the slope information.
 
 8. **(Owner, 2026-11-28, decision 4 after round 1.)** The report prints the B1 validation table per paper as it is and
    says plainly that the steepest-slope check rests on two papers: Paper 27, where it agrees, and Paper 15, where it
-   is about 40% low. It says which method gave Paper 12's values 2-9 times below the human table's: in round 1, the
+   is about 40% low. It says which method gave Paper 12's values 2-9 times below the reference table's: in round 1, the
    steepest measured slope for VA0-300 (1.9 times below) and VA0-470 (3.6), the average slope for VA0-610 (8.7).
 
 9. **(Owner, 2026-11-28, decision 5 after round 1.)** Plan v2 is still reported as locked, with its two degenerate
@@ -55,7 +57,7 @@ without the owner's go.
 
 ## 2. The fixes, in order of records recovered
 
-"Records recovered" counts human-curated records with both a spall strength and a strain rate that version 2 would
+"Records recovered" counts reference-table records with both a spall strength and a strain rate that version 2 would
 give both values to, on the 14 development and diagnosed papers (gap analysis sections 2, 7 and 8). These are expected
 by construction (the fixes were designed on these papers); the held-out 16 will show what they are worth elsewhere.
 
@@ -69,11 +71,11 @@ by construction (the fixes were designed on these papers); the held-out 16 will 
 | 6 | **Reference constants** | A cited table of density, sound speeds and melting point for pure metals and common alloys, used only when the paper gives none | `reference value` (scored separately) | 0 records with both values directly; makes #4's formula possible where a paper prints a pullback but no constants (count UNVERIFIED until the table exists) | — |
 | 7 | **Stage A bugs** | `fit_axis` refuses an axis whose labels all snap to one position (5 crashes); a series on an uncalibrated right axis is not read on the left (Paper 25 Fig. 8) | — | 0 records with both values (removes 10 wrong spall strengths on Paper 25 and lets 5 figures be read) | — |
 
-**Total expected on the 14 papers:** about 73-90 more human-curated records with both values (29 + 29 + 15 + 0-17),
+**Total expected on the 14 papers:** about 73-90 more reference-table records with both values (29 + 29 + 15 + 0-17),
 and the reader's informative papers rising from 7 to about 12-14 of the 30, if those papers' records pass plan v2's
 other rules (UNVERIFIED until the plan is locked and run).
 
-**Not copied from the human table (owner):** no spall strength for a shot the paper says did not spall (Paper 27's
+**Not copied from the reference table (owner):** no spall strength for a shot the paper says did not spall (Paper 27's
 three "no spall" shots); no value copied from another shot (Paper 22's Al-t-27).
 
 ## 3. The labels
@@ -105,8 +107,8 @@ among candidates by the profile's order; labels never decide a value, they trave
    cost; model calls only for #2, the reader's power-of-ten reading, and figures by eye.
 3. **Freeze** (fingerprints pinned in tests), with the owner's approval of a freeze report.
 4. The **16 held-out papers read once** by the frozen version 2. Failures recorded, not fixed and re-read.
-5. **Report:** accuracy by label (values and agreement with the human table, per group); the test four ways under plan
-   v2 (reader and human records, each with and without the plan) beside plan v1's results; version 2 beside Stage A,
+5. **Report:** accuracy by label (values and agreement with the reference table, per group); the test four ways under plan
+   v2 (reader and reference-table records, each with and without the plan) beside plan v1's results; version 2 beside Stage A,
    for the three groups separately (8 development, 6 diagnosed, 16 held-out),
    scored the same way, with plan v1 and plan v2 results side by side; stated plainly that the fixes followed the
    diagnosis of 14 papers.

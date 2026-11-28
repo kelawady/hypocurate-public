@@ -1,5 +1,7 @@
 # Reader version 2: the held-out read and the test on all 30 papers
 
+*Wording (owner, 2026-11-28): "the reference table" is JHU's table. It is not human curation: it was built from Gemini and Claude extractions, kept where the two agreed and hand-checked only where they disagreed. Earlier versions of this document called it the "human table" and its records "human records"; code names and the locked plan files keep their old wording.*
+
 Version 2026-11-28 v1, for the owner, before the packet. Aggregate numbers only (per-record detail stays under
 `~/hc-work/spall/reads/v2_ho/` and `v2_r2v4/`).
 
@@ -26,18 +28,18 @@ held-out papers say how version 2 reads papers it was not developed on.
 No stop was reached; no request failed; no reading was truncated. Ledger: $114.00 of $150 ($36.00 left). Version 2 in
 all (development rounds 1 and 2 and this read): $11.62 + $17.93 + $16.59 = $46.14.
 
-## 2. Human records with both values that the reader gives both to / agree (2%)
+## 2. Reference-table records with both values that the reader gives both to / agree (2%)
 
-| Group | Human with both | Stage A | Version 2 |
+| Group | Reference table with both | Stage A | Version 2 |
 |---|---|---|---|
 | Development (8) | 69 | 38 / 37 | 64 / 49 |
 | Diagnosed (6) | 75 | 0 / 0 | 69 / 33 |
 | **Held out (16)** | **54** | **38 / 31** | **39 / 31** |
 
 **On the held-out papers version 2 gives both values to one record more than Stage A and agrees on the same 31.** Per
-held-out paper (human with both: Stage A given/agree → version 2 given/agree): P14 5: 5/5 → 5/5; P23 12: 12/12 →
-12/12; P24 15: 15/14 → 15/14; P2 18: 6/0 → 6/0; P1 4: 0/0 → 1/0; the other 11 held-out papers have no human record with
-both values. Paper 2's 6 disagree on the strain rate: the human table has about 1.1-1.2×10^6 s⁻¹; version 2 uses rates
+held-out paper (reference table with both: Stage A given/agree → version 2 given/agree): P14 5: 5/5 → 5/5; P23 12: 12/12 →
+12/12; P24 15: 15/14 → 15/14; P2 18: 6/0 → 6/0; P1 4: 0/0 → 1/0; the other 11 held-out papers have no reference-table record with
+both values. Paper 2's 6 disagree on the strain rate: the reference table has about 1.1-1.2×10^6 s⁻¹; version 2 uses rates
 derived from the traces (3.6-14×10^4, several by the average slope) or the paper's "about 10^5" labelled `not strictly
 the field`.
 
@@ -111,15 +113,15 @@ On the held-out papers no value used carried `reference value` (no reference val
 2. **Paper 6: 4 records unpaired** ("~375 m/s in-situ spall" against "~375 m/s spall experiment (Fig. 1, blue)": the
    words "in", "situ" are not in the other label). Those shots are in the records twice.
 3. **Paper 26: 2 records unpaired** (the second reading gave 4 records, the first 2).
-4. **Paper 2's strain rates** disagree with the human table on all 6 records with both (section 2).
+4. **Paper 2's strain rates** disagree with the reference table on all 6 records with both (section 2).
 5. **Extra values** on figure records and on Paper 29 (section 3).
 
 ## 6. The test on all 30 papers
 
-**The reader's test is not blind:** 11 of the 14 papers informative in the human records are development or diagnosed
+**The reader's test is not blind:** 11 of the 14 papers informative in the reference-table records are development or diagnosed
 papers, which version 2's fixes followed; **plan v2.1 was written after round 1's results on the 14 papers were
-known**. Plan v1 applies to Stage A's reader records (its own reader) and the human records; plans v2 and v2.1 to
-version 2's records and the human records (the human records carry no labels, so plans v1, v2 and v2.1 give them the
+known**. Plan v1 applies to Stage A's reader records (its own reader) and the reference-table records; plans v2 and v2.1 to
+version 2's records and the reference-table records (the reference-table records carry no labels, so plans v1, v2 and v2.1 give them the
 same result). Each line: eligible records, papers, materials, k ± SE, p (one-sided, k > 0). A set without SE or p is
 below the plan's minimums or fails inference: coefficient only.
 
@@ -128,10 +130,10 @@ below the plan's minimums or fails inference: coefficient only.
 | Records | Plan v1 | Plan v2 | Plan v2.1 |
 |---|---|---|---|
 | Reader (Stage A under v1; version 2 under v2, v2.1) | 62, 7, 7: **insufficient** | 16, 3, 3: **insufficient** | 178, 17, 21: k = **−0.037 ± 0.122, p = 0.62, not supported** |
-| Human | 157, 14, 19: k = 0.059 ± 0.072, p = 0.21, not supported | the same | the same |
+| Reference table | 157, 14, 19: k = 0.059 ± 0.072, p = 0.21, not supported | the same | the same |
 
 **Without the plan** (descriptive, not the plan's test): Stage A's reader records 81 with both values, 8 papers,
-k = 0.074 ± 0.080; version 2's 297 with both, 276 used, 23 papers, k = 0.014 ± 0.056; human 198, 16 papers,
+k = 0.074 ± 0.080; version 2's 297 with both, 276 used, 23 papers, k = 0.014 ± 0.056; reference table 198, 16 papers,
 k = 0.009 ± 0.070.
 
 **Every set, reader records:**
@@ -163,7 +165,7 @@ conflict, acoustic spall only) are left out of the table. Plan v2.1's primary se
 604 a value missing, 33 outside the band, 17 possible duplicates of a material with its own records, 7 scope not
 confirmed, 2 loading category.
 
-**Every set, human records** (plans v1, v2 and v2.1 alike): every set equals the primary set (157, 14, 19, k = 0.059 ±
+**Every set, reference-table records** (plans v1, v2 and v2.1 alike): every set equals the primary set (157, 14, 19, k = 0.059 ±
 0.072, p = 0.21) except **without explosively driven tests, the same as without Paper 22: 139, 13, 17, k = 0.146 ±
 0.029, p = 0.0001**, and widen the band to 600 K: 163, 15, 20, k = 0.060 ± 0.071, p = 0.21.
 
@@ -178,19 +180,19 @@ its sets `stated_only` and `drop_series_value` keep no record.
 | Stage A, plan v1 (insufficient) | P22 0.42, P23 0.36, P24 0.15, P28 0.04, P15 0.03, P3 0.00, P14 0.00 |
 | Version 2, plan v2 (insufficient) | P28 0.71, P3 0.29, P30 0.00 |
 | Version 2, plan v2.1 | P22 0.39, **P23 0.24**, **P24 0.10**, P13 0.10, **P1 0.04**, P27 0.03, P28 0.03, P11 0.02, P15 0.02, **P29 0.01**, P3 0.01, P25 0.01, P17 0.01, **P14 0.00**, P7 0.00, P12 0.00, **P30 0.00** |
-| Human (all plans) | P22 0.35, P13 0.24, **P23 0.16**, P12 0.11, **P24 0.07**, P27 0.02, P28 0.02, P11 0.01, P15 0.01, P25 0.01, P17 0.00, P3 0.00, **P14 0.00**, P10 0.00 |
+| Reference table (all plans) | P22 0.35, P13 0.24, **P23 0.16**, P12 0.11, **P24 0.07**, P27 0.02, P28 0.02, P11 0.01, P15 0.01, P25 0.01, P17 0.00, P3 0.00, **P14 0.00**, P10 0.00 |
 
 (Held-out papers in bold.) Under plan v2.1, held-out papers carry 0.39 of version 2's slope information and 0.23 of the
-human records'.
+reference-table records'.
 
 ## 7. In short
 
-- On the held-out papers version 2 reads the human records with both values no better than Stage A (39 / 31 against
+- On the held-out papers version 2 reads the reference-table records with both values no better than Stage A (39 / 31 against
   38 / 31): the gains on the development and diagnosed papers came from fixes designed on them.
-- It adds many values the human table has no counterpart for, mostly on records made from figure points.
+- It adds many values the reference table has no counterpart for, mostly on records made from figure points.
 - Three held-out papers have records the two readings did not pair (Papers 5, 6, 26), so those shots are in the records
   twice.
 - The test on all 30 papers: version 2's records under plan v2.1, 178 records, 17 papers, k = −0.037 ± 0.122, not
-  supported; the human records, k = 0.059 ± 0.072, not supported; neither blind for the reader.
+  supported; the reference-table records, k = 0.059 ± 0.072, not supported; neither blind for the reader.
 
 All outcomes are stated for the sources searched.

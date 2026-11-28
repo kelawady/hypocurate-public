@@ -1,5 +1,7 @@
 # Reader version 2: development round 2 (confirmation round), report
 
+*Wording (owner, 2026-11-28): "the reference table" is JHU's table. It is not human curation: it was built from Gemini and Claude extractions, kept where the two agreed and hand-checked only where they disagreed. Earlier versions of this document called it the "human table" and its records "human records"; code names and the locked plan files keep their old wording.*
+
 Version 2026-11-28 v4, for the owner. The 14 development and diagnosed papers only; **no held-out paper read**. Aggregate
 numbers only (per-record detail stays under `~/hc-work/spall/reads/`: `v2_r2/` as run; `v2_r2fix/`, `v2_r2pair/`,
 `v2_r2final/`, `v2_r2scope/`, `v2_r2scopeB/` intermediate; **`v2_r2v4/`, the final version reported here**). **The fixes followed the Stage A diagnosis of these
@@ -97,15 +99,15 @@ rate (about 1.1×10^5 s^-1) is kept over the trace-derived rates, and **Paper 27
 Round 1's column is round 1's readings re-assembled after fix A1 and the Paper 12 axis fix, under profile v2. Round 2's
 is final (as run in brackets where it differs).
 
-**Human records with both values that the reader gives both to / agree (2%):**
+**Reference-table records with both values that the reader gives both to / agree (2%):**
 
-| Group | Human with both | Stage A | Round 1 | Round 2 |
+| Group | Reference table with both | Stage A | Round 1 | Round 2 |
 |---|---|---|---|---|
 | Development (8) | 69 | 38 / 37 | 66 / 46 | **64 / 49** (as run 65 / 46) |
 | Diagnosed (6) | 75 | 0 / 0 | 29 / 25 | **69 / 33** (as run 46 / 33) |
 
 Per paper, round 1 → round 2: development P3 3/3 → 3/3; P15 6/6 → 6/6; P22 35/20 → 33/18; **P27 15/10 → 15/15**
-(section 3); P28 7/7 → 7/7 (P7, P16, P18: no human record with both). Diagnosed P10 0 → 8/0; P11 0 → 4/4; P12 3/0 →
+(section 3); P28 7/7 → 7/7 (P7, P16, P18: no reference-table record with both). Diagnosed P10 0 → 8/0; P11 0 → 4/4; P12 3/0 →
 3/0; P13 1/0 → 29/4; P17 13/13 → 13/13; P25 12/12 → 12/12.
 
 **Core precision / recall (Stage A's scorer; reference values apart in brackets):**
@@ -138,7 +140,7 @@ carried to the figure records of their material.
 | series value | 865 / 793 | 576 / 506 |
 | derived | 255 / 217 | 58 / 27 |
 | not strictly the field | — | 42 / 8 |
-| range midpoint | 39 / 9 (disagree: 12 human used the lower end, 18 the upper) | 27 / 3 (24 human used the lower end) |
+| range midpoint | 39 / 9 (disagree: 12 reference table used the lower end, 18 the upper) | 27 / 3 (24 reference table used the lower end) |
 | readings disagree | 58 / 49 | 49 / 22 |
 | assumed room temperature | 22 / 22 | — |
 | reference value | 68 / 0 | 23 / 0 |
@@ -161,8 +163,8 @@ carried to the figure records of their material.
 | derived | 255: 217 / 250 / 251 | 58: 27 / 40 / 40 |
 | reference value | 68: 0 / 66 / 67 | 23: 0 / 6 / 16 |
 
-Reference values (Marsh's constants) agree with the human table within 5% almost always on development papers (the
-human table's sound speeds differ from Marsh's c₀ by 2-4%, follow-up section 4), less often on diagnosed ones.
+Reference values (Marsh's constants) agree with the reference table within 5% almost always on development papers (the
+reference table's sound speeds differ from Marsh's c₀ by 2-4%, follow-up section 4), less often on diagnosed ones.
 
 ## 5. Plan v2 and plan v2.1 side by side (round 2's final records; 14 papers only)
 
@@ -201,17 +203,17 @@ conflict) equal the primary set under both plans.
 - **Plan v2.1, primary set:** reasons out of 351 records: 176 a value missing, 28 outside the band, 9 possible
   duplicates of a material with its own records, 2 loading category; none "scope not confirmed".
 - **Without explosively driven tests (the same set as without Paper 22), k = 0.165 ± 0.086, p = 0.044**: below 0.05 in
-  a sensitivity set; the plan's verdict comes from the primary set only. The human records show the same pattern
+  a sensitivity set; the plan's verdict comes from the primary set only. The reference-table records show the same pattern
   (below).
 - **Round 1 under plan v2:** 94 records, 10 papers, k = −0.16 ± 0.13, p = 0.88, not supported (as reported).
-- **Human records (14 papers), under plan v2 and v2.1 alike** (equal to plan v1): 124 records, 11 papers, 16 materials,
+- **Reference-table records (14 papers), under plan v2 and v2.1 alike** (equal to plan v1): 124 records, 11 papers, 16 materials,
   k = 0.021 ± 0.074, p = 0.39, not supported; without Paper 22 (and without explosively driven tests) 106 records,
   k = 0.123 ± 0.025, p = 0.0004.
 - **Without the plan** (descriptive): round 2's reader records 206 with both values, 186 used, 12 papers,
   k = 0.050 ± 0.076.
 
 **Share of the slope information (plan v2.1 primary set):** reader: P22 0.64, **P13 0.16**, P27 0.05, P28 0.04,
-P11 0.03, P15 0.03, P3 0.02, P25 0.02, P17 0.01, P7 0.00, P12 0.00 (unchanged by changes 5 and 6 to two decimals). Human records: P22 0.46, **P13 0.31**, P12 0.14,
+P11 0.03, P15 0.03, P3 0.02, P25 0.02, P17 0.01, P7 0.00, P12 0.00 (unchanged by changes 5 and 6 to two decimals). Reference-table records: P22 0.46, **P13 0.31**, P12 0.14,
 P27 0.02, P28 0.02, P11 0.02, P15 0.02, P25 0.01, P17 0.00, P3 0.00, P10 0.00.
 
 ## 6. Paper 13's strain rates
@@ -223,10 +225,10 @@ P27 0.02, P28 0.02, P11 0.02, P15 0.02, P25 0.01, P17 0.00, P3 0.00, P10 0.00.
 | derived from the sample's trace (preferred over a `not strictly the field` value, decision 6) | derived, from figure, reference value | 1 thick sample |
 | none | | 47 figure records (possible duplicates) |
 
-**The human table used the lower end (0.13×10^6) for the thick samples and 10^6 for the thin ones.** So the thin
+**The reference table used the lower end (0.13×10^6) for the thick samples and 10^6 for the thin ones.** So the thin
 samples agree (4 of 4) and the thick ones do not (the midpoint is 6.3 times the lower end), as the profile's rule
 (range midpoint) makes them. Paper 13's share of the slope information: 0.16 of the reader's (0 as run), 0.31 of the
-human records'.
+reference-table records'.
 
 ## 7. B1: strain rates from traces against printed strain rates, per paper
 
@@ -242,7 +244,7 @@ human records'.
 
 ## 8. Paper 12's method
 
-As in round 1: the **steepest measured slope** for VA0-300 (1.9 times below the human table) and VA0-470 (3.6 times
+As in round 1: the **steepest measured slope** for VA0-300 (1.9 times below the reference table) and VA0-470 (3.6 times
 below), the **average slope** for VA0-610 (8.7 times below; out of plan v2.1's primary set). Paper 12 has 2 eligible
 records and no share of the slope information; its VA0.6 and VA5.5 series have no reader record.
 
@@ -265,7 +267,7 @@ records and no share of the slope information; its VA0.6 and VA5.5 series have n
 | 27 | 18 | 427 / 355 (83%) | 0 |
 | 28 | 7 | 161 / 140 (87%) | 0 |
 
-Values labelled `readings disagree` (the first reading's, used) agree with the human table 49 of 58 times
+Values labelled `readings disagree` (the first reading's, used) agree with the reference table 49 of 58 times
 (development) and 22 of 49 (diagnosed; mostly Paper 13's strain rates, section 6).
 
 ## 10. Each fix against what was expected
@@ -274,10 +276,10 @@ Values labelled `readings disagree` (the first reading's, used) agree with the h
 |---|---|---|
 | Decision 1: possible duplicates left out where the material has its own records | about 15 left out (round 1) | 9 left out; `keep_possible_duplicates` adds them back |
 | Decision 2: two readings combined | stop a single reading losing Papers 11's and 13's strain rates | P11 4/4 (round 1 0); P13 29 given (round 1 1). Every record paired after fix 2 |
-| Decision 3: narrower series wins; caveat narrowed; a loading rate recorded | P13's thin samples at 10^6, thick at the range | Done: thin 4/4 agree; thick at the midpoint, which disagrees with the human's lower end, as the rule makes it |
+| Decision 3: narrower series wins; caveat narrowed; a loading rate recorded | P13's thin samples at 10^6, thick at the range | Done: thin 4/4 agree; thick at the midpoint, which disagrees with the reference table's lower end, as the rule makes it |
 | Decision 4: average slope out of the primary set | P12 VA0-610 and similar out | Done: 8 records out; `add_average_slope` gives 144 records, 12 papers |
 | Decision 5: label sets act on spall strength and strain rate only | plan v2.1's `stated_only`, `drop_series_value` not degenerate | Done: 35 and 63 records (plan v2: 0 and 0) |
-| Decision 6: bare power of ten; not strictly the field used last | P10's "10^4 s^-1" read as 10^4; a trace rate preferred | Read as 10^4. No trace rate exists for P10 (it prints a longitudinal sound speed only; CrMnFeCoNi has no Marsh entry); the paper's 10^4 is the only candidate; P10 8 given, 0 agree (human 1.55-1.77×10^5). On P13 one thick sample uses its trace rate |
+| Decision 6: bare power of ten; not strictly the field used last | P10's "10^4 s^-1" read as 10^4; a trace rate preferred | Read as 10^4. No trace rate exists for P10 (it prints a longitudinal sound speed only; CrMnFeCoNi has no Marsh entry); the paper's 10^4 is the only candidate; P10 8 given, 0 agree (reference table 1.55-1.77×10^5). On P13 one thick sample uses its trace rate |
 | Decision 7: labels matched by their words | P10's trace pullbacks complete its records | Done (fig. 2, `from figure`) |
 | Change 7: assumed room temperature | P27's 14 shots without a temperature enter | Done: 22 values, 22 agree; P27 15 eligible |
 | A1: possible duplicate decided when the record is made | reference values no longer hide a duplicate | In force; extended by fix 3 |

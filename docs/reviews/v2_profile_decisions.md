@@ -1,5 +1,7 @@
 # Reader version 2: profile decisions (for the owner, one at a time)
 
+*Wording (owner, 2026-11-28): "the reference table" is JHU's table. It is not human curation: it was built from Gemini and Claude extractions, kept where the two agreed and hand-checked only where they disagreed. Earlier versions of this document called it the "human table" and its records "human records"; code names and the locked plan files keep their old wording.*
+
 Version 2026-11-28 v1. Each decision becomes a setting in profile `spall_strength` version 2 and a register entry.
 
 ## Decision 2: conflict preferences (no conflict drops both values) — APPROVED as proposed (owner, 2026-11-28)
@@ -96,6 +98,6 @@ as plan v1, on review rather than by inheritance. Reviewed after plan v1's resul
 from them.
 
 **Written into plan v2 and the report (owner):** the test runs on all 30 papers. Of the 14 papers informative in the
-human records, 11 are development or diagnosed papers (3, 15, 22, 27, 28; 10, 11, 12, 13, 17, 25) and 3 are held out
+reference-table records, 11 are development or diagnosed papers (3, 15, 22, 27, 28; 10, 11, 12, 13, 17, 25) and 3 are held out
 (14, 23, 24), so the test on the reader's records is **not a blind result**. The 16 held-out papers measure reading
 accuracy and completeness on unseen papers. Each claim says which group it rests on.
