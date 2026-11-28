@@ -83,3 +83,14 @@ value; no value from a model's memory.
 - **Each value records:** the material as Marsh names it, the value, the unit and the page.
 - **Checked before use:** the table's density and bulk sound speed against the values printed in the development papers
   for the same materials; any that differ by more than 2% are reported.
+
+## Decision 5: plan v2's minimums — DECIDED (owner, 2026-11-28)
+
+**Kept: 30 records, 5 materials with two or more strain rates, 10 informative papers, 10 residual degrees of freedom**,
+as plan v1, on review rather than by inheritance. Reviewed after plan v1's results were known; no option was computed
+from them.
+
+**Written into plan v2 and the report (owner):** the test runs on all 30 papers. Of the 14 papers informative in the
+human records, 11 are development or diagnosed papers (3, 15, 22, 27, 28; 10, 11, 12, 13, 17, 25) and 3 are held out
+(14, 23, 24), so the test on the reader's records is **not a blind result**. The 16 held-out papers measure reading
+accuracy and completeness on unseen papers. Each claim says which group it rests on.
