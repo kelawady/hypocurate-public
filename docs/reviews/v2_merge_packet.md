@@ -24,51 +24,75 @@ only where they disagreed. It is one of the existing tools, not ground truth.
 | Plans v2 and v2.1 | `hypocurate/offline/plans/spall_strength_v2.json` (`16c24bbd…`), `spall_strength_v2_1.json` (`1c37574019371d5d368a69fcefe7b5af63a1ce435320de0e4fc1683c94c1c783`) | locked |
 | The profile loader accepts format 2 | `hypocurate/profiles/__init__.py` | **the one change on the live path** (section 3) |
 | Plan checker for v2 plans | `hypocurate/offline/plan.py` | offline only |
-| CLAUDE.md rule 2: Reader and Figure Reader, version 2 | `CLAUDE.md` | approved by the owner; **for review** (section 4) |
-| The register: 29 new entries, none changed | `hypocurate/assumptions.json` | each entered in the merge that made it |
+| CLAUDE.md rule 2: Reader and Figure Reader, version 2 | `CLAUDE.md` | approved by the owner; reviewed; three sentences reworded after the review (owner), checked against the code (section 4) |
+| The register: 29 new entries; `v2_labels` reworded after the review, with its history | `hypocurate/assumptions.json` | each entered in the merge that made it |
 | Reports | `docs/reviews/v2_*.md` | aggregates only |
 
 The branch has 47 commits and changes 48 files (+10,241 / −7). Nothing under `.github/workflows/` or `render.yaml`
-changes. The human-made tables and the 30 PDFs are not in the repository.
+changes. The reference tables and the 30 PDFs are not in the repository.
 
 ## 1. The results, stated plainly
 
 The full numbers are in `v2_heldout_report.md` (the held-out read) and `v2_strain_rate_classes.md` (the strain-rate
 analysis).
 
-### 1.1 On unseen papers, version 2 is no better than Stage A
+### 1.1 At 2%, on unseen papers, version 2 is no better than Stage A
 
 On the 16 held-out papers:
 - The reference table has both values (spall strength and strain rate) for 54 records.
-- Version 2 gives both values for **39** of them and agrees on **31** (2%). Stage A gives **38** and agrees on **31**.
+- **At 2%**, version 2 gives both values for **39** of them and agrees on **31**. Stage A gives **38** and agrees on
+  **31**.
+- **At 5%** both agree on 32.
+- **At 10%** version 2 agrees on 33 and Stage A on 32. **A wider tolerance changes the held-out comparison by one
+  record, at 10% only.**
 
-| Group | Reference table with both | Stage A given / agree | Version 2 given / agree |
+Each cell: given both values / agreeing on both at 2% / 5% / 10%. Pairing of records is the same at every tolerance;
+only the agreement tolerance changes.
+
+| Group | Reference table with both | Stage A | Version 2 |
 |---|---|---|---|
-| Development (8 papers) | 69 | 38 / 37 | 64 / 49 |
-| Diagnosed (6 papers) | 75 | 0 / 0 | 69 / 33 |
-| **Held out (16 papers)** | **54** | **38 / 31** | **39 / 31** |
+| Development (8 papers) | 69 | 38 / 37 / 37 / 37 | 64 / 49 / 50 / 62 |
+| Diagnosed (6 papers) | 75 | 0 / 0 / 0 / 0 | 69 / 33 / 33 / 33 |
+| **Held out (16 papers)** | **54** | **38 / 31 / 32 / 32** | **39 / 31 / 32 / 33** |
 
-**The gains are on the 14 papers the fixes were designed on.** On the held-out set Stage A had already got 31 of the 54
-right. Of the 23 left:
-- **22 are in Papers 1 and 2**, the only held-out papers with room to improve:
+At 5 and 10% version 2 has more correct core values on the held-out papers than Stage A (770 and 781 against 752),
+a small gain, and the paired-record count differs by one at 10% (section 1.2).
+
+**The gains are on the 14 papers the fixes were designed on.** On the held-out set Stage A agreed with the reference
+table on 31 of 54 at 2%.
+- **Papers 1 and 2 account for 22 of the 23 pairs on which Stage A did not agree:**
   - Paper 1: 4 records, none given by Stage A;
   - Paper 2: 18 records, 6 given, none agreeing.
 - **The 23rd** is a single disagreement on Paper 24, the same under both.
 
-Version 2 gained 1: a Paper 1 record now given both values. It does not agree, so agreement stays at 31.
+Version 2 gained 1: a Paper 1 record now given both values. It does not agree at 2%, so agreement stays at 31.
 
 ### 1.2 Held-out core values
 
-**Version 2:** 746 correct, 104 wrong, 480 missing, 1,195 extra. Recall 0.56, the same as Stage A's.
+"Correct", "wrong", "missing" and "extra" are the scorer's categories **relative to the reference table**:
+- **correct / wrong:** a value that agrees / disagrees with the reference table's value for the same record and field;
+- **missing:** a reference-table value the reader does not give;
+- **extra:** a value with no reference-table counterpart. An extra value is not necessarily an error.
 
-| Precision | Version 2 | Stage A |
-|---|---|---|
-| As scored: correct / (correct + wrong + extra) | 746 / 2,045 = **0.365** | 746 / 859 = 0.868 |
-| With possible duplicates set aside (710 correct, 93 wrong, 295 extra; recall 0.53) | 710 / 1,098 = **0.647** | — |
-| Among values the reference table has an entry for: correct / (correct + wrong) | 746 / 850 = **0.878** | 746 / 817 = 0.913 |
+**At 2%:** version 2 has 746 correct, 104 wrong, 480 missing and 1,195 extra; Stage A has 746, 71, 513 and 42. Recall
+0.56 for both.
 
-Most of the 1,195 extra values sit on records version 2 made from figure points, which the reference table has no row
-for, and on Paper 29's yield-strength plots.
+**At 5% and 10%** version 2 has more correct core values than Stage A (770 and 781, against 752 and 752), and higher
+recall (0.579 and 0.587, against 0.565). **A wider tolerance changes this comparison:** the equal recall holds at 2%
+only.
+
+| At 2% / 5% / 10% | Version 2 | Version 2, possible duplicates set aside | Stage A |
+|---|---|---|---|
+| Correct | 746 / 770 / 781 | 710 / 733 / 744 | 746 / 752 / 752 |
+| Wrong | 104 / 80 / 69 | 93 / 70 / 59 | 71 / 65 / 65 |
+| Missing | 480 | 527 | 513 |
+| Extra | 1,195 | 295 | 42 |
+| Precision as scored: correct / (correct + wrong + extra) | **0.365** / 0.377 / 0.382 | **0.647** / 0.668 / 0.678 | 0.868 / 0.875 / 0.875 |
+| Among values the reference table has an entry for: correct / (correct + wrong) | **0.878** / 0.906 / 0.919 | 0.884 / 0.913 / 0.927 | 0.913 / 0.920 / 0.920 |
+| Recall | 0.561 / 0.579 / 0.587 | 0.534 / 0.551 / 0.559 | 0.561 / 0.565 / 0.565 |
+
+Missing and extra values do not depend on the tolerance. Most of version 2's 1,195 extra values sit on records it made
+from figure points, which the reference table has no row for, and on Paper 29's yield-strength plots.
 
 ### 1.3 The test on all 30 papers
 
@@ -119,6 +143,8 @@ With only tensile or unloading rates:
 
 - **Without Paper 22, reference table:** 0.162 ± 0.030 (p 0.0001), and 0.187 ± 0.038 with Paper 13 removed.
 - **Without Paper 22, version 2:** 0.067 ± 0.136 (p 0.31).
+- **Agreement on the primary verdict does not mean the reader reproduces the reference table's result without
+  Paper 22** (0.162 ± 0.030 against 0.067 ± 0.136).
 - **Version 2's candidates:** they are removed from the record's values, and the frozen `V2.choose` chooses among the
   rest. Only Paper 10's 8 records leave the primary set, and they carried no slope information.
 - **Stage B list item 21 (owner):** the spall profile defines strain rate as the tensile (unloading) rate; a
@@ -142,7 +168,8 @@ values agreeing at 2% / 5% / 10%, of all values with that label.
 | (no label) | 412 / 416 / 416 of 438 | 371 / 371 / 371 of 371 | 595 / 596 / 596 of 596 |
 
 - **"Reference value"** (Marsh's sound speeds and densities): 0 of 68 agree at 2% but 66 at 5% on the development
-  papers. Why the 2% column is empty has not been checked value by value.
+  papers. The empty 2% column has a known cause (owner): Marsh's sound speeds differ from the values JHU assumed by 2
+  to 4%.
 - **"Range midpoint":** the reference table took a range's lower end where version 2 takes its midpoint (a known
   weakness, carried into the freeze).
 - All labels are in the held-out report, section 4.
@@ -155,7 +182,8 @@ values agreeing at 2% / 5% / 10%, of all values with that label.
 3. **Paper 26:** 2 records unpaired (one reading gave 2 records, the other 4).
 4. **Paper 2:** all 6 strain rates disagree with the reference table. Version 2 uses rates derived from the traces
    (3.6–14×10^4 s⁻¹) or the paper's "about 10^5". **The reference table's Paper 2 rates are compressive**: they are
-   Fig. 7's "strain rate at the midpoint of the plastic wave" (section 1.4), not the tensile rate.
+   Fig. 7's "strain rate at the midpoint of the plastic wave" (section 1.4), not the tensile rate. **This does not
+   show that version 2's rates are correct**, only that the comparison is against a different quantity.
 5. **Extra values** on figure records and on Paper 29.
 
 No reading was truncated. The held-out read cost $16.59 (hard stop $36), and version 2 in all cost $46.14. The Stage A
@@ -263,18 +291,35 @@ server process exited with code 2) each time it copied the development database 
 - A backup was taken: `~/hc-work/devdb/devdb_0010_before_v2_proofs_20261128T2035.dump`, SHA-256 `3d63a7f6…72cc`.
 - The scratch copies were made by restoring that backup instead.
 
-## 4. CLAUDE.md rule 2: for review
+## 4. CLAUDE.md rule 2: the four claims checked against the code
 
-The owner approved the version 2 wording of the Reader and Figure Reader in rule 2 (Appendix B). **The question for the
-reviewer:** does the wording match what the code does? In particular:
-1. **"A label never decides a value":** check `v2/records.choose` and `offline/run_v2._values_for`.
-2. **"Nothing the paper does not print is copied from another shot":** check `v2/records._series_by_repetition`,
-   `is_series` and how series values are carried to shots.
-3. **"Never merged or averaged"** (the trace cross-check): check `v2/figure_pass` and `v2/figures`.
-4. **"A figure point completes an existing record only when the printed quantities identify exactly one record":**
-   check `v2/figure_pass.label_parts` and its matcher.
+The reviewer could not inspect the reader's functions. The builder checked each claim against the code at the head
+(`hypocurate/reader/v2/`, frozen) and the tests that pin it. Two of the four sentences matched as worded after the
+owner's replacement; the other two did not, and the owner approved new wording for them (2026-11-28). **All four now
+match, as applied to CLAUDE.md.**
 
-The threat model is unchanged: the reader returns text only, and its two tools are trusted code (rule 14).
+| Claim in rule 2 | Function | What it does | Tests that pin it | Matches? |
+|---|---|---|---|---|
+| 1. **How a value is chosen.** Old: "A label never decides a value". The owner's replacement names one label-specific fallback ("not strictly the field") | `records.choose`, with `Value2.candidate`, `_not_strictly_last`, `_per_shot_first`, `_narrower_series_first`, `_reported_first`, `_prefer`; the set's label filter in `offline/run_v2._values_for` | Code chooses among a record's allowed candidates (the set admits values whose labels are all in its list) by the source priority and the conflict preferences. **Five of these act on labels:** "outside plausible range" is not a candidate (unless a set admits it); "not strictly the field" is used only when nothing else is allowed; a per-shot value beats a disagreeing "series value", and a narrower series beats a wider one; a reported value beats a disagreeing "derived" one; the acoustic spall strength beats a "method: …" one. | `test_profile_v2_1_a_not_strictly_value_yields_to_any_other_candidate_paper_10`, `…_is_used_when_it_is_the_only_candidate_paper_13`, `test_decision_2b_a_per_shot_value_over_a_series_value`, `test_profile_v2_1_a_series_value_for_the_narrower_group_wins_paper_13`, `test_within_one_tag_the_reported_value_wins_over_the_derived_one`, `test_decision_2a_the_acoustic_spall_strength_is_used_and_the_corrected_one_kept_as_alternate`, `test_outside_plausible_range_enters_only_the_set_that_adds_it` | **Not as first replaced**: the code has more label-based preferences than the one the replacement names. **Reworded (owner, below) and applied; matches.** |
+| 2. **Carrying values to other shots.** Owner's replacement: "A value is carried to other shots only as a series value: when the reading gives it series scope, or when the same quote supports the same value on two or more records. No value is copied from one shot to another otherwise." | `read.labels_for` (the reading's scope "series" gives the label); `records._series_by_repetition` (the same quote and value on two or more records); `records.with_figures` (a new figure-point record receives the series values of a record of its material, labelled "possible duplicate"); `records._inherit` (a derived value on the same record carries its inputs' labels) | Code copies a value from one record to another only in `with_figures`, and only values labelled "series value". The label comes only from the reading's scope or from repetition (or by inheritance, on the record itself). The reader itself writes a series value onto each shot it applies to; code does not. | `test_paper_27_the_abstract_s_value_on_several_records_is_a_series_value_and_each_shot_s_own_value_is_used`, `test_a_table_row_quoted_for_one_record_keeps_its_per_shot_scope`, `test_labels_for`, `test_records_with_figures_derive_spall_strength_and_strain_rate_with_inherited_labels` | **Yes.** Applied to CLAUDE.md. No register entry quotes the old sentence. |
+| 3. **Trace readings "never merged or averaged".** "For velocity traces the Figure Reader's reading is primary and code's pixel measurement is the cross-check" | `figure_pass.trace_choice`, `figure_pass.unloading` | The pullback comes whole from one reading: the Figure Reader's when it gave one, else code's measurement. "Cross-check disagrees" when peak or minimum differ by more than the profile's share of the axis; both readings are kept in the measurement record. **But the slope for a derived strain rate comes from code's pixel fit when the two readings agree** (the middle-60% fit, mislabelled "steepest", section 2.1), and from the Figure Reader's peak-to-minimum average when they disagree or code's measurement does not follow the trace. Nothing is averaged between the two readings. | `test_trace_choice_vision_first_pixel_as_cross_check`, `test_a_trace_matching_one_record_completes_it_and_the_others_become_possible_duplicates` (slope source; both readings kept) | **Partly, before the addition**: "never merged or averaged" holds; "the Figure Reader's reading is primary" did not cover the slope. **Sentence added (owner, below); matches.** |
+| 4. **A figure point completes a record only on a unique match** | `figure_pass.label_parts`, `figure_pass.trace_record`; Stage A's `plots.match_markers` (frozen) | A point or trace is assigned only when exactly one record fits: by sample ID, by a labelled quantity within 1%, by its x position within a window of exactly one record's stated value, or by every ID, word and unit quantity of its label. Two points claiming one record: the closer keeps it. Anything else becomes a new record labelled "possible duplicate". | `test_a_point_matching_two_records_is_never_assigned_by_guess`, `test_a_label_printing_an_id_and_a_quantity_matches_only_the_one_record_both_identify`, `test_plot_points_by_eye_match_by_x_or_become_new_records`, `test_a_trace_matching_one_record_completes_it_and_the_others_become_possible_duplicates` | **Yes.** |
+
+**The wording the owner approved (2026-11-28), now in CLAUDE.md:**
+
+- **Claim 1, replacing "A label never decides a value: code still applies the profile's source priority":**
+  "The reader's labels never decide inclusion: the locked plan decides which labels' values enter each set. Among a
+  record's allowed candidates, code chooses by the profile's source priority and conflict preferences, several of which
+  act on labels: a value outside its plausible range is not a candidate; a per-shot value is preferred to a
+  disagreeing series value, and a narrower series to a wider one; a value the paper reports is preferred to a
+  disagreeing derived one; the acoustic spall strength is preferred to other methods; and a value labelled 'not
+  strictly the field' is used only when the field has no other allowed candidate."
+  The register entry `v2_labels` quoted the old sentence: its statement now carries the new wording, the old one is
+  in its history, and it names the six tests above.
+- **Claim 3, after "for velocity traces the Figure Reader's reading is primary and code's pixel measurement is the
+  cross-check":** add "A strain rate derived from a trace takes its unloading slope from code's fit over the middle
+  60% of the drop when the two readings agree, and from the Figure Reader's peak-to-minimum average when they disagree
+  or code's measurement does not follow the trace."
 
 ## 5. Tests and the suite
 
@@ -284,7 +329,16 @@ The threat model is unchanged: the reader returns text only, and its two tools a
 - **The freeze pin:** `test_version_2_is_as_frozen`.
 - **Register:** 29 new entries, each naming its setting and the tests it relies on; `tests/test_assumptions.py`
   checks each reference and value.
-- **The whole suite, locally:** **3,032 passed, 0 failed, 1 warning** (pydantic's `ReadOnly` warning, as in Stage A's runs) in 47 min 14 s, on `e81f44d` plus this packet's document changes. Twelve tracebacks print after the last test: SQLAlchemy finalising pooled connections after the suite's teardown had dropped its test databases (`AdminShutdown`, "terminating connection due to administrator command"). They are not failures, but Stage A's suite logs had none; reported, not investigated. The documents changed after the run started (this packet, the Stage B list, a note in `v2_strain_rate_classes.md`); the private-material test was re-run on them and passes.
+- **The whole suite, locally (first run):** **3,032 passed, 0 failed, 1 warning** (pydantic's `ReadOnly` warning, as in
+  Stage A's runs) in 47 min 14 s.
+  - **What it covered:** commit `e81f44d` (the code, profiles, plans, tests and register exactly as at the packet
+    commit `54aa210`), plus that commit's document changes, which were not yet committed.
+  - **Twelve tracebacks after the last test:** SQLAlchemy finalising pooled connections after the suite's teardown
+    had dropped its test databases (`AdminShutdown`, "terminating connection due to administrator command"). They are
+    not failures, but Stage A's suite logs had none. Reported, not investigated. **Whether they appear in GitHub's run
+    will be checked once GitHub has run it**, after the push.
+- **On the final commit** (after the review fixes: this packet, the Stage B list, CLAUDE.md rule 2 and the register
+  entry `v2_labels`): FINAL_CHECKS
 
 ## 6. Deploy and revert
 
@@ -293,8 +347,9 @@ The threat model is unchanged: the reader returns text only, and its two tools a
   - The profile loader's change is proven inert for grain size (section 3).
   - No migration, no workflow change, no `render.yaml` change.
 - **Revert:** revert the merge commit on main and push.
-- **CI time:** the GitHub suite step was 30–46 minutes against a 90-minute job limit, and this branch adds about 1,600
-  lines of tests.
+- **CI time:** the GitHub suite step took 30–46 minutes in **earlier runs, not this branch**, against a 90-minute job
+  limit. The 47-minute run in section 5 was local. This branch adds about 1,600 lines of tests; its GitHub time will be
+  known only after the push.
 
 ## 7. Questions for the reviewer
 

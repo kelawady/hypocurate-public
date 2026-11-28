@@ -86,3 +86,7 @@ Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
     Papers 24 and 27 by up to 47%.)
 25. **Matching figure points, panels and insets to shots** (owner, 2026-11-28): Paper 3 Fig. 6, Paper 18 Fig. 4c,
     Paper 8's inset.
+26. **The format-2 profile check keeps its promises** (owner, 2026-11-28, from the second-model review; deferred because
+    the loader is inside the version 2 freeze): `profiles._check_v2` should raise `ProfileError`, not `AttributeError`,
+    on a `conflict_preferences` entry that is not a mapping, and should check that the reference table file is beside
+    the profile (its message says so; `is_file()` on the joined path does not enforce it).
