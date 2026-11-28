@@ -26,6 +26,11 @@ sections 2-8), which looked at 14 of the 30 papers; this will be said plainly wh
    and `not strictly the field`, says what the human table used (the lower end for thick samples, 10^6 for thin), and
    gives Paper 13's share of the slope information.
 
+8. **(Owner, 2026-11-28, decision 4 after round 1.)** The report prints the B1 validation table per paper as it is and
+   says plainly that the steepest-slope check rests on two papers: Paper 27, where it agrees, and Paper 15, where it
+   is about 40% low. It says which method gave Paper 12's values 2-9 times below the human table's: in round 1, the
+   steepest measured slope for VA0-300 (1.9 times below) and VA0-470 (3.6), the average slope for VA0-610 (8.7).
+
 **Budget:** version 2 runs under the Stage A ledger, within the $150 total ($82.15 left), with a hard stop per run; a
 round that would pass its stop stops and is reported. **Decisions, one at a time, in this order:** the CLAUDE.md rule 2
 wording, the profile v2 conflict preferences, the plausible ranges, the reference table's sources, the plan v2

@@ -14530,14 +14530,14 @@
     "key": "v2_trace_strain_rate",
     "name": "Strain rate from a trace: the measured steepest slope, else the reading's average",
     "state": "in_force",
-    "statement": "A strain rate derived from a velocity trace (strain_rate_from_unloading) uses code's steepest measured unloading slope when code's measurement follows the trace and agrees with the vision reading; otherwise the vision reading's average from the peak to the pullback minimum. The record says which. Time axes printed in ns or ms are converted to µs.",
+    "statement": "A strain rate derived from a velocity trace (strain_rate_from_unloading) enters plan v2.1's primary set only by code's steepest measured unloading slope, when code's measurement follows the trace, agrees with the vision reading and has a steepest-slope fit. Where only the vision reading's average from the peak to the pullback minimum is available, the value is still recorded, labelled 'average slope', and left out of the primary set; a plan v2.1 sensitivity set adds those values back. Time axes printed in ns or ms are converted to µs.",
     "value": {
       "text": "pixel steepest slope, else vision average; ns and ms converted",
       "unit": null
     },
     "category": "data_handling",
     "affects": "Version 2 strain rates derived from traces.",
-    "reason": "The vision reading gives only a peak and a minimum, whose average slope runs below the steepest slope papers use; Paper 12's time axis is in ns. Approved by the owner, 2026-11-28 (docs/reviews/v2_code_rules_for_review.md).",
+    "reason": "The vision reading gives only a peak and a minimum, whose average slope runs below the steepest slope papers use; Paper 12's time axis is in ns. Approved by the owner, 2026-11-28 (docs/reviews/v2_code_rules_for_review.md). Decision 4 after round 1 (owner): against printed strain rates the steepest slope's median ratio was 1.00 (17 records; Paper 27 agrees, Paper 15 about 40% low), the average slope's 0.74.",
     "evidence": [
       "docs/reviews/v2_code_rules_for_review.md"
     ],
@@ -14559,6 +14559,9 @@
         },
         {
           "ref": "python:hypocurate.reader.v2.figure_pass:time_factor"
+        },
+        {
+          "ref": "python:hypocurate.reader.v2.records:AVERAGE_SLOPE"
         }
       ],
       "note": null
@@ -14568,7 +14571,14 @@
       "tests/test_reader_v2_figure_pass.py::test_a_time_axis_in_nanoseconds_is_read_as_such",
       "tests/test_reader_v2_figure_pass.py::test_the_strain_rate_comes_from_the_trace_even_when_a_stated_pullback_is_used"
     ],
-    "history": [],
+    "history": [
+      {
+        "value": "A strain rate derived from a velocity trace (strain_rate_from_unloading) uses code's steepest measured unloading slope when code's measurement follows the trace and agrees with the vision reading; otherwise the vision reading's average from the peak to the pullback minimum. The record says which. Time axes printed in ns or ms are converted to µs.",
+        "from": "2026-11-28",
+        "to": "2026-11-28",
+        "note": "Before decision 4 after round 1: the average slope was used, unlabelled, when the steepest was not available."
+      }
+    ],
     "notes": []
   },
   {

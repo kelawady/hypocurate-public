@@ -30,6 +30,9 @@ from hypocurate.reader.v2 import units as U
 ALTERNATE, CONFLICT, DERIVED = "alternate", "conflict", "derived"
 RANGE_MIDPOINT, SERIES = "range midpoint", "series value"
 REFERENCE_VALUE = "reference value"
+# owner, 2026-11-28 (decision 4 after round 1): a strain rate from a trace's average slope (peak to pullback minimum)
+# is recorded with this label and left out of plan v2.1's primary set; the steepest measured slope carries none
+AVERAGE_SLOPE = "average slope"
 REFERENCE_TAG = "reference"          # not a paper's value: ranked below every source tag, used only for an empty field
 REFERENCE_FIELDS = ("initial_density", "bulk_sound_speed")
 METHOD_CORRECTED, METHOD_TWO_SPEEDS = "method: corrected", "method: two sound speeds"
@@ -276,8 +279,9 @@ def derive(used: Mapping, profile: Mapping, candidates: list | None = None) -> l
         args = ({"unloading_slope": m["unloading_slope"]} if m.get("unloading_slope") else
                 {"unloading_velocity_drop": m["unloading_velocity_drop"], "unloading_duration": m["unloading_duration"]})
         val = F.LIBRARY["strain_rate_from_unloading"].compute({"bulk_sound_speed": cb.value, **args})["strain_rate"]
+        labels = _inherit(cb, trace) + ([] if m.get("unloading_slope") else [AVERAGE_SLOPE])
         d = _derived("strain_rate", val, units["strain_rate"], "strain_rate_from_unloading",
-                     {"bulk_sound_speed": cb, "spall_pullback_velocity": trace}, _inherit(cb, trace),
+                     {"bulk_sound_speed": cb, "spall_pullback_velocity": trace}, sorted(set(labels)),
                      f"derived: unloading of the trace ({m['unloading_from']})")
         d.inputs.update(args)
         out.append(d)

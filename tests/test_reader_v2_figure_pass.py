@@ -96,6 +96,9 @@ def test_records_with_figures_derive_spall_strength_and_strain_rate_with_inherit
     sr_alt = [v for v in a.values if v.field == "strain_rate" and v.formula == "strain_rate_from_unloading"]
     assert sr_alt and sr_alt[0].value == pytest.approx(595.0 * 1e6 / (2 * 5380))
     assert new.used["strain_rate"].value == pytest.approx(190 / 0.6 * 1e6 / (2 * 5380))
+    # owner, 2026-11-28 (decision 4 after round 1): the average slope is labelled; the steepest slope is not
+    assert V2.AVERAGE_SLOPE in new.used["strain_rate"].labels
+    assert V2.AVERAGE_SLOPE not in sr_alt[0].labels
     # the new record: the material's series values carried, the trace's own values, a derived spall strength and rate
     assert new.label == "PaperX_fig4: 500 m/s"
     assert {"material", "initial_density", "bulk_sound_speed", "spall_pullback_velocity", "impact_velocity",
