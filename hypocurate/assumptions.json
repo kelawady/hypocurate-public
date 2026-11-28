@@ -14473,6 +14473,384 @@
         "note": "Decision 4 before the material mapping rule (owner chose option B with the commercially-pure-grade rule)."
       }
     ],
+    "notes": [
+      "The mappings in the 14 papers approved as listed (owner, 2026-11-28); Papers 12 (vanadium) and 18 (Cu) count as exact names."
+    ]
+  },
+  {
+    "key": "v2_derived_rank",
+    "name": "A derived value ranks with its weakest input; a reported value wins over a derived one",
+    "state": "in_force",
+    "statement": "A value code derives by a named formula takes the lowest rank among its inputs' tags (from stated inputs 'calculated', from a figure reading 'figure' or 'figure_by_eye', from a reference value 'reference'), and within one tag a value the paper reports wins over one code derives (decision 2d extended). Stage A's formula-pass values are labelled 'derived', with a method label from their formula.",
+    "value": {
+      "text": "weakest input's tag; reported over derived",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which candidate a version 2 record uses.",
+    "reason": "Otherwise a strain rate derived from a trace reading would outrank the paper's own plotted value (Paper 12). Approved by the owner, 2026-11-28 (docs/reviews/v2_code_rules_for_review.md).",
+    "evidence": [
+      "docs/reviews/v2_code_rules_for_review.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.v2.records:RANKS"
+        },
+        {
+          "ref": "python:hypocurate.reader.v2.records:derived_tag"
+        },
+        {
+          "ref": "python:hypocurate.reader.v2.records:FORMULA_METHOD"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_v2_figure_pass.py::test_derived_tags_follow_the_weakest_input",
+      "tests/test_reader_v2_figure_pass.py::test_within_one_tag_the_reported_value_wins_over_the_derived_one",
+      "tests/test_reader_v2_figure_pass.py::test_a_value_derived_from_a_figure_reading_never_outranks_the_paper_s_own_plotted_value",
+      "tests/test_reader_v2_figure_pass.py::test_formula_pass_values_are_labelled_derived_with_their_method"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "v2_trace_strain_rate",
+    "name": "Strain rate from a trace: the measured steepest slope, else the reading's average",
+    "state": "in_force",
+    "statement": "A strain rate derived from a velocity trace (strain_rate_from_unloading) uses code's steepest measured unloading slope when code's measurement follows the trace and agrees with the vision reading; otherwise the vision reading's average from the peak to the pullback minimum. The record says which. Time axes printed in ns or ms are converted to µs.",
+    "value": {
+      "text": "pixel steepest slope, else vision average; ns and ms converted",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Version 2 strain rates derived from traces.",
+    "reason": "The vision reading gives only a peak and a minimum, whose average slope runs below the steepest slope papers use; Paper 12's time axis is in ns. Approved by the owner, 2026-11-28 (docs/reviews/v2_code_rules_for_review.md).",
+    "evidence": [
+      "docs/reviews/v2_code_rules_for_review.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.v2.figure_pass:unloading"
+        },
+        {
+          "ref": "python:hypocurate.reader.v2.figure_pass:time_factor"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_v2_figure_pass.py::test_a_trace_matching_one_record_completes_it_and_the_others_become_possible_duplicates",
+      "tests/test_reader_v2_figure_pass.py::test_a_time_axis_in_nanoseconds_is_read_as_such",
+      "tests/test_reader_v2_figure_pass.py::test_the_strain_rate_comes_from_the_trace_even_when_a_stated_pullback_is_used"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "v2_trace_no_spall_signal",
+    "name": "No pullback from a trace without a spall signal",
+    "state": "in_force",
+    "statement": "A trace gives no pullback when code's measurement follows it, shows no rise after its minimum and agrees with the vision reading, or, for a figure read by eye, when the Figure Reader says the velocity does not go up again after the minimum.",
+    "value": {
+      "text": "no pullback without a rise after the minimum",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Version 2 trace values.",
+    "reason": "Never record a spall strength for a shot without a spall signal. Approved by the owner, 2026-11-28 (docs/reviews/v2_code_rules_for_review.md).",
+    "evidence": [
+      "docs/reviews/v2_code_rules_for_review.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.v2.figure_pass:trace_choice"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_v2_figure_pass.py::test_trace_choice_vision_first_pixel_as_cross_check"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "v2_label_parts_match",
+    "name": "A third matching step: every quantity and ID a label prints",
+    "state": "in_force",
+    "statement": "After Stage A's two matching steps, a figure point whose printed label holds quantities with units and ID tokens completes the one record whose values equal every quantity within 1% and whose label holds every ID token; several or none: no match (a new record, 'possible duplicate').",
+    "value": {
+      "text": "all printed quantities (1%) and IDs; exactly one record",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which record a figure point completes.",
+    "reason": "Paper 12's traces are labelled 'VA0 - 610 m/s': the ID and the velocity each match several records, together exactly one. Approved by the owner, 2026-11-28 (docs/reviews/v2_code_rules_for_review.md).",
+    "evidence": [
+      "docs/reviews/v2_code_rules_for_review.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.v2.figure_pass:label_parts"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_v2_figure_pass.py::test_a_label_printing_an_id_and_a_quantity_matches_only_the_one_record_both_identify"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "v2_new_record_series_values",
+    "name": "A new record from a figure carries its material's series values",
+    "state": "in_force",
+    "statement": "A new record made from a figure point carries the values its material's series states once (labelled 'series value') from a record of that material (the legend's material, or the paper's only material); nothing per shot is copied. With none, its material is the legend's name. Every value of the new record is labelled 'possible duplicate'.",
+    "value": {
+      "text": "series values only; all labelled possible duplicate",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "New records made from figure points.",
+    "reason": "Fix 2's rule that a series value applies to every shot in the series, so the new record has the density and sound speed its spall strength is derived from. Approved by the owner, 2026-11-28 (docs/reviews/v2_code_rules_for_review.md).",
+    "evidence": [
+      "docs/reviews/v2_code_rules_for_review.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.v2.records:with_figures"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_v2_figure_pass.py::test_records_with_figures_derive_spall_strength_and_strain_rate_with_inherited_labels"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "v2_reference_tag",
+    "name": "Reference values: code's own tag, empty fields only, admitted through their label",
+    "state": "in_force",
+    "statement": "A reference value carries code's own tag 'reference' (not a paper's source tag), fills only a field the paper leaves empty, never outranks a paper's value, and enters a plan v2 set through its label 'reference value'.",
+    "value": {
+      "text": "tag 'reference'; empty fields only; admitted by label",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Reference values in version 2 records and plan v2 sets.",
+    "reason": "Plan v2 lists the label 'reference value' in its primary set; its tag list holds only the paper's source tags. Approved by the owner, 2026-11-28 (docs/reviews/v2_code_rules_for_review.md).",
+    "evidence": [
+      "docs/reviews/v2_code_rules_for_review.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.v2.records:REFERENCE_TAG"
+        },
+        {
+          "ref": "python:hypocurate.offline.run_v2:values_for"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_v2_records.py::test_a_reference_value_never_outranks_a_paper_s_value",
+      "tests/test_offline_run_v2.py::test_a_reference_value_enters_through_its_label"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "v2_formula_pass_profile_v1",
+    "name": "The formula pass runs with profile v1, as frozen",
+    "state": "in_force",
+    "statement": "In version 2 rounds Stage A's formula pass runs with profile v1, byte-identical to its frozen version (fingerprint 889de34b…); profile v2 has the same fields and formula list, and its new reading asks are for the text reading only.",
+    "value": {
+      "text": "profile v1 for the formula pass",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Calculated values in version 2 rounds.",
+    "reason": "Stage A's tools stay as frozen. Approved by the owner, 2026-11-28 (docs/reviews/v2_code_rules_for_review.md).",
+    "evidence": [
+      "docs/reviews/v2_code_rules_for_review.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.agent:formula_pass"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_freeze.py::test_the_formula_pass_is_as_frozen"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "v2_scoring_duplicates_last",
+    "name": "Scoring: possible duplicates are paired last",
+    "state": "in_force",
+    "statement": "In the version 2 report's scoring, human-curated records are paired with the paper's own records first; possible-duplicate records are offered only the human records nothing else pairs with. Report only; no value or decision changes.",
+    "value": {
+      "text": "own records first, possible duplicates last",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "The version 2 report's accuracy numbers.",
+    "reason": "Otherwise two Paper 22 human records whose labels differ from the paper's were paired with new possible-duplicate records instead of their own. Approved by the owner, 2026-11-28 (docs/reviews/v2_code_rules_for_review.md).",
+    "evidence": [
+      "docs/reviews/v2_code_rules_for_review.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "not_yet",
+      "step": "stage-b",
+      "note": "Applied now in the version 2 report's scoring script (outside the package); in package code when Stage B mounts the scorer."
+    },
+    "tests": [],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "v2_series_not_carried",
+    "name": "A series spall value is not carried to a shot that did not spall",
+    "state": "in_force",
+    "statement": "A spall strength or pullback the reader gives as a series value, on a record the paper says did not spall, gets the status 'not_carried' (kept, never used). A value the paper gives for that shot itself is kept as given.",
+    "value": {
+      "text": "not_carried",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Version 2 records of shots without spall.",
+    "reason": "Fix 2: never carry a series spall value to a shot the paper says did not spall. Approved by the owner, 2026-11-28 (docs/reviews/v2_code_rules_for_review.md).",
+    "evidence": [
+      "docs/reviews/v2_code_rules_for_review.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.v2.read:NOT_CARRIED"
+        },
+        {
+          "ref": "python:hypocurate.reader.v2.read:labels_for"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_v2_read.py::test_a_version_2_reading_and_its_assembly",
+      "tests/test_reader_v2_read.py::test_labels_for"
+    ],
+    "history": [],
     "notes": []
   }
 ]
