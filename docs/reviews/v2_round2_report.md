@@ -1,15 +1,15 @@
 # Reader version 2: development round 2 (confirmation round), report
 
-Version 2026-11-28 v3, for the owner. The 14 development and diagnosed papers only; **no held-out paper read**. Aggregate
-numbers only (per-record detail stays under `~/hc-work/spall/reads/`: `v2_r2/` as run; `v2_r2fix/`, `v2_r2pair/`
-intermediate; **`v2_r2final/`, the final version reported here**). **The fixes followed the Stage A diagnosis of these
+Version 2026-11-28 v4, for the owner. The 14 development and diagnosed papers only; **no held-out paper read**. Aggregate
+numbers only (per-record detail stays under `~/hc-work/spall/reads/`: `v2_r2/` as run; `v2_r2fix/`, `v2_r2pair/`,
+`v2_r2final/`, `v2_r2scope/`, `v2_r2scopeB/` intermediate; **`v2_r2v4/`, the final version reported here**). **The fixes followed the Stage A diagnosis of these
 14 papers, and plan v2.1 was written after round 1's results on them were known, so these results are expected by
 construction and say nothing yet about unseen papers.**
 
 What ran (owner's go, 2026-11-28): two version 2 text readings of each paper, combined; Stage A's frozen formula pass
 (profile v1); round 1's figure readings reused (no figure request); assembled under profile v2.1 (locked). Then, on the
 owner's decisions after the first versions of this report: three bugs fixed, the matcher made to work both ways, version
-2's output limit raised, and the three truncated readings read again (section 2).
+2's output limit raised, the three truncated readings read again, and a value's scope decided by its quote (section 2).
 
 ## 1. Cost
 
@@ -44,6 +44,15 @@ Ledger: $97.40 of $150 ($52.60 left). No stop was reached; no failure. Re-combin
    unchanged). Register `v2_output_limit`. The three readings that had stopped at 64,000 were read again with it
    (Paper 13's first, Paper 22's second, Paper 27's first; each paper's other reading kept); all three ended normally
    (answers of 111,000, 127,000 and 119,000 characters).
+5. **Bug: how scope is decided** (owner, after v3 of this report). When the same quote supports the same value of a
+   field on two or more of a paper's records, that value is a series value and carries `series value`, whatever scope
+   the reading gave it; a value quoted for one record keeps the reading's scope (`reader/v2/records.py:_series_by_repetition`).
+6. **A derived value counts as the shot's own only when one of its per-shot inputs is a value the paper prints for that
+   shot** (owner: "Printed input only"; `reader/v2/records.py:is_series`, `PRINTED_TAGS`). A value derived from series
+   values or a figure reading counts as a series value for the preferences, so it does not outrank a printed series
+   value; it still beats `not strictly the field` and is used where the paper prints nothing. Its inherited labels are
+   unchanged, so the label sets are too. Register `v2_scope_by_quote` (history kept: a first version, "any per-shot
+   input", let trace-derived strain rates beat the printed series rate; Paper 27 then agreed on 3 of 15).
 
 Each change has tests that failed before it, with mutation checks. How it was re-computed at no cost: the saved
 readings combined again; Stage A's formula pass only appends calculated values, so they were carried record by record,
@@ -75,13 +84,13 @@ Every second-reading record paired; the safety net was not needed. The matcher's
 with "Expt. 1" (a bare number as an ID); Paper 25 "Shot 1" with "Shot 1 (type I)"; Paper 22's two table averages. All
 correct.
 
-## 3. A finding for the owner (not changed): Paper 27's re-read took the abstract's spall strength for every shot
+## 3. Paper 27 (resolved by changes 5 and 6)
 
-Paper 27's re-read first reading gives "a spall strength of 6.8 GPa are reported" (the abstract) as a series value of
-all 15 shots. A stated value ranks above a calculated one, so it is used, and the per-shot values calculated from the
-table (about 5.4 GPa, which agree with the human table) are kept as `alternate`. **Paper 27 goes from 10 of 15 agreeing
-to 0 of 15.** The rules worked as approved; the reading is wrong (the abstract's value is not each shot's). Options are
-in the freeze report.
+Paper 27's re-read first reading gives "a spall strength of 6.8 GPa are reported" (the abstract) for all 15 shots.
+Before changes 5 and 6 that value was used over each shot's acoustic value calculated from its printed table row (which
+inherited `series value` from the series density and sound speed), and **Paper 27 agreed on 0 of 15**. Now the
+abstract's value is a series value (alternate), each shot's own calculated value is used, the printed series strain
+rate (about 1.1×10^5 s^-1) is kept over the trace-derived rates, and **Paper 27 agrees on 15 of 15**.
 
 ## 4. Stage A, round 1 and round 2 side by side
 
@@ -92,10 +101,10 @@ is final (as run in brackets where it differs).
 
 | Group | Human with both | Stage A | Round 1 | Round 2 |
 |---|---|---|---|---|
-| Development (8) | 69 | 38 / 37 | 66 / 46 | **64 / 34** (as run 65 / 46) |
+| Development (8) | 69 | 38 / 37 | 66 / 46 | **64 / 49** (as run 65 / 46) |
 | Diagnosed (6) | 75 | 0 / 0 | 29 / 25 | **69 / 33** (as run 46 / 33) |
 
-Per paper, round 1 → round 2: development P3 3/3 → 3/3; P15 6/6 → 6/6; P22 35/20 → 33/18; **P27 15/10 → 15/0**
+Per paper, round 1 → round 2: development P3 3/3 → 3/3; P15 6/6 → 6/6; P22 35/20 → 33/18; **P27 15/10 → 15/15**
 (section 3); P28 7/7 → 7/7 (P7, P16, P18: no human record with both). Diagnosed P10 0 → 8/0; P11 0 → 4/4; P12 3/0 →
 3/0; P13 1/0 → 29/4; P17 13/13 → 13/13; P25 12/12 → 12/12.
 
@@ -103,29 +112,31 @@ Per paper, round 1 → round 2: development P3 3/3 → 3/3; P15 6/6 → 6/6; P22
 
 | Group | Stage A | Round 1 | Round 2 | Round 2 correct / wrong / missing / extra |
 |---|---|---|---|---|
-| Development | 0.95 / 0.77 | 0.54 / 0.68 (0.61 / 0.74) | 0.57 / 0.70 (0.64 / 0.77) | 559 / 124 / 110 / 303 |
-| Diagnosed | 0.84 / 0.51 | 0.43 / 0.56 (0.48 / 0.59) | 0.38 / 0.62 (0.41 / 0.65) | 361 / 127 / 95 / 450 |
+| Development | 0.95 / 0.77 | 0.54 / 0.68 (0.61 / 0.74) | 0.58 / 0.72 (0.66 / 0.79) | 574 / 109 / 110 / 303 |
+| Diagnosed | 0.84 / 0.51 | 0.43 / 0.56 (0.48 / 0.59) | 0.36 / 0.62 (0.38 / 0.65) | 361 / 127 / 95 / 506 |
 
-With the material rule (report only), development is unchanged and diagnosed 0.40 / 0.64 (0.42 / 0.66).
+With the material rule (report only), development is unchanged and diagnosed 0.37 / 0.64 (0.40 / 0.66).
 
 **Core precision with possible-duplicate records set aside** (owner, report only; the possible duplicates are the
 records made from figure points, and those the safety net would add):
 
 | Group | Current precision / recall | Possible duplicates set aside | Extra values, current → set aside |
 |---|---|---|---|
-| Development | 0.57 / 0.70 | **0.69 / 0.70** | 303 → 127 |
-| Diagnosed | 0.38 / 0.62 | **0.73 / 0.62** | 450 → 7 |
+| Development | 0.58 / 0.72 | **0.71 / 0.72** | 303 → 127 |
+| Diagnosed | 0.36 / 0.62 | **0.73 / 0.62** | 506 → 7 |
 
 Almost all of the diagnosed papers' extra values are on figure records: Paper 17's 37 (which inherit the paper's sound
 speeds stated for the series, so code also derives a spall strength and a strain rate for each) and Paper 13's 55.
+Change 5 adds more of them (450 → 506): values the reading gave one scope that now count as series values are
+carried to the figure records of their material.
 
 **Accuracy by label, round 2 (values used on paired records / agree, 2%):**
 
 | Label | Development | Diagnosed |
 |---|---|---|
-| (no label) | 447 / 421 | 427 / 427 |
-| series value | 856 / 769 | 518 / 450 |
-| derived | 240 / 202 | 58 / 27 |
+| (no label) | 438 / 412 | 371 / 371 |
+| series value | 865 / 793 | 576 / 506 |
+| derived | 255 / 217 | 58 / 27 |
 | not strictly the field | — | 42 / 8 |
 | range midpoint | 39 / 9 (disagree: 12 human used the lower end, 18 the upper) | 27 / 3 (24 human used the lower end) |
 | readings disagree | 58 / 49 | 49 / 22 |
@@ -147,7 +158,7 @@ speeds stated for the series, so code also derives a spall strength and a strain
 |---|---|---|
 | by eye | 12: 1 / 3 / 4 | — |
 | from figure | 22: 12 / 13 / 13 | 7: 0 / 1 / 1 |
-| derived | 240: 202 / 235 / 236 | 58: 27 / 40 / 40 |
+| derived | 255: 217 / 250 / 251 | 58: 27 / 40 / 40 |
 | reference value | 68: 0 / 66 / 67 | 23: 0 / 6 / 16 |
 
 Reference values (Marsh's constants) agree with the human table within 5% almost always on development papers (the
@@ -160,24 +171,24 @@ Plan v2.1 was written after round 1's results were known. Each line: eligible re
 
 | Set | Plan v2 | Plan v2.1 |
 |---|---|---|
-| **primary** | 13, 2, 2: **insufficient** | 136, 11, 15: k = **−0.070 ± 0.103, p = 0.75, not supported** |
+| **primary** | 13, 2, 2: **insufficient** | 136, 11, 15: k = **−0.070 ± 0.103, p = 0.74, not supported** |
 | exclude_assigned_temperature | 0, 0, 0 | 15, 1, 1, k = −0.27 |
-| drop_explosively_driven | 13, 2, 2 | 112, 10, 13, k = 0.162 ± 0.086, **p = 0.046** |
-| widen_band_to_600k | 13, 2, 2 | 141, 11, 15, k = −0.068 ± 0.099, p = 0.75 |
-| without_most_influential_paper (P22) | 8, 1, 1 | 111, 10, 13, k = 0.162 ± 0.086, p = 0.046 |
+| drop_explosively_driven | 13, 2, 2 | 112, 10, 13, k = 0.165 ± 0.086, **p = 0.044** |
+| widen_band_to_600k | 13, 2, 2 | 141, 11, 15, k = −0.067 ± 0.100, p = 0.74 |
+| without_most_influential_paper (P22) | 8, 1, 1 | 111, 10, 13, k = 0.165 ± 0.086, p = 0.044 |
 | stated_only | **0, 0, 0 (degenerate)** | 35, 3, 4, k = −0.19 |
 | drop_series_value | **0, 0, 0 (degenerate)** | 63, 8, 9, k = −0.09 |
-| drop_range_midpoint | 13, 2, 2 | 109, 11, 12, k = −0.072 ± 0.107, p = 0.74 |
+| drop_range_midpoint | 13, 2, 2 | 109, 11, 12, k = −0.071 ± 0.107, p = 0.74 |
 | drop_not_strictly_the_field | 13, 2, 2 | 96, 9, 10, k = −0.10 |
 | drop_derived | 8, 2, 2 | 121, 9, 13, k = −0.10 |
-| drop_reference_value | 13, 2, 2 | 136, 11, 15, k = −0.09 |
+| drop_reference_value | 13, 2, 2 | 136, 11, 15, k = −0.08 |
 | drop_from_figure | 0, 0, 0 | 118, 8, 12, k = −0.10 |
-| drop_possible_duplicate | 13, 2, 2 | 129, 11, 15, k = −0.067 ± 0.110, p = 0.72 |
-| acoustic_spall_only | 13, 2, 2 | 136, 11, 15, k = −0.075 ± 0.099, p = 0.77 |
-| add_outside_plausible_range | 13, 2, 2 | 137, 11, 15, k = −0.070 ± 0.103, p = 0.75 |
-| keep_possible_duplicates | 13, 2, 2 | 145, 11, 15, k = −0.055 ± 0.114, p = 0.68 |
-| drop_readings_disagree | (not in plan v2) | 103, 9, 10, k = −0.11 |
-| add_average_slope | (not in plan v2) | 144, 12, 16, k = −0.057 ± 0.106, p = 0.70 |
+| drop_possible_duplicate | 13, 2, 2 | 129, 11, 15, k = −0.066 ± 0.111, p = 0.72 |
+| acoustic_spall_only | 13, 2, 2 | 136, 11, 15, k = −0.070 ± 0.103, p = 0.74 |
+| add_outside_plausible_range | 13, 2, 2 | 137, 11, 15, k = −0.070 ± 0.103, p = 0.74 |
+| keep_possible_duplicates | 13, 2, 2 | 145, 11, 15, k = −0.054 ± 0.114, p = 0.68 |
+| drop_readings_disagree | (not in plan v2) | 103, 9, 10, k = −0.10 |
+| add_average_slope | (not in plan v2) | 144, 12, 16, k = −0.056 ± 0.106, p = 0.70 |
 
 Sets that change nothing (drop unit unverified, unit reinterpreted, unverified, by eye, cross-check disagrees,
 conflict) equal the primary set under both plans.
@@ -189,7 +200,7 @@ conflict) equal the primary set under both plans.
   round 1.
 - **Plan v2.1, primary set:** reasons out of 351 records: 176 a value missing, 28 outside the band, 9 possible
   duplicates of a material with its own records, 2 loading category; none "scope not confirmed".
-- **Without explosively driven tests (the same set as without Paper 22), k = 0.162 ± 0.086, p = 0.046**: below 0.05 in
+- **Without explosively driven tests (the same set as without Paper 22), k = 0.165 ± 0.086, p = 0.044**: below 0.05 in
   a sensitivity set; the plan's verdict comes from the primary set only. The human records show the same pattern
   (below).
 - **Round 1 under plan v2:** 94 records, 10 papers, k = −0.16 ± 0.13, p = 0.88, not supported (as reported).
@@ -197,10 +208,10 @@ conflict) equal the primary set under both plans.
   k = 0.021 ± 0.074, p = 0.39, not supported; without Paper 22 (and without explosively driven tests) 106 records,
   k = 0.123 ± 0.025, p = 0.0004.
 - **Without the plan** (descriptive): round 2's reader records 206 with both values, 186 used, 12 papers,
-  k = 0.049 ± 0.076.
+  k = 0.050 ± 0.076.
 
 **Share of the slope information (plan v2.1 primary set):** reader: P22 0.64, **P13 0.16**, P27 0.05, P28 0.04,
-P11 0.03, P15 0.03, P3 0.02, P25 0.02, P17 0.01, P7 0.00, P12 0.00. Human records: P22 0.46, **P13 0.31**, P12 0.14,
+P11 0.03, P15 0.03, P3 0.02, P25 0.02, P17 0.01, P7 0.00, P12 0.00 (unchanged by changes 5 and 6 to two decimals). Human records: P22 0.46, **P13 0.31**, P12 0.14,
 P27 0.02, P28 0.02, P11 0.02, P15 0.02, P25 0.01, P17 0.00, P3 0.00, P10 0.00.
 
 ## 6. Paper 13's strain rates
@@ -272,8 +283,9 @@ Values labelled `readings disagree` (the first reading's, used) agree with the h
 | A1: possible duplicate decided when the record is made | reference values no longer hide a duplicate | In force; extended by fix 3 |
 | Paper 12 fig. 5a: an axis naming several quantities | σHEL no longer read as spall strength | In force; P12's spall strengths come from its traces, 3 given, 0 agree |
 | Output limit 128,000 | the three truncated readings complete | Done: all three ended normally |
+| Scope by quote; derived per shot from printed inputs only | Paper 27's shots use their own values | Done: P27 15/15 (0/15 before) |
 
 ## 11. Where this leaves the freeze
 
-See `docs/reviews/v2_freeze_report.md`: the fingerprint and everything in it, the builder's addition in fix 2 for
-the owner's veto, and Paper 27's finding (section 3) for the owner's decision.
+See `docs/reviews/v2_freeze_report.md` (v2): the fingerprint and everything in it, and the builder's addition in fix 2
+(a bare number as an ID when pairing readings) for the owner's veto.

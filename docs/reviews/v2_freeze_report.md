@@ -1,6 +1,6 @@
 # Reader version 2: the freeze report (for the owner's approval, before the held-out read)
 
-Version 2026-11-28 v1. Branch `reader-v2` (unpushed). **No held-out paper has been read by version 2.** After the
+Version 2026-11-28 v2 (v1's fingerprint `8c5dc2c5573e37f4ae5d3e30ea2f38213b4a9c8ed3ef3880d77b08e0da8a46dc` before changes 5 and 6 below). Branch `reader-v2` (unpushed). **No held-out paper has been read by version 2.** After the
 owner approves this report, the fingerprint below is pinned in `tests/test_reader_v2_freeze.py` (`V2_FROZEN`); from
 then on any change to what it covers fails that test and needs the owner's decision, and the held-out runner refuses to
 start unless the fingerprint it computes equals the pin.
@@ -8,9 +8,9 @@ start unless the fingerprint it computes equals the pin.
 ## 1. The fingerprint
 
 `hypocurate/reader/v2/freeze.py:fingerprints(profile v2.1, plan v2.1's fingerprint)`, computed on the branch after
-this report's commit:
+this report's commit (v2):
 
-**version 2: `8c5dc2c5573e37f4ae5d3e30ea2f38213b4a9c8ed3ef3880d77b08e0da8a46dc`** (SHA-256 of the parts below)
+**version 2: `d0bbac372ec54ca8130d88636c4b5cdb561fbd3c7d4147b22bcb40cd669274e1`** (SHA-256 of the parts below)
 
 | Part | SHA-256 | What it covers |
 |---|---|---|
@@ -20,7 +20,7 @@ this report's commit:
 | `mapping_code` | `3820e00be152b8dbdd05436a0f8893c49c91d2432b8ec0112c054f7c5d581c9b` | `reader/v2/reference.py` (applies the mapping rule) |
 | `figure_rules` | `f1b667086b95cc0887aa073b13c0e651a523582423118ddbb1c158c5a50b3b59` | `spall_strength_v2_1.figures.json`: axis titles, units, label units |
 | `prompt` | `e27719f640ba3c6591273ce8ecb6e56d73c3e451eaf443496b8879ece31062a6` | The text reading as sent: system prompt, request text, output schema, model `claude-sonnet-5-5`, effort `high`, **output limit 128,000**; the Figure Reader's by-eye requests and schemas |
-| `code` | `27660d3b9a2438294175e5933aaa3e84b6f862d9958151417be7925d8da3aefb` | Version 2's code: `reader/v2/` `__init__`, `units`, `quotes`, `records`, `reference`, `read`, `by_eye`, `figure_pass`, `figures`; the plan runner `offline/run_v2.py`; and **what it relies on outside Stage A's pins** (added in this report, section 3): `profiles/__init__.py`, `offline/plan.py`, `offline/run.py`, `offline/categories.py`, `pipeline/statistics.py` |
+| `code` | `5b16469300257bfd5a704d2c80968b678eba664b4b83d47fe2681ba09a0b261b` | Version 2's code: `reader/v2/` `__init__`, `units`, `quotes`, `records`, `reference`, `read`, `by_eye`, `figure_pass`, `figures`; the plan runner `offline/run_v2.py`; and **what it relies on outside Stage A's pins** (added in this report, section 3): `profiles/__init__.py`, `offline/plan.py`, `offline/run.py`, `offline/categories.py`, `pipeline/statistics.py` |
 | `stage_a_tools` | `db9426c9036e07a5318bfcb465b5ef955f353f05385c75f43d143f864ca55223` | The frozen Stage A pieces version 2 runs: the formula pass's fingerprints (`reader/agent.py`, `reader/formulas.py`, the text-only reader) and the figure tool's files (`reader/figures/plots.py`, `traces.py`, `locate.py`, `reader_model.py`, `pixels.py`, `figure_worker.py`) |
 | `plan` | `1c37574019371d5d368a69fcefe7b5af63a1ce435320de0e4fc1683c94c1c783` | Plan v2.1 (`hypocurate/offline/plans/spall_strength_v2_1.json`, LOCKED) |
 
@@ -56,20 +56,21 @@ Every change since plan v2.1 was locked, each with tests and a register entry:
 | Version 2's output limit 128,000 tokens | owner | `v2_output_limit` |
 | The freeze covers what the plan runner relies on | bug (in the freeze) | — (this report) |
 | The wrong "affects" text on 8 register entries | text | (the 9th, `v2_label_parts_match`, was right) |
+| Scope decided by the quote: the same quote and value on two or more records make a series value | bug (owner's rule) | `v2_scope_by_quote` |
+| A derived value counts as the shot's own only when a per-shot input is a value the paper prints | owner ("printed input only") | `v2_scope_by_quote` (history) |
 
 Round 2's final results on the 14 development and diagnosed papers: `docs/reviews/v2_round2_report.md` (v3). In one
-line: plan v2.1's primary set 136 records, 11 papers, k = −0.070 ± 0.103, p = 0.75, not supported (human records
+line: plan v2.1's primary set 136 records, 11 papers, k = −0.070 ± 0.103, p = 0.74, not supported (human records
 k = 0.021 ± 0.074, not supported); these 14 papers shaped the fixes, so this says nothing about unseen papers.
 
 **Known weaknesses carried into the held-out read** (none changed, reported as they are):
-1. Paper 27's re-read took the abstract's spall strength for every shot (section 4).
-2. A range is used at its midpoint; the human table used the lower end on Papers 13 and 22.
-3. A paper that prints only a longitudinal sound speed for an alloy without a Marsh entry gets no rate from its traces
+1. A range is used at its midpoint; the human table used the lower end on Papers 13 and 22.
+2. A paper that prints only a longitudinal sound speed for an alloy without a Marsh entry gets no rate from its traces
    (Paper 10).
-4. Trace-derived strain rates: the steepest-slope check rests on two papers (Paper 27 agrees, Paper 15 about 40% low).
-5. Figure records (possible duplicates) carry many values the human table has no counterpart for (core precision 0.57
-   and 0.38 with them, 0.69 and 0.73 without).
-6. Plan v2 (locked) is degenerate on two-reading records (2 papers eligible): its label rules act on every field.
+3. Trace-derived strain rates: the steepest-slope check rests on two papers (Paper 27 agrees, Paper 15 about 40% low).
+4. Figure records (possible duplicates) carry many values the human table has no counterpart for (core precision 0.58
+   and 0.36 with them, 0.71 and 0.73 without).
+5. Plan v2 (locked) is degenerate on two-reading records (2 papers eligible): its label rules act on every field.
 
 ## 3. A gap found and fixed while writing this report
 
@@ -79,16 +80,14 @@ the plan checker, plan v1's runner functions, the loading-category classifier, t
 in the code part. Test: `tests/test_reader_v2_freeze.py::test_the_code_part_covers_what_the_plan_runner_relies_on`
 (failed before).
 
-## 4. Two things for the owner before the pin
+## 4. For the owner before the pin
 
 1. **The builder's addition to the pairing** (section 2): when pairing readings, a bare number counts as an ID. Without
    it the two-direction rule pairs by elimination: once "Shot 1" has paired, "Shot 3 (type I)" fits the one record
    left, "Shot 2", because decision 7's matcher ignores bare numbers. With it, Paper 13's "1" pairs with "Expt. 1"
    and Paper 25's "Shot 1" with "Shot 1 (type I)" (all 29 and 12 checked correct). Keep or remove.
-2. **Paper 27's abstract value** (round 2 report, section 3): the first reading gives "a spall strength of 6.8 GPa
-   are reported" (abstract) as a series value of all 15 shots; as a stated value it outranks the per-shot values
-   calculated from the table, which agree with the human table. Options: freeze as is and report it; or a rule (a
-   change, not a bug) before the freeze.
+2. **Paper 27's abstract value:** resolved by the owner's rules (scope by quote; derived per shot from printed
+   inputs only); Paper 27 now agrees on 15 of 15 (round 2 report, section 3).
 
 ## 5. The held-out read, after the pin
 
