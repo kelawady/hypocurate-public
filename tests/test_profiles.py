@@ -90,8 +90,9 @@ DIRECTION = re.compile(r"\b(hypothes\w*|claims?|verdict|increas\w*|decreas\w*|ri
                        r"depend\w*|sensitiv\w*|correlat\w*|trend\w*|slope of)\b", re.IGNORECASE)
 
 
-def test_the_reading_text_does_not_state_the_claim_or_its_direction():
-    p = P.load("spall_strength")
+@pytest.mark.parametrize("name", ["spall_strength", "spall_strength_v2"])
+def test_the_reading_text_does_not_state_the_claim_or_its_direction(name):
+    p = P.load(name)
     text = P.instructions(p) + " ".join(f["definition"] for f in p["fields"]) + p["description"]
     assert DIRECTION.findall(text) == []
 

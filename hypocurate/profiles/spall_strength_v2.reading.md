@@ -32,6 +32,25 @@ When the paper states a value once for a material or for all its experiments (th
 sound speeds or moduli, how it was made or treated, the initial temperature), repeat that value in every record it
 applies to, each time with the same location and quote.
 
+## Values stated once for several experiments
+
+For every value, give its scope: **shot** when the paper gives it for this experiment alone (its table row, a sentence
+about this shot), **series** when the paper states it once for a group of experiments (all shots, a series, a
+material, a condition) and you are repeating it in this record. Repeat a series value in every record the paper says
+it applies to, and in no other: not in a shot the paper excludes from it. Never copy a value the paper gives for one
+shot into another shot's record. When the paper gives a range for a series (for example "8–9×10^4 s^-1"), record the
+range as written.
+
+When the paper says a quantity is not strictly what the field defines (for example a loading rate given where a
+strain rate is asked for), record it in that field and copy into "caveat" the paper's words that say so. Otherwise
+leave "caveat" empty.
+
+For each record, say whether the paper says this experiment spalled: "yes", "no" (the paper says it did not spall, or
+that no spall signal was seen), or "not stated", with a short quote for "yes" or "no". Never record a spall strength or
+a pullback velocity for an experiment the paper says did not spall.
+
+Write a power of ten as you see it on the page, with a caret: "3×10^5", "10^5 s^-1".
+
 ## About the paper as a whole
 
 Say whether the paper reports any test at an initial temperature other than ambient (heated or cooled samples),

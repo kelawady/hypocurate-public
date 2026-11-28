@@ -48,7 +48,7 @@ class Value2:
     location: str
     quote: str | None
     figure: str | None
-    status: str = "usable"            # usable | unknown_field | tag_not_allowed | not_readable
+    status: str = "usable"            # usable | unknown_field | tag_not_allowed | not_readable | not_carried
     value: float | None = None        # in the profile's unit (a range's midpoint)
     low: float | None = None
     high: float | None = None
@@ -88,6 +88,9 @@ def check(raw: Mapping, profile: Mapping, located: Q.Located) -> Value2:
     f = fields.get(v.field)
     if f is None:
         v.status = "unknown_field"
+        return v
+    if raw.get("v2_status"):                    # set apart by the version 2 answers (a series value not carried)
+        v.status, v.labels = raw["v2_status"], sorted(set(raw.get("labels", [])))
         return v
     if v.tag not in P.SOURCE_TAGS:
         v.status = "tag_not_allowed"
@@ -275,3 +278,25 @@ def assemble(index: int, label: str, raw_values: list, profile: Mapping, located
         values += derived
     used = choose(values, profile) if derived else first
     return Record2(index, label, values, used, list(seen_only_in_figures))
+
+
+def assemble_saved(records: list, extras: list, profile: Mapping, located: Q.Located) -> list:
+    """Version 2 records from a saved reading (Stage A's shape: the text reading, plus any values the formula and
+    figure passes appended) and the version 2 text reading's answers (`v2/read.extras`), which line up with the text
+    reading's records and values by position. Appended values have no version 2 answers."""
+    from hypocurate.reader.v2 import read as RD2
+    out = []
+    for i, r in enumerate(records):
+        rx = extras[i] if i < len(extras) else {}
+        raws = []
+        for j, v in enumerate(r.values):
+            raw = dict(vars(v)) if not isinstance(v, Mapping) else dict(v)
+            vx = rx.get("values", [])[j] if j < len(rx.get("values", [])) else None
+            if vx is not None:
+                labels, status = RD2.labels_for(raw, vx, rx)
+                raw["labels"] = labels
+                if status:
+                    raw["v2_status"] = status
+            raws.append(raw)
+        out.append(assemble(r.index, r.label, raws, profile, located, r.seen_only_in_figures))
+    return out
