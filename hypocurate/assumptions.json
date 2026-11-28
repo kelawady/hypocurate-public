@@ -14920,5 +14920,48 @@
     "tests": [],
     "history": [],
     "notes": []
+  },
+  {
+    "key": "v2_axis_naming_several_quantities",
+    "name": "An axis naming several quantities is not mapped to a field without the legend",
+    "state": "in_force",
+    "statement": "A data plot's axis whose title matches the title rules of more than one profile field gives no field; a series on it is mapped only when its legend name matches exactly one of those fields. Otherwise the series is set aside and counted (no_field). The caption is not available to code in this pipeline.",
+    "value": {
+      "text": "several fields named: legend decides, else none",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which record a figure point completes.",
+    "reason": "Owner, 2026-11-28, after round 1 (a bug): Paper 12's fig. 5a axis 'stress at HEL σHEL and spall strength σsp' was read as spall strength, so σHEL values became spall strengths.",
+    "evidence": [
+      "docs/reviews/v2_round1_followup.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.v2.figure_pass:series_field"
+        },
+        {
+          "ref": "python:hypocurate.reader.v2.figure_pass:axis_fields"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_v2_figure_pass.py::test_an_axis_naming_two_quantities_gives_a_field_only_through_the_legend"
+    ],
+    "history": [],
+    "notes": []
   }
 ]

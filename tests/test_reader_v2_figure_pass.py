@@ -224,3 +224,23 @@ def test_within_one_tag_the_reported_value_wins_over_the_derived_one():
                         labels=[V2.DERIVED], formula="strain_rate_from_unloading")
     assert V2.choose([derived, plotted], PROFILE)["strain_rate"] is plotted
     assert V2.ALTERNATE in derived.labels and V2.CONFLICT not in plotted.labels
+
+
+def test_an_axis_naming_two_quantities_gives_a_field_only_through_the_legend():
+    # Paper 12's fig. 5a (owner, 2026-11-28): "stress at HEL σHEL and spall strength σsp, GPa"
+    title = "stress at HEL σHEL and spall strength σsp, GPa"
+    assert {"spall_strength", "longitudinal_stress_hel"} <= FP2.axis_fields(title, RULES)   # ("σh" also: peak stress)
+    assert FP2.series_field(title, "12.1 GPa", RULES) == (None, "axis names several quantities")
+    assert FP2.series_field(title, "σHEL (filled)", RULES)[0] is None            # names HEL and, by "σh", peak stress
+    assert FP2.series_field(title, "spall strength (triangles)", RULES) == ("spall_strength", "legend")
+    assert FP2.series_field("Spall strength (GPa)", "anything", RULES) == ("spall_strength", "axis")
+    reading = {"name": "PaperX_fig5a", "status": "by_eye", "frame": [],
+               "axes": {"x": {"title": "strain rate, s^-1", "log": False}, "y": {"title": title, "log": False}},
+               "series": [{"name": "12.1 GPa", "from_this_paper": True, "axis": "y",
+                           "points": [{"n": 1, "x": 3e6, "y": 4.3, "label": None}]},
+                          {"name": "spall strength (triangles)", "from_this_paper": True, "axis": "y",
+                           "points": [{"n": 1, "x": 7e6, "y": 2.4, "label": None}]}]}
+    items, counts = FP2.plot_items(reading, 5, RECS, PROFILE, RULES, by_eye=True)
+    assert counts["no_field"] == 1
+    assert sorted(v["field"] for it in items for v in it.values) == ["spall_strength", "strain_rate"]
+    assert [float(v["text"]) for it in items for v in it.values if v["field"] == "spall_strength"] == [2.4]

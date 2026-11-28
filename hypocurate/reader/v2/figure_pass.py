@@ -259,18 +259,35 @@ def trace_reading_by_eye(answer: Mapping, name: str) -> dict:
 
 # --- data plots ----------------------------------------------------------------------------------------------------
 
+def axis_fields(title: str, rules: Mapping) -> set:
+    """Every profile field whose title rule matches the axis title (Stage A's `axis_field` takes the first)."""
+    t = L.fold(title)
+    return {r["field"] for r in rules["axis_titles"] if all(L.fold(w) in t for w in r["words"])}
+
+
+def series_field(title: str, series_name: str, rules: Mapping) -> tuple[str | None, str]:
+    """The field an axis gives a series' values (owner, 2026-11-28, Paper 12's fig. 5a): an axis title that names one
+    field gives that field; one that names more than one gives a field only when the series' legend name names exactly
+    one of them; otherwise none. (The caption is not available to code here.)"""
+    names = axis_fields(title, rules)
+    if len(names) <= 1:
+        return L.axis_field(title, rules), "axis"
+    own = axis_fields(series_name, rules) & names
+    return (own.pop(), "legend") if len(own) == 1 else (None, "axis names several quantities")
+
+
 def plot_items(reading: Mapping, page: int, records2: list, profile: Mapping, rules: Mapping,
                by_eye: bool = False) -> tuple[list, dict]:
     """Items from one data plot (`PlotReading.as_dict()`, or a reading by eye in the same shape)."""
     fields = {f["name"]: f for f in profile["fields"]}
     counts = {"kind": "data_plot", "status": reading["status"], "by_eye": by_eye, "points": 0, "matched": 0,
-              "new_records": 0, "other_source": 0}
+              "new_records": 0, "other_source": 0, "no_field": 0}
     items: list = []
     if reading["status"] not in ("read", "by_eye"):
         return items, counts
     tag = "figure_by_eye" if by_eye else "figure"
     xt = reading["axes"]["x"]["title"]
-    xf = L.axis_field(xt, rules)
+    xf = series_field(xt, "", rules)[0]
     x_log = bool(reading["axes"]["x"].get("log"))
     x_range = _range(reading, "x")
     for s in reading["series"]:
@@ -278,7 +295,10 @@ def plot_items(reading: Mapping, page: int, records2: list, profile: Mapping, ru
             counts["other_source"] += len(s["points"])
             continue
         yt = reading["axes"][s["axis"]]["title"]
-        yf = L.axis_field(yt, rules)
+        yf, how_field = series_field(yt, s["name"], rules)
+        if yf is None and len(axis_fields(yt, rules)) > 1:
+            counts["no_field"] += len(s["points"])      # set aside and counted: which quantity it shows is not known
+            continue
         cands, near = narrowed(records2, s["name"])
         pts = [{**q, "x": L.to_field_unit(q["x"], xf, xt, rules) if xf else q["x"],
                 "x2": (L.to_field_unit(q["x2"], xf, xt, rules) if xf and q.get("x2") is not None else q.get("x2"))}

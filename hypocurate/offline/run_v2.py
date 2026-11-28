@@ -35,6 +35,10 @@ from hypocurate.scoring.profile_score import material_key
 
 ELIGIBLE = R1.ELIGIBLE
 DUPLICATE = "duplicate_of_eligible_record"
+# plan v2.1 (owner, 2026-11-28, decision 1 after round 1): a possible duplicate is left out when its paper has any
+# record of the same material that did not come from a figure point
+DUPLICATE_OWN = "possible_duplicate_material_has_own_records"
+DUPLICATE_KINDS = ("same_values_within_tolerance", "material_has_record_not_from_figure")
 POSSIBLE_DUPLICATE = "possible duplicate"
 
 
@@ -58,6 +62,7 @@ class SetSpec:
     labels: frozenset
     drop_most_influential: bool = False
     duplicate_rule: bool = True
+    duplicate_kind: str = "same_values_within_tolerance"
 
 
 def reader_records(papers: Iterable[tuple], profile: Mapping) -> list[Rec2]:
@@ -159,8 +164,22 @@ def decide(records: list, spec: SetSpec, profile: Mapping, tolerance: float) -> 
             used.update(outcome=vals[outcome][0], predictor=vals[predictor][0])
         out[r.identity] = (reason, used)
     if spec.duplicate_rule:
-        _duplicates(records, out, tolerance)
+        if spec.duplicate_kind == "material_has_record_not_from_figure":
+            _duplicates_by_material(records, out)
+        else:
+            _duplicates(records, out, tolerance)
     return out
+
+
+def _duplicates_by_material(records: list, decisions: dict) -> None:
+    """Plan v2.1: an eligible possible duplicate is left out when its paper holds any record of the same material that
+    did not come from a figure point (eligible or not); a material whose only records are figure-point records keeps
+    them, labelled."""
+    own = {(r.paper, material_key(r.material or "")) for r in records if not r.possible_duplicate}
+    for r in records:
+        reason, used = decisions[r.identity]
+        if reason == ELIGIBLE and r.possible_duplicate and (r.paper, material_key(r.material or "")) in own:
+            decisions[r.identity] = (DUPLICATE_OWN, used)
 
 
 def _close(a: float, b: float, tol: float) -> bool:
@@ -187,7 +206,10 @@ def sets_of(plan: Mapping) -> dict:
     """{set name: SetSpec}: the primary set and each sensitivity set of a format 2 plan."""
     base_rules, base_tags = list(plan["eligibility"]), tuple(plan["tags_in_primary"])
     base_labels = frozenset(plan["labels_in_primary"])
-    out = {"primary": SetSpec(base_rules, base_tags, base_labels)}
+    kind = plan["duplicate_rule"].get("kind", DUPLICATE_KINDS[0])
+    if kind not in DUPLICATE_KINDS:
+        raise PL.PlanError(f"duplicate_rule.kind must be one of {DUPLICATE_KINDS}")
+    out = {"primary": SetSpec(base_rules, base_tags, base_labels, duplicate_kind=kind)}
     for s in plan["sensitivity"]:
         rules, tags, labels, drop, dup = list(base_rules), base_tags, base_labels, False, True
         k = s["kind"]
@@ -208,7 +230,7 @@ def sets_of(plan: Mapping) -> dict:
             dup = False
         else:
             raise PL.PlanError(f"sensitivity kind {k} is not known")
-        out[s["name"]] = SetSpec(rules, tags, labels, drop, dup)
+        out[s["name"]] = SetSpec(rules, tags, labels, drop, dup, kind)
     return out
 
 

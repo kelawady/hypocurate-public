@@ -163,3 +163,25 @@ def test_a_new_figure_record_with_a_reference_value_is_still_a_possible_duplicat
     recs = R2.reader_records([("PaperX", [a, dup], {})], P2)
     d = R2.decide(recs, specs()["primary"], P2, 0.02)
     assert [d[r.identity][0] for r in recs] == ["eligible", R2.DUPLICATE]
+
+
+def test_plan_v2_1_s_duplicate_kind_leaves_out_figure_records_of_a_material_the_paper_has_own_records_of():
+    # owner, 2026-11-28 (decision 1 after round 1): left out when the paper has any record of the same material that
+    # did not come from a figure point; kept, labelled, when a material's only records are figure-point records
+    plan = copy.deepcopy(PLAN2)
+    plan["duplicate_rule"]["kind"] = "material_has_record_not_from_figure"
+    own = reader_rec(0, "1.20", "1.0e5", material="M1")
+    far = dup_rec(1, "1.90", "7.0e6", material="M1")       # not within 2%: plan v2 keeps it, v2.1 leaves it out
+    alone = dup_rec(2, "1.50", "5e5", material="M2")       # M2 has only figure-point records
+    recs = R2.reader_records([("PaperX", [own, far, alone], {})], P2)
+    s1 = R2.sets_of(plan)
+    d = R2.decide(recs, s1["primary"], P2, 0.02)
+    assert [d[r.identity][0] for r in recs] == ["eligible", R2.DUPLICATE_OWN, "eligible"]
+    d = R2.decide(recs, s1["keep_possible_duplicates"], P2, 0.02)
+    assert [d[r.identity][0] for r in recs] == ["eligible", "eligible", "eligible"]
+    d = R2.decide(recs, specs()["primary"], P2, 0.02)                 # plan v2, unchanged
+    assert [d[r.identity][0] for r in recs] == ["eligible", "eligible", "eligible"]
+    bad = copy.deepcopy(plan)
+    bad["duplicate_rule"]["kind"] = "nonsense"
+    with pytest.raises(PL.PlanError):
+        R2.sets_of(bad)
