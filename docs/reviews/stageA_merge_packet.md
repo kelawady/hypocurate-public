@@ -52,7 +52,7 @@ profile is profile 2 (CLAUDE.md rule 6). **Proof that grain size is unchanged** 
   comment.
 - **Plans stored before A1:** analysis now reads the predictor from the locked plan's `variables.predictor.field`. Plans
   have carried that field since step 6 (`pipeline/plan.py` on main). In the development database 12 of 12 stored plans
-  have it. **Live database:** LIVE_PLAN_COUNT
+  have it. **Live database:** 8 of 8 stored plans have it (counted by the owner in a read-only session, 2026-11-28).
 
 ## 1a. Fix from the owner's packet review: the duplicate tolerance's own key (2026-11-27)
 
