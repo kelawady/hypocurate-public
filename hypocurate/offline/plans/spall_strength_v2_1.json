@@ -1,0 +1,531 @@
+{
+ "plan_format": 2,
+ "profile": "spall_strength_v2_1",
+ "profile_fingerprint": "f8f231450673c27de06dc7e93ae02538ecfd56eb74bab9c17c20782b63224f69",
+ "claim": "Spall strength rises with strain rate.",
+ "question_as_tested": "In the sources searched, among metals and alloys whose spall was produced by flyer-plate impact (a flyer plate striking the sample, however it was launched) at an initial temperature of 290–300 K, does log10 spall strength increase with log10 strain rate, with one baseline per material and one shared slope (k > 0)?",
+ "eligibility": [
+  {
+   "name": "outcome_and_predictor_positive",
+   "rule": "finite_positive",
+   "fields": [
+    "spall_strength",
+    "strain_rate"
+   ]
+  },
+  {
+   "name": "room_temperature",
+   "rule": "band",
+   "field": "initial_temperature",
+   "low": 290,
+   "high": 300,
+   "unstated": "assign_if_paper_states_none",
+   "assigned_value": 295.0,
+   "assigned_when": "the paper states no initial temperature for any of its records and reports no non-ambient test"
+  },
+  {
+   "name": "experiment_category",
+   "rule": "category",
+   "field": "experiment_type",
+   "categories": [
+    "flyer_plate_impact"
+   ],
+   "exclude_explosively_driven": false,
+   "label_map": {
+    "Planar Impact": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "planar impact: a flyer plate strikes the sample"
+    },
+    "Explosive": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": true,
+     "why": "Paper 22, its only source: an aluminium flyer plate launched by an explosive assembly"
+    },
+    "Spallation": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "Paper 26, its only source, fires plates from a single-stage gas gun"
+    },
+    "Planar Impact (Gas Gun)": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "planar impact from a gas gun"
+    },
+    "Lateral Stress": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "Paper 26, its only source, fires plates from a single-stage gas gun"
+    },
+    "Gas gun Plate Impact": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "plate impact from a gas gun"
+    },
+    "Planar Impact (Hugoniot EOS)": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "planar impact"
+    },
+    "Planar Impact (Spallation)": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "planar impact"
+    },
+    "Plate Impact": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "plate impact"
+    },
+    "Planar Impact (Recovery)": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "planar impact"
+    },
+    "Plate impact": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "plate impact"
+    },
+    "Recovery": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "Paper 26, its only source, fires plates from a single-stage gas gun"
+    },
+    "Planar Impact (3-Point PDV)": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "planar impact"
+    },
+    "Planar Plate Impact": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "planar plate impact"
+    },
+    "Equation-of-State": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "Paper 26, its only source, fires plates from a single-stage gas gun"
+    }
+   },
+   "unmapped": "exclude"
+  }
+ ],
+ "tags_in_primary": [
+  "stated",
+  "calculated",
+  "figure",
+  "figure_by_eye"
+ ],
+ "labels_in_primary": [
+  "series value",
+  "range midpoint",
+  "not strictly the field",
+  "unit unverified",
+  "unit reinterpreted",
+  "unverified",
+  "derived",
+  "reference value",
+  "from figure",
+  "possible duplicate",
+  "by eye",
+  "cross-check disagrees",
+  "conflict",
+  "method: corrected",
+  "method: two sound speeds",
+  "method: other",
+  "readings disagree",
+  "assumed room temperature"
+ ],
+ "label_inheritance": true,
+ "duplicate_rule": {
+  "rule": "a possible-duplicate record (made from a figure point) is left out of the primary set when its paper has any record of the same material that did not come from a figure point; a material whose only records in the paper are figure-point records keeps them, labelled; kept and counted",
+  "tolerance": 0.02,
+  "kind": "material_has_record_not_from_figure"
+ },
+ "model": {
+  "model": "material_intercepts_shared_slope",
+  "outcome": {
+   "field": "spall_strength",
+   "transformation": "log10"
+  },
+  "predictor": {
+   "field": "strain_rate",
+   "transformation": "log10"
+  },
+  "baseline": "material",
+  "cluster": "paper",
+  "alpha": 0.05,
+  "alternative": "greater",
+  "min_distinct_predictor_values": 2
+ },
+ "sufficiency": {
+  "option": "fixed_minimum",
+  "minimums": {
+   "min_records": 30,
+   "min_materials": 5,
+   "min_groups": 10,
+   "min_resid_df": 10
+  }
+ },
+ "calibration": {
+  "methods": [
+   "estimated"
+  ]
+ },
+ "sensitivity": [
+  {
+   "name": "exclude_assigned_temperature",
+   "kind": "replace_rule",
+   "rule": "room_temperature",
+   "with": {
+    "name": "room_temperature",
+    "rule": "band",
+    "field": "initial_temperature",
+    "low": 290,
+    "high": 300,
+    "unstated": "exclude"
+   },
+   "description": "No temperature is assigned: records whose paper states none are excluded, and so are records whose temperature is assumed at room temperature (profile v2.1's record rule).",
+   "also_drop_labels": [
+    "assumed room temperature"
+   ]
+  },
+  {
+   "name": "drop_explosively_driven",
+   "kind": "replace_rule",
+   "rule": "experiment_category",
+   "with": {
+    "name": "experiment_category",
+    "rule": "category",
+    "field": "experiment_type",
+    "categories": [
+     "flyer_plate_impact"
+    ],
+    "exclude_explosively_driven": true,
+    "label_map": {
+     "Planar Impact": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "planar impact: a flyer plate strikes the sample"
+     },
+     "Explosive": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": true,
+      "why": "Paper 22, its only source: an aluminium flyer plate launched by an explosive assembly"
+     },
+     "Spallation": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "Paper 26, its only source, fires plates from a single-stage gas gun"
+     },
+     "Planar Impact (Gas Gun)": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "planar impact from a gas gun"
+     },
+     "Lateral Stress": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "Paper 26, its only source, fires plates from a single-stage gas gun"
+     },
+     "Gas gun Plate Impact": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "plate impact from a gas gun"
+     },
+     "Planar Impact (Hugoniot EOS)": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "planar impact"
+     },
+     "Planar Impact (Spallation)": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "planar impact"
+     },
+     "Plate Impact": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "plate impact"
+     },
+     "Planar Impact (Recovery)": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "planar impact"
+     },
+     "Plate impact": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "plate impact"
+     },
+     "Recovery": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "Paper 26, its only source, fires plates from a single-stage gas gun"
+     },
+     "Planar Impact (3-Point PDV)": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "planar impact"
+     },
+     "Planar Plate Impact": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "planar plate impact"
+     },
+     "Equation-of-State": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "Paper 26, its only source, fires plates from a single-stage gas gun"
+     }
+    },
+    "unmapped": "exclude"
+   },
+   "description": "Records from explosively driven experiments (including explosively launched flyers) are excluded."
+  },
+  {
+   "name": "widen_band_to_600k",
+   "kind": "replace_rule",
+   "rule": "room_temperature",
+   "with": {
+    "name": "room_temperature",
+    "rule": "band",
+    "field": "initial_temperature",
+    "low": 290,
+    "high": 600.0,
+    "unstated": "assign_if_paper_states_none",
+    "assigned_value": 295.0,
+    "assigned_when": "the paper states no initial temperature for any of its records and reports no non-ambient test"
+   },
+   "description": "The temperature band is widened to 290–600 K."
+  },
+  {
+   "name": "without_most_influential_paper",
+   "kind": "without_most_influential_paper",
+   "description": "The paper with the largest share of slope information is left out."
+  },
+  {
+   "name": "stated_only",
+   "kind": "tags_in_primary",
+   "tags": [
+    "stated"
+   ],
+   "labels": [],
+   "description": "Stated values with no label only: no calculated, figure or labelled values."
+  },
+  {
+   "name": "drop_series_value",
+   "kind": "drop_labels",
+   "labels": [
+    "series value"
+   ],
+   "description": "Values labelled 'series value' (carried or inherited) are left out."
+  },
+  {
+   "name": "drop_range_midpoint",
+   "kind": "drop_labels",
+   "labels": [
+    "range midpoint"
+   ],
+   "description": "Values labelled 'range midpoint' (carried or inherited) are left out."
+  },
+  {
+   "name": "drop_not_strictly_the_field",
+   "kind": "drop_labels",
+   "labels": [
+    "not strictly the field"
+   ],
+   "description": "Values labelled 'not strictly the field' (carried or inherited) are left out."
+  },
+  {
+   "name": "drop_unit_unverified",
+   "kind": "drop_labels",
+   "labels": [
+    "unit unverified"
+   ],
+   "description": "Values labelled 'unit unverified' (carried or inherited) are left out."
+  },
+  {
+   "name": "drop_unit_reinterpreted",
+   "kind": "drop_labels",
+   "labels": [
+    "unit reinterpreted"
+   ],
+   "description": "Values labelled 'unit reinterpreted' (carried or inherited) are left out."
+  },
+  {
+   "name": "drop_unverified",
+   "kind": "drop_labels",
+   "labels": [
+    "unverified"
+   ],
+   "description": "Values labelled 'unverified' (carried or inherited) are left out."
+  },
+  {
+   "name": "drop_derived",
+   "kind": "drop_labels",
+   "labels": [
+    "derived"
+   ],
+   "description": "Values labelled 'derived' (carried or inherited) are left out."
+  },
+  {
+   "name": "drop_reference_value",
+   "kind": "drop_labels",
+   "labels": [
+    "reference value"
+   ],
+   "description": "Values labelled 'reference value' (carried or inherited) are left out."
+  },
+  {
+   "name": "drop_from_figure",
+   "kind": "drop_labels",
+   "labels": [
+    "from figure"
+   ],
+   "description": "Values labelled 'from figure' (carried or inherited) are left out."
+  },
+  {
+   "name": "drop_possible_duplicate",
+   "kind": "drop_labels",
+   "labels": [
+    "possible duplicate"
+   ],
+   "description": "Values labelled 'possible duplicate' (carried or inherited) are left out."
+  },
+  {
+   "name": "drop_by_eye",
+   "kind": "drop_labels",
+   "labels": [
+    "by eye"
+   ],
+   "description": "Values labelled 'by eye' (carried or inherited) are left out."
+  },
+  {
+   "name": "drop_cross_check_disagrees",
+   "kind": "drop_labels",
+   "labels": [
+    "cross-check disagrees"
+   ],
+   "description": "Values labelled 'cross-check disagrees' (carried or inherited) are left out."
+  },
+  {
+   "name": "drop_conflict",
+   "kind": "drop_labels",
+   "labels": [
+    "conflict"
+   ],
+   "description": "Values labelled 'conflict' (carried or inherited) are left out."
+  },
+  {
+   "name": "acoustic_spall_only",
+   "kind": "drop_labels",
+   "labels": [
+    "method: corrected",
+    "method: two sound speeds",
+    "method: other"
+   ],
+   "description": "Spall strengths labelled with a non-acoustic method (and values derived from them) are left out."
+  },
+  {
+   "name": "add_outside_plausible_range",
+   "kind": "add_labels",
+   "labels": [
+    "outside plausible range"
+   ],
+   "description": "Values outside their plausible range (no single unit reread fits) are put back."
+  },
+  {
+   "name": "keep_possible_duplicates",
+   "kind": "keep_possible_duplicates",
+   "description": "Possible-duplicate records left out by the duplicate rule (their paper has own records of the material) are put back."
+  },
+  {
+   "name": "drop_readings_disagree",
+   "kind": "drop_labels",
+   "labels": [
+    "readings disagree"
+   ],
+   "description": "Values on which the paper's two readings disagree (the first reading's value is used in the primary set) are left out."
+  },
+  {
+   "name": "add_average_slope",
+   "kind": "add_labels",
+   "labels": [
+    "average slope"
+   ],
+   "description": "Strain rates derived from a trace's average slope (peak to pullback minimum), left out of the primary set, are put back."
+  }
+ ],
+ "runs": [
+  "reader_records_under_plan",
+  "reference_records_under_plan",
+  "reader_records_without_plan",
+  "reference_records_without_plan"
+ ],
+ "human_records": {
+  "labels": "none",
+  "statement": "The human-curated records carry no labels, so their plan v2 runs use plan v1's eligibility and are expected to equal the plan v1 results; they are reported, and the report says so."
+ },
+ "paper_groups": {
+  "development": [
+   "Paper3",
+   "Paper7",
+   "Paper15",
+   "Paper16",
+   "Paper18",
+   "Paper22",
+   "Paper27",
+   "Paper28"
+  ],
+  "diagnosed": [
+   "Paper10",
+   "Paper11",
+   "Paper12",
+   "Paper13",
+   "Paper17",
+   "Paper25"
+  ],
+  "held_out": [
+   "Paper1",
+   "Paper2",
+   "Paper4",
+   "Paper5",
+   "Paper6",
+   "Paper8",
+   "Paper9",
+   "Paper14",
+   "Paper19",
+   "Paper20",
+   "Paper21",
+   "Paper23",
+   "Paper24",
+   "Paper26",
+   "Paper29",
+   "Paper30"
+  ]
+ },
+ "claims_by_group": "The test runs on all 30 papers. Of the 14 papers informative in the human records, 11 are development or diagnosed papers and 3 are held out (14, 23, 24), so the test on the reader's records is not a blind result. The 16 held-out papers measure reading accuracy and completeness on unseen papers.",
+ "minimums_review": "Kept on review (owner, 2026-11-28): reviewed after plan v1's results were known; none computed from them.",
+ "record_rules": {
+  "values": "Values chosen per field by profile v2's source priority and conflict preferences; every candidate is kept, labelled; a label never decides a value.",
+  "strain_rate": "As each paper reports it, or as calculated from the unloading part of the free-surface velocity trace.",
+  "spall_strength": "The acoustic form preferred where a paper states two methods; non-acoustic values labelled with their method and counted.",
+  "same_material": "Each material label after normalization (profile: normalized_label) is its own material; forms with different labels have different baselines.",
+  "experiment": "The reader reports the experiment as the paper describes it; code maps the description to a category (offline.categories).",
+  "not_copied": "No spall strength for a shot the paper says did not spall; no value copied from another shot."
+ },
+ "drafted": {
+  "by": "Claude Code from the owner's decisions 1-7 after development round 1 (2026-11-28); no model call",
+  "status": "LOCKED (owner, 2026-11-28)",
+  "written_after": "Plan v2.1 was written after development round 1's results on the 14 development and diagnosed papers were known, including the reader's slope under plan v2 (k = -0.16 ± 0.13, not supported, 14 papers only), and before any held-out paper was read by version 2."
+ },
+ "approved": {
+  "by": "owner",
+  "on": "2026-11-28",
+  "answers": "plan v2.1 and profile v2.1 approved with one addition (the record rule 'assumed room temperature'), then locked"
+ },
+ "label_sets_scope": "outcome_and_predictor",
+ "changes_from_plan_v2": "docs/reviews/v2_1_plan_draft.md"
+}

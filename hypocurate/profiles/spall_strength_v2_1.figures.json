@@ -1,0 +1,150 @@
+{
+  "comment": "How the figure tool maps an axis title to a profile field (A9, developed on the development papers only). Like the reading instructions, outside the profile's fingerprint. A title maps to the first field whose words all appear in it (case folded); otherwise the axis is not a profile field.",
+  "axis_titles": [
+    {
+      "field": "spall_pullback_velocity",
+      "words": [
+        "pullback"
+      ]
+    },
+    {
+      "field": "spall_pullback_velocity",
+      "words": [
+        "pull-back"
+      ]
+    },
+    {
+      "field": "spall_strength",
+      "words": [
+        "spall",
+        "strength"
+      ]
+    },
+    {
+      "field": "spall_strength",
+      "words": [
+        "spall",
+        "gpa"
+      ]
+    },
+    {
+      "field": "spall_strength",
+      "words": [
+        "σsp"
+      ]
+    },
+    {
+      "field": "spall_strength",
+      "words": [
+        "spallation",
+        "strength"
+      ]
+    },
+    {
+      "field": "strain_rate",
+      "words": [
+        "strain",
+        "rate"
+      ]
+    },
+    {
+      "field": "strain_rate",
+      "words": [
+        "ε̇"
+      ]
+    },
+    {
+      "field": "pulse_duration",
+      "words": [
+        "pulse",
+        "duration"
+      ]
+    },
+    {
+      "field": "longitudinal_stress_hel",
+      "words": [
+        "hel"
+      ]
+    },
+    {
+      "field": "initial_temperature",
+      "words": [
+        "temperature"
+      ]
+    },
+    {
+      "field": "peak_stress",
+      "words": [
+        "peak",
+        "stress"
+      ]
+    },
+    {
+      "field": "peak_stress",
+      "words": [
+        "shock",
+        "stress"
+      ]
+    },
+    {
+      "field": "peak_stress",
+      "words": [
+        "σh"
+      ]
+    },
+    {
+      "field": "impact_velocity",
+      "words": [
+        "impact",
+        "velocity"
+      ]
+    }
+  ],
+  "units": {
+    "spall_pullback_velocity": [
+      [
+        "km/s",
+        1000.0
+      ],
+      [
+        "mm/μs",
+        1000.0
+      ],
+      [
+        "mm/µs",
+        1000.0
+      ],
+      [
+        "mm/us",
+        1000.0
+      ],
+      [
+        "m/s",
+        1.0
+      ],
+      [
+        "m/sec",
+        1.0
+      ]
+    ],
+    "initial_temperature": [
+      [
+        "°c",
+        273.15,
+        "offset"
+      ],
+      [
+        "k",
+        0.0,
+        "offset"
+      ]
+    ]
+  },
+  "label_units": {
+    "µs": "pulse_duration",
+    "us": "pulse_duration",
+    "m/s": "impact_velocity",
+    "°c": "initial_temperature",
+    "gpa": "peak_stress"
+  }
+}

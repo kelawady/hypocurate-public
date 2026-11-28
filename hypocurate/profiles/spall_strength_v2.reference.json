@@ -1,0 +1,450 @@
+{
+ "source": "S. P. Marsh (ed.), LASL Shock Hugoniot Data, University of California Press, Berkeley, 1980, ISBN 0-520-04008-2",
+ "copy": "scan at https://ancient.hydro.nsc.ru/chem/biblio/lasl_shock.pdf, SHA-256 3e6efa19bb7bdc9ba50773adb052df18f840c45e1073b4aa13daf6dace69275b (kept outside the repository)",
+ "fields": [
+  "initial_density",
+  "bulk_sound_speed"
+ ],
+ "materials": [
+  {
+   "marsh_name": "COBALT",
+   "values": [
+    {
+     "field": "initial_density",
+     "text": "8.820",
+     "unit": "g/cm³",
+     "page": 56,
+     "where": "header, 'Average ρ0'"
+    },
+    {
+     "field": "bulk_sound_speed",
+     "text": "4.77",
+     "unit": "km/s",
+     "page": 56,
+     "where": "the printed fit 'Us = c0 + s Up' (Hugoniot intercept c0)"
+    }
+   ],
+   "for_materials": [
+    "Co"
+   ],
+   "element": "Co"
+  },
+  {
+   "marsh_name": "COPPER",
+   "values": [
+    {
+     "field": "initial_density",
+     "text": "8.924",
+     "unit": "g/cm³",
+     "page": 57,
+     "where": "header, 'Average ρ0'"
+    },
+    {
+     "field": "bulk_sound_speed",
+     "text": "3.91",
+     "unit": "km/s",
+     "page": 57,
+     "where": "the printed fit 'Us = c0 + s Up' (Hugoniot intercept c0)"
+    }
+   ],
+   "for_materials": [
+    "Cu"
+   ],
+   "element": "Cu"
+  },
+  {
+   "marsh_name": "IRON",
+   "values": [
+    {
+     "field": "initial_density",
+     "text": "7.856",
+     "unit": "g/cm³",
+     "page": 89,
+     "where": "header, 'Average ρ0'"
+    }
+   ],
+   "for_materials": [
+    "Fe"
+   ],
+   "note": "Marsh prints no linear Us-Up fit for iron (its phase transition near 13 GPa), so no c0: no reference value",
+   "element": "Fe"
+  },
+  {
+   "marsh_name": "MAGNESIUM",
+   "values": [
+    {
+     "field": "initial_density",
+     "text": "1.740",
+     "unit": "g/cm³",
+     "page": 105,
+     "where": "header, 'Average ρ0'"
+    },
+    {
+     "field": "bulk_sound_speed",
+     "text": "4.50",
+     "unit": "km/s",
+     "page": 105,
+     "where": "the printed fit 'Us = c0 + s Up' (Hugoniot intercept c0)"
+    }
+   ],
+   "for_materials": [
+    "Mg"
+   ],
+   "element": "Mg"
+  },
+  {
+   "marsh_name": "MOLYBDENUM",
+   "values": [
+    {
+     "field": "initial_density",
+     "text": "10.208",
+     "unit": "g/cm³",
+     "page": 108,
+     "where": "header, 'Average ρ0'"
+    },
+    {
+     "field": "bulk_sound_speed",
+     "text": "5.14",
+     "unit": "km/s",
+     "page": 108,
+     "where": "the printed fit 'Us = c0 + s Up' (Hugoniot intercept c0)"
+    }
+   ],
+   "for_materials": [
+    "Mo"
+   ],
+   "element": "Mo"
+  },
+  {
+   "marsh_name": "NICKEL",
+   "values": [
+    {
+     "field": "initial_density",
+     "text": "8.875",
+     "unit": "g/cm³",
+     "page": 111,
+     "where": "header, 'Average ρ0'"
+    },
+    {
+     "field": "bulk_sound_speed",
+     "text": "4.59",
+     "unit": "km/s",
+     "page": 111,
+     "where": "the printed fit 'Us = c0 + s Up' (Hugoniot intercept c0)"
+    }
+   ],
+   "for_materials": [
+    "Ni"
+   ],
+   "element": "Ni"
+  },
+  {
+   "marsh_name": "NIOBIUM",
+   "values": [
+    {
+     "field": "initial_density",
+     "text": "8.587",
+     "unit": "g/cm³",
+     "page": 112,
+     "where": "header, 'Average ρ0'"
+    },
+    {
+     "field": "bulk_sound_speed",
+     "text": "4.46",
+     "unit": "km/s",
+     "page": 112,
+     "where": "the printed fit 'Us = c0 + s Up' (Hugoniot intercept c0)"
+    }
+   ],
+   "for_materials": [
+    "Nb"
+   ],
+   "element": "Nb"
+  },
+  {
+   "marsh_name": "SILVER",
+   "values": [
+    {
+     "field": "initial_density",
+     "text": "10.490",
+     "unit": "g/cm³",
+     "page": 131,
+     "where": "header, 'Average ρ0'"
+    },
+    {
+     "field": "bulk_sound_speed",
+     "text": "3.27",
+     "unit": "km/s",
+     "page": 131,
+     "where": "the printed fit 'Us = c0 + s Up' (Hugoniot intercept c0)"
+    }
+   ],
+   "for_materials": [
+    "Ag"
+   ],
+   "element": "Ag"
+  },
+  {
+   "marsh_name": "VANADIUM",
+   "values": [
+    {
+     "field": "initial_density",
+     "text": "6.099",
+     "unit": "g/cm³",
+     "page": 152,
+     "where": "header, 'Average ρ0'"
+    },
+    {
+     "field": "bulk_sound_speed",
+     "text": "5.07",
+     "unit": "km/s",
+     "page": 152,
+     "where": "the printed fit 'Us = c0 + s Up' (Hugoniot intercept c0)"
+    }
+   ],
+   "for_materials": [
+    "V"
+   ],
+   "element": "V"
+  },
+  {
+   "marsh_name": "ALUMINUM, 1100",
+   "values": [
+    {
+     "field": "initial_density",
+     "text": "2.712",
+     "unit": "g/cm³",
+     "page": 165,
+     "where": "header, 'Average ρ0'"
+    },
+    {
+     "field": "bulk_sound_speed",
+     "text": "5.38",
+     "unit": "km/s",
+     "page": 165,
+     "where": "the printed fit 'Us = c0 + s Up' (Hugoniot intercept c0)"
+    }
+   ],
+   "for_materials": [
+    "Al-1100-O"
+   ],
+   "names": [
+    "1100"
+   ],
+   "commercially_pure_grade_of": "Al",
+   "note": "Marsh has no element entry for aluminium; ALUMINUM, 1100 is its commercially pure grade (owner, 2026-11-28)"
+  },
+  {
+   "marsh_name": "ALUMINUM, 6061",
+   "values": [
+    {
+     "field": "initial_density",
+     "text": "2.703",
+     "unit": "g/cm³",
+     "page": 182,
+     "where": "header, 'Average ρ0'"
+    },
+    {
+     "field": "bulk_sound_speed",
+     "text": "5.35",
+     "unit": "km/s",
+     "page": 182,
+     "where": "the printed fit 'Us = c0 + s Up' (Hugoniot intercept c0)"
+    }
+   ],
+   "for_materials": [
+    "Al-6061"
+   ],
+   "names": [
+    "6061"
+   ]
+  },
+  {
+   "marsh_name": "MAGNESIUM, AZ31B",
+   "values": [
+    {
+     "field": "initial_density",
+     "text": "1.776",
+     "unit": "g/cm³",
+     "page": 208,
+     "where": "header, 'Average ρ0'"
+    },
+    {
+     "field": "bulk_sound_speed",
+     "text": "4.57",
+     "unit": "km/s",
+     "page": 208,
+     "where": "the printed fit 'Us = c0 + s Up' (Hugoniot intercept c0)"
+    }
+   ],
+   "for_materials": [
+    "AZ31B"
+   ],
+   "note": "Paper 7's material is AZ31B (the human table writes 'Mg'); the alloy's own entry, not MAGNESIUM",
+   "names": [
+    "AZ31B"
+   ]
+  },
+  {
+   "marsh_name": "STEEL, 304",
+   "values": [
+    {
+     "field": "initial_density",
+     "text": "7.890",
+     "unit": "g/cm³",
+     "page": 212,
+     "where": "header, 'Average ρ0'"
+    },
+    {
+     "field": "bulk_sound_speed",
+     "text": "4.58",
+     "unit": "km/s",
+     "page": 212,
+     "where": "the printed fit 'Us = c0 + s Up' (Hugoniot intercept c0)"
+    }
+   ],
+   "for_materials": [
+    "304 SS"
+   ],
+   "names": [
+    "304"
+   ]
+  }
+ ],
+ "status": "transcribed 2026-11-28 from the scan's page images (each value read at 300 dpi; densities also matched the scan's text layer); checked against the development papers before use; outside the profile's fingerprint",
+ "not_in_marsh": [
+  "Al 5083",
+  "316L SS",
+  "93W",
+  "1018 CRS",
+  "A36",
+  "HSLA",
+  "HY100",
+  "Fe (Q235)",
+  "Fe-C-Mn",
+  "AF9628",
+  "AMX602",
+  "Cu-1.9Be",
+  "Cu-10Ta",
+  "CuAg",
+  "CuNb",
+  "Cu-Ni (Interface)",
+  "GRCop-84",
+  "Inconel 625",
+  "LDX 2101",
+  "Ni-60Co",
+  "Ni3Al",
+  "NiTi",
+  "Al0.1CoCrFeNi",
+  "CrMnFeCoNi",
+  "Fe40Mn20Cr20Ni20",
+  "Fe50Mn30Co10Cr10",
+  "FeCrMnNi"
+ ],
+ "element_names": {
+  "Al": [
+   "aluminum",
+   "aluminium"
+  ],
+  "Co": [
+   "cobalt"
+  ],
+  "Cu": [
+   "copper"
+  ],
+  "Fe": [
+   "iron"
+  ],
+  "Mg": [
+   "magnesium"
+  ],
+  "Mo": [
+   "molybdenum"
+  ],
+  "Ni": [
+   "nickel"
+  ],
+  "Nb": [
+   "niobium"
+  ],
+  "Ag": [
+   "silver"
+  ],
+  "V": [
+   "vanadium"
+  ]
+ },
+ "mapping_rule": "Owner, 2026-11-28, fixed before the held-out papers are read. Alloys match by exact name only; no alloy borrows from another alloy's entry. A commercially pure grade of an element (99% or more of that element, as the paper states it) maps to Marsh's entry for the element or for its commercially pure grade (aluminium: ALUMINUM, 1100). A value used through a mapping carries 'reference value' and a note naming the Marsh entry; mapped values are counted apart from exact-name values. A held-out material gets a reference value only if the rule covers it as written. Applied by code: hypocurate/reader/v2/reference.py.",
+ "mappings_in_the_14_papers": [
+  {
+   "paper": 13,
+   "material": "commercially pure aluminium, 1060",
+   "purity": "99.6% (p. 2: 'commercially pure aluminum (99.6%)')",
+   "marsh_name": "ALUMINUM, 1100"
+  },
+  {
+   "paper": 13,
+   "material": "ultrapure polycrystalline aluminium",
+   "purity": "99.9998% Al (p. 2)",
+   "marsh_name": "ALUMINUM, 1100"
+  },
+  {
+   "paper": 13,
+   "material": "single-crystal aluminium, [100]",
+   "purity": "99.999% (p. 2)",
+   "marsh_name": "ALUMINUM, 1100"
+  },
+  {
+   "paper": 13,
+   "material": "single-crystal aluminium, [111]",
+   "purity": "99.98% (p. 2)",
+   "marsh_name": "ALUMINUM, 1100"
+  },
+  {
+   "paper": 22,
+   "material": "aluminium AD1",
+   "purity": "wt % Al: 99.3 (p. 2)",
+   "marsh_name": "ALUMINUM, 1100"
+  },
+  {
+   "paper": 22,
+   "material": "magnesium Mg95",
+   "purity": "wt % Mg: 99.95 (p. 2)",
+   "marsh_name": "MAGNESIUM"
+  }
+ ],
+ "exact_names_in_the_14_papers": [
+  {
+   "paper": 3,
+   "material": "1100-O aluminium",
+   "marsh_name": "ALUMINUM, 1100"
+  },
+  {
+   "paper": 7,
+   "material": "AZ31B-4E",
+   "marsh_name": "MAGNESIUM, AZ31B"
+  },
+  {
+   "paper": 12,
+   "material": "vanadium (99.38% purity, p. 2)",
+   "marsh_name": "VANADIUM",
+   "note": "the paper names the element; exact name"
+  },
+  {
+   "paper": 13,
+   "material": "6061 (three tempers)",
+   "marsh_name": "ALUMINUM, 6061"
+  },
+  {
+   "paper": 18,
+   "material": "Cu (high-purity, annealed)",
+   "marsh_name": "COPPER",
+   "note": "the paper names the element; exact name"
+  },
+  {
+   "paper": 25,
+   "material": "304 stainless steel",
+   "marsh_name": "STEEL, 304"
+  }
+ ]
+}

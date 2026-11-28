@@ -62,3 +62,31 @@ Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
     from the repository.
 18. **Record the digest of any image a proof depends on, at the time the proof is made** (owner, 2026-11-28), so the
     image can later be identified or its rebuild compared.
+19. **The site reads each uploaded paper twice by default, with the cost shown** (owner, 2026-11-28, reader version 2
+    decision 2): one reading lost Papers 11's and 13's strain rates in development round 1; two readings combined
+    (a field one lacks filled from the other; a disagreement labelled "readings disagree") remove most of that variance.
+20. **Fix the shared number parser when the site's reader is built** (owner, 2026-11-28, reader version 2 decision 6):
+    Stage A's `reader/values.parse` reads a bare power of ten followed by a unit ("10^4 s^-1", "10^4 s-1") as 10 and
+    does not read "10^{6} s^{-1}". Version 2 corrects it in its own code only (`v2/records.parse_value`), so Stage A's
+    freeze stands; the site must not carry the bug.
+21. **The spall profile defines strain rate as the tensile (unloading) rate** (owner, 2026-11-28, after the held-out
+    report): a compressive, plastic-wave or model rate is recorded with its own label and kept out of the primary set.
+    The reference table's strain-rate column mixes these (Papers 1, 2 and 12 compressive or plastic-wave, Paper 10 a
+    model rate; `docs/reviews/v2_strain_rate_classes.md`), and version 2 used compressive figure points (Paper 1) and a
+    model rate (Paper 10) as strain rates.
+22. **Rename the trace slope's "steepest" label** (owner, 2026-11-28, after the slope diagnosis): version 2 records
+    "pixel measurement, steepest", but Stage A's `traces.features` fits one least-squares line over the middle 60% of
+    the drop from peak to pull-back minimum (20% to 80%). The label must say what the value is.
+23. **Convert a bulk sound speed printed in km/s** (owner, 2026-11-28): on Paper 24 version 2 kept "4.58 km s^-1" as
+    4.58 with "unit unverified" (and "outside plausible range"), so no strain rate was derived from its traces.
+24. **A strain rate from a trace is an estimate** (owner, 2026-11-28): recorded with two measurements, the overall
+    fit and the steepest-window slope, shown as a low-to-high range, labelled unverified, and kept out of the primary
+    set. A paper's own printed or plotted tensile rate is always preferred. (No single slope rule reproduces the
+    papers: a steepest window fixed on Paper 14 closes the gap on Papers 12 and 14 and part of 15 but overshoots
+    Papers 24 and 27 by up to 47%.)
+25. **Matching figure points, panels and insets to shots** (owner, 2026-11-28): Paper 3 Fig. 6, Paper 18 Fig. 4c,
+    Paper 8's inset.
+26. **The format-2 profile check keeps its promises** (owner, 2026-11-28, from the second-model review; deferred because
+    the loader is inside the version 2 freeze): `profiles._check_v2` should raise `ProfileError`, not `AttributeError`,
+    on a `conflict_preferences` entry that is not a mapping, and should check that the reference table file is beside
+    the profile (its message says so; `is_file()` on the joined path does not enforce it).

@@ -90,7 +90,57 @@ DIRECTION = re.compile(r"\b(hypothes\w*|claims?|verdict|increas\w*|decreas\w*|ri
                        r"depend\w*|sensitiv\w*|correlat\w*|trend\w*|slope of)\b", re.IGNORECASE)
 
 
-def test_the_reading_text_does_not_state_the_claim_or_its_direction():
-    p = P.load("spall_strength")
+@pytest.mark.parametrize("name", ["spall_strength", "spall_strength_v2"])
+def test_the_reading_text_does_not_state_the_claim_or_its_direction(name):
+    p = P.load(name)
     text = P.instructions(p) + " ".join(f["definition"] for f in p["fields"]) + p["description"]
     assert DIRECTION.findall(text) == []
+
+
+def test_profile_v2_holds_the_owner_s_decisions():
+    """Reader version 2 (owner, 2026-11-28): labels, plausible ranges, unit rereads, conflict preferences, the
+    duplicate tolerance and the trace cross-check threshold, checked as format 2; profile v1 is unchanged."""
+    v1, v2 = P.load("spall_strength"), P.load("spall_strength_v2")
+    assert v1["fingerprint"].startswith("1dd3cdb5") and v2["format"] == 2 and v2["version"] == 2
+    assert v2["plausible_ranges"]["initial_density"] == (0.5, 23.0)
+    assert v2["plausible_ranges"]["spall_strength"] == (0.01, 50.0)
+    prefs = {x["kind"]: x["prefer"] for x in v2["conflict_preferences"]}
+    assert prefs["spall_strength_two_methods"] == "acoustic" and prefs["trace_vision_vs_pixel"] == "vision"
+    assert v2["duplicates"]["tolerance"] == 0.02 and v2["trace_cross_check"]["share_of_axis"] == 0.05
+    assert ("g/cm³", "kg/m³") in v2["unit_reread_groups"]
+    assert {f["name"] for f in v2["fields"]} == {f["name"] for f in v1["fields"]}
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda p: p.pop("labels"), "missing"),
+    (lambda p: p["plausible_ranges"].update(spall_strength=[5.0, 1.0]), "low < high"),
+    (lambda p: p["plausible_ranges"].update(material=[1.0, 2.0]), "not a number field"),
+    (lambda p: p["conflict_preferences"].pop(), "exactly one entry"),
+    (lambda p: p["labels"].remove("derived"), "required"),
+])
+def test_a_broken_format_2_profile_is_refused(change, message):
+    import json
+    raw = json.loads((P.HERE / "spall_strength_v2.json").read_text(encoding="utf-8"))
+    change(raw)
+    with pytest.raises(P.ProfileError, match=message):
+        P.check(raw)
+
+
+def test_the_marsh_reference_table_records_name_value_unit_and_page_for_every_value():
+    # Decision 4 (owner, 2026-11-28): Marsh (1980) only; density and c0 only; each value with Marsh's name, the value,
+    # the unit and the page; a material Marsh does not cover (or a c0 Marsh does not print) gets nothing.
+    import json
+    from hypocurate.reader import values as V
+    t = json.loads((P.HERE / "spall_strength_v2.reference.json").read_text(encoding="utf-8"))
+    assert "ISBN 0-520-04008-2" in t["source"] and t["fields"] == ["initial_density", "bulk_sound_speed"]
+    seen = set()
+    for m in t["materials"]:
+        assert m["marsh_name"] and m["for_materials"]
+        for v in m["values"]:
+            assert v["field"] in t["fields"] and isinstance(v["page"], int) and 13 <= v["page"] <= 658
+            assert v["unit"] in ("g/cm³", "km/s") and V.parse(v["text"]) is not None
+            seen.add((m["marsh_name"], v["field"]))
+        for name in m["for_materials"]:
+            assert name not in t["not_in_marsh"]
+    assert ("IRON", "initial_density") in seen and ("IRON", "bulk_sound_speed") not in seen   # no fit printed
+    assert len(t["materials"]) == 13
