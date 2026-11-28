@@ -1,0 +1,10 @@
+{
+ "source": "S. P. Marsh (ed.), LASL Shock Hugoniot Data, University of California Press, Berkeley, 1980, ISBN 0-520-04008-2",
+ "copy": "scan at https://ancient.hydro.nsc.ru/chem/biblio/lasl_shock.pdf, SHA-256 3e6efa19bb7bdc9ba50773adb052df18f840c45e1073b4aa13daf6dace69275b (kept outside the repository)",
+ "fields": [
+  "initial_density",
+  "bulk_sound_speed"
+ ],
+ "materials": [],
+ "status": "not yet transcribed; outside the profile's fingerprint"
+}

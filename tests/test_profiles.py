@@ -94,3 +94,32 @@ def test_the_reading_text_does_not_state_the_claim_or_its_direction():
     p = P.load("spall_strength")
     text = P.instructions(p) + " ".join(f["definition"] for f in p["fields"]) + p["description"]
     assert DIRECTION.findall(text) == []
+
+
+def test_profile_v2_holds_the_owner_s_decisions():
+    """Reader version 2 (owner, 2026-11-28): labels, plausible ranges, unit rereads, conflict preferences, the
+    duplicate tolerance and the trace cross-check threshold, checked as format 2; profile v1 is unchanged."""
+    v1, v2 = P.load("spall_strength"), P.load("spall_strength_v2")
+    assert v1["fingerprint"].startswith("1dd3cdb5") and v2["format"] == 2 and v2["version"] == 2
+    assert v2["plausible_ranges"]["initial_density"] == (0.5, 23.0)
+    assert v2["plausible_ranges"]["spall_strength"] == (0.01, 50.0)
+    prefs = {x["kind"]: x["prefer"] for x in v2["conflict_preferences"]}
+    assert prefs["spall_strength_two_methods"] == "acoustic" and prefs["trace_vision_vs_pixel"] == "vision"
+    assert v2["duplicates"]["tolerance"] == 0.02 and v2["trace_cross_check"]["share_of_axis"] == 0.05
+    assert ("g/cm³", "kg/m³") in v2["unit_reread_groups"]
+    assert {f["name"] for f in v2["fields"]} == {f["name"] for f in v1["fields"]}
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda p: p.pop("labels"), "missing"),
+    (lambda p: p["plausible_ranges"].update(spall_strength=[5.0, 1.0]), "low < high"),
+    (lambda p: p["plausible_ranges"].update(material=[1.0, 2.0]), "not a number field"),
+    (lambda p: p["conflict_preferences"].pop(), "exactly one entry"),
+    (lambda p: p["labels"].remove("derived"), "required"),
+])
+def test_a_broken_format_2_profile_is_refused(change, message):
+    import json
+    raw = json.loads((P.HERE / "spall_strength_v2.json").read_text(encoding="utf-8"))
+    change(raw)
+    with pytest.raises(P.ProfileError, match=message):
+        P.check(raw)

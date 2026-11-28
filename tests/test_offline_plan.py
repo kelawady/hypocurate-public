@@ -139,3 +139,58 @@ def test_the_locked_plan_has_four_separate_runs_and_the_owner_s_temperature_rule
     names = [s["name"] for s in locked["sensitivity"]]
     assert "drop_explosively_driven" in names and "exclude_assigned_temperature" in names
     assert "add_explosive" not in names
+
+
+# Plan v2 (reader version 2), locked before any version 2 reading (owner, 2026-11-28: approved with two edits).
+SPALL_PLAN_V2 = "16c24bbd30661cd3636d0d212b3b83b9d1bc261b794a1962d0e8f28b67f0a786"
+PROFILE_V2 = P.load("spall_strength_v2")
+
+
+def test_the_locked_spall_plan_v2_is_unchanged():
+    locked = PL.load("spall_strength_v2", PROFILE_V2)
+    assert PL.fingerprint(locked) == SPALL_PLAN_V2
+    assert locked["profile_fingerprint"] == PROFILE_V2["fingerprint"]
+
+
+def test_plan_v2_keeps_plan_v1_s_model_eligibility_and_minimums():
+    v1, v2 = PL.load("spall_strength_v1", PROFILE), PL.load("spall_strength_v2", PROFILE_V2)
+    for key in ("claim", "question_as_tested", "eligibility", "model", "sufficiency", "calibration", "runs"):
+        assert v2[key] == v1[key], key
+
+
+def test_plan_v2_s_labels_and_sensitivity_sets():
+    v2 = PL.load("spall_strength_v2", PROFILE_V2)
+    assert "outside plausible range" not in v2["labels_in_primary"] and "alternate" not in v2["labels_in_primary"]
+    assert set(v2["labels_in_primary"]) | {"outside plausible range", "alternate"} == set(PROFILE_V2["labels"])
+    dropped = {lab for s in v2["sensitivity"] if s["kind"] == "drop_labels" for lab in s["labels"]}
+    assert dropped == set(v2["labels_in_primary"])           # every primary label has a set that drops it
+    kinds = {s["kind"] for s in v2["sensitivity"]}
+    assert {"add_labels", "keep_possible_duplicates", "without_most_influential_paper"} <= kinds
+    assert v2["label_inheritance"] is True and v2["duplicate_rule"]["tolerance"] == 0.02
+    assert v2["human_records"]["labels"] == "none"
+    g = v2["paper_groups"]
+    assert (len(g["development"]), len(g["diagnosed"]), len(g["held_out"])) == (8, 6, 16)
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda p: (p["labels_in_primary"].append("outside plausible range"),
+                p.update(sensitivity=[s for s in p["sensitivity"] if s["kind"] != "add_labels"])), "never enters"),
+    (lambda p: p["labels_in_primary"].append("no such label"), "labels_in_primary"),
+    (lambda p: p.update(label_inheritance=False), "label_inheritance"),
+    (lambda p: p["duplicate_rule"].update(tolerance=0.05), "duplicate_rule"),
+    (lambda p: p["human_records"].update(labels="some"), "human_records"),
+    (lambda p: p["paper_groups"]["held_out"].append("Paper3"), "paper_groups"),
+    (lambda p: p["sensitivity"].append({"name": "bad", "kind": "add_labels", "labels": ["derived"]}), "not in the primary"),
+])
+def test_a_broken_format_2_plan_is_refused(change, message):
+    plan = copy.deepcopy(PL.load("spall_strength_v2", PROFILE_V2))
+    change(plan)
+    with pytest.raises(PL.PlanError, match=message):
+        PL.check(plan, PROFILE_V2)
+
+
+def test_format_2_kinds_are_refused_in_a_format_1_plan():
+    plan = copy.deepcopy(PL.load("spall_strength_v1", PROFILE))
+    plan["sensitivity"].append({"name": "x", "kind": "drop_labels", "labels": ["derived"]})
+    with pytest.raises(PL.PlanError, match="kind must be one of"):
+        PL.check(plan, PROFILE)

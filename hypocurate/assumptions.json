@@ -14144,5 +14144,310 @@
       }
     ],
     "notes": []
+  },
+  {
+    "key": "spall_plan_v2",
+    "name": "The locked spall plan v2 (reader version 2)",
+    "state": "in_force",
+    "statement": "Plan v2 keeps plan v1's claim, model, eligibility (temperature rule, loading categories, explosive loading in the primary set), minimums, calibration and four runs. It adds labels: every label a human curator would use enters the primary set except 'outside plausible range'; derived values inherit their inputs' labels; a possible-duplicate record is left out when an eligible record of the same paper and material has the same spall strength and strain rate within the duplicate tolerance. Sensitivity sets drop each label in turn, add back out-of-range values, put back possible duplicates, and keep plan v1's sets that still apply. The human-curated records carry no labels, so their plan v2 runs are expected to equal plan v1's. The test runs on all 30 papers and is not blind (11 of the 14 human-informative papers are development or diagnosed); the 16 held-out papers measure reading accuracy and completeness.",
+    "value": {
+      "text": "spall_strength_v2, SHA-256 16c24bbd30661cd3636d0d212b3b83b9d1bc261b794a1962d0e8f28b67f0a786",
+      "unit": null
+    },
+    "category": "scientific",
+    "affects": "Which version 2 records are eligible, and its sensitivity sets.",
+    "reason": "Rules lock before reading (CLAUDE.md rule 3); the owner's decisions of 2026-11-28.",
+    "evidence": [
+      "docs/reviews/v2_reader_plan.md; docs/reviews/v2_profile_decisions.md; docs/reviews/v2_plan_draft.md."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:hypocurate/offline/plans/spall_strength_v2.json:\"plan_format\": 2"
+        },
+        {
+          "ref": "python:hypocurate.offline.plan:SENSITIVITY_KINDS_V2",
+          "equals": [
+            "drop_labels",
+            "add_labels",
+            "keep_possible_duplicates"
+          ]
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_offline_plan.py::test_the_locked_spall_plan_v2_is_unchanged",
+      "tests/test_offline_plan.py::test_plan_v2_keeps_plan_v1_s_model_eligibility_and_minimums",
+      "tests/test_offline_plan.py::test_plan_v2_s_labels_and_sensitivity_sets",
+      "tests/test_offline_plan.py::test_a_broken_format_2_plan_is_refused"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "plan_v2_minimums",
+    "name": "Plan v2's minimums, kept on review",
+    "state": "in_force",
+    "statement": "Plan v2 uses 30 records, 5 materials with two or more strain rates, 10 informative papers and 10 residual degrees of freedom, as plan v1, kept on review rather than inherited. They were reviewed after plan v1's results were known; no option was computed from them.",
+    "value": {
+      "text": "30 records; 5 materials; 10 papers; 10 residual degrees of freedom",
+      "unit": null
+    },
+    "category": "statistical",
+    "affects": "Whether the version 2 outcome can be 'sufficient'.",
+    "reason": "Owner, decision 5, 2026-11-28.",
+    "evidence": [
+      "docs/reviews/v2_reader_plan.md; docs/reviews/v2_profile_decisions.md; docs/reviews/v2_plan_draft.md."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:hypocurate/offline/plans/spall_strength_v2.json:\"min_groups\": 10"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_offline_plan.py::test_plan_v2_keeps_plan_v1_s_model_eligibility_and_minimums"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "v2_labels",
+    "name": "Version 2 labels: label, don't discard",
+    "state": "in_force",
+    "statement": "Version 2 keeps every candidate value with zero or more labels from a fixed list in profile v2 (series value, range midpoint, not strictly the field, unit unverified, unit reinterpreted, unverified, derived, reference value, from figure, possible duplicate, by eye, cross-check disagrees, conflict, three method labels, outside plausible range, alternate). A label never decides a value; the plan decides which labels enter a set. A derived value carries its inputs' labels as well as 'derived'.",
+    "value": {
+      "text": "18 labels",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "What a version 2 value carries into the plan and the report.",
+    "reason": "Owner, version 2 plan, 2026-11-28; CLAUDE.md rule 2 (version 2).",
+    "evidence": [
+      "docs/reviews/v2_reader_plan.md; docs/reviews/v2_profile_decisions.md; docs/reviews/v2_plan_draft.md."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:hypocurate/profiles/spall_strength_v2.json:\"label_inheritance\""
+        },
+        {
+          "ref": "python:hypocurate.profiles:V2_KEYS"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_profiles.py::test_profile_v2_holds_the_owner_s_decisions",
+      "tests/test_profiles.py::test_a_broken_format_2_profile_is_refused"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "v2_plausible_ranges",
+    "name": "Plausible ranges per field and the unit reread",
+    "state": "in_force",
+    "statement": "Profile v2 gives each number field a wide physical range, to catch slips (a wrong unit, a lost power of ten), not to judge values. A value outside its range is reread in the other standard units of its unit's group: when exactly one reread puts it in range, that value is used, labelled 'unit reinterpreted', with the printed value and unit kept; otherwise it is kept labelled 'outside plausible range' and stays out of the primary set.",
+    "value": {
+      "text": "e.g. density 0.5-23 g/cm³; spall strength 0.01-50 GPa; strain rate 100-1e10 s⁻¹",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which values enter as printed, reread, or not at all.",
+    "reason": "Owner, decision 3, 2026-11-28 (Papers 1 and 2 print densities with the unit 'kg/m3' at a g/cm³ magnitude).",
+    "evidence": [
+      "docs/reviews/v2_reader_plan.md; docs/reviews/v2_profile_decisions.md; docs/reviews/v2_plan_draft.md."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:hypocurate/profiles/spall_strength_v2.json:\"initial_density\": [\n      0.5,\n      23.0\n    ]"
+        },
+        {
+          "ref": "file:hypocurate/profiles/spall_strength_v2.json:\"unit_reread_groups\""
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_profiles.py::test_profile_v2_holds_the_owner_s_decisions"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "v2_conflict_preferences",
+    "name": "Conflict preferences: no conflict drops both values",
+    "state": "in_force",
+    "statement": "When two candidates of one field on one record disagree beyond 2%, version 2 keeps the preferred one and the other as 'alternate': the acoustic spall strength over a corrected or two-speed one (a non-acoustic stated value carries a method label and is counted); a per-shot value over a series value; a table's value over the text's; stated over derived; for traces, the vision reading over the pixel measurement; two same-kind candidates: the first, both labelled 'conflict'.",
+    "value": {
+      "text": "acoustic preferred; per-shot; table; stated; vision (traces); first",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which candidate a version 2 record uses.",
+    "reason": "Owner, decision 2, 2026-11-28 (Paper 27: 16 records lost both values in Stage A).",
+    "evidence": [
+      "docs/reviews/v2_reader_plan.md; docs/reviews/v2_profile_decisions.md; docs/reviews/v2_plan_draft.md."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:hypocurate/profiles/spall_strength_v2.json:\"prefer\": \"acoustic\""
+        },
+        {
+          "ref": "python:hypocurate.profiles:CONFLICT_KINDS"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_profiles.py::test_profile_v2_holds_the_owner_s_decisions",
+      "tests/test_profiles.py::test_a_broken_format_2_profile_is_refused"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "v2_duplicate_and_cross_check",
+    "name": "Version 2 thresholds: duplicates and the trace cross-check",
+    "state": "in_force",
+    "statement": "Two records' values are the same within 2% (profile v2 duplicates.tolerance), for the possible-duplicate rule. A trace's vision reading and pixel measurement disagree when their gap is more than 5% of the axis range (trace_cross_check.share_of_axis); the vision value is kept, labelled 'cross-check disagrees'.",
+    "value": {
+      "text": "0.02; 0.05 of the axis range",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which figure records are left out as duplicates; which trace values are labelled.",
+    "reason": "Owner, 2026-11-28 (plan v2 edit 1; CLAUDE.md rule 2, version 2).",
+    "evidence": [
+      "docs/reviews/v2_reader_plan.md; docs/reviews/v2_profile_decisions.md; docs/reviews/v2_plan_draft.md."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:hypocurate/profiles/spall_strength_v2.json:\"tolerance\": 0.02"
+        },
+        {
+          "ref": "file:hypocurate/profiles/spall_strength_v2.json:\"share_of_axis\": 0.05"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_profiles.py::test_profile_v2_holds_the_owner_s_decisions"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "v2_reference_table",
+    "name": "Reference constants from Marsh (1980) only",
+    "state": "in_force",
+    "statement": "A density or bulk sound speed the paper does not give may come from S. P. Marsh (ed.), LASL Shock Hugoniot Data (University of California Press, 1980), labelled 'reference value' and scored separately; a material not in Marsh gets none; no value from a model's memory. Each value records the material as Marsh names it, the value, the unit and the page, and is checked against the development papers' printed values (gaps over 2% reported). The copy used is a scan confirmed as the full book (SHA-256 3e6efa19…), kept outside the repository.",
+    "value": {
+      "text": "Marsh 1980: density and bulk sound speed only",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which formula inputs may come from outside a paper.",
+    "reason": "Owner, decision 4, 2026-11-28; CLAUDE.md rule 10.",
+    "evidence": [
+      "docs/reviews/v2_reader_plan.md; docs/reviews/v2_profile_decisions.md; docs/reviews/v2_plan_draft.md."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:hypocurate/profiles/spall_strength_v2.json:\"reference_table\": \"spall_strength_v2.reference.json\""
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_profiles.py::test_profile_v2_holds_the_owner_s_decisions"
+    ],
+    "history": [],
+    "notes": []
   }
 ]

@@ -30,6 +30,12 @@ from typing import Any, Mapping
 
 HERE = Path(__file__).resolve().parent
 FORMAT_VERSION = 1
+# Format 2 (reader version 2; owner, 2026-11-28): format 1 plus the version 2 settings checked by `_check_v2`.
+FORMAT_VERSIONS = (1, 2)
+V2_KEYS = ("labels", "plausible_ranges", "unit_reread_groups", "conflict_preferences", "duplicates",
+           "trace_cross_check", "reference_table", "label_inheritance")
+CONFLICT_KINDS = ("spall_strength_two_methods", "per_shot_vs_series", "two_places", "stated_vs_derived",
+                  "trace_vision_vs_pixel", "same_kind_same_place")
 
 # The coded menus. A profile may use only these names.
 UNITS = MappingProxyType({  # unit: what it measures (conversions live with the code that converts)
@@ -89,7 +95,7 @@ def _need(cond: bool, message: str) -> None:
 
 def check(p: Mapping) -> None:
     """Every rule of the format. Raises ProfileError with the first broken rule."""
-    _need(p.get("format") == FORMAT_VERSION, f"format must be {FORMAT_VERSION}")
+    _need(p.get("format") in FORMAT_VERSIONS, f"format must be one of {FORMAT_VERSIONS}")
     _need(isinstance(p.get("profile"), str) and NAME.match(p["profile"]), "profile: a lower-case name")
     _need(isinstance(p.get("version"), int) and p["version"] >= 1, "version: a positive integer")
     fields = p.get("fields")
@@ -183,6 +189,43 @@ def check(p: Mapping) -> None:
 
     d = p.get("display", {})
     _need(all(isinstance(d.get(k), str) and d[k] for k in ("property", "model_words")), "display: property, model_words")
+    if p["format"] == 2:
+        _check_v2(p, by_name)
+
+
+def _check_v2(p: Mapping, by_name: Mapping) -> None:
+    """Format 2's settings (reader version 2; owner, 2026-11-28)."""
+    missing = [k for k in V2_KEYS if k not in p]
+    _need(not missing, f"format 2: missing {missing}")
+    labels = p["labels"]
+    _need(isinstance(labels, list) and labels and all(isinstance(x, str) and x.strip() for x in labels)
+          and len(set(labels)) == len(labels), "labels: a list of distinct names")
+    for must in ("derived", "possible duplicate", "outside plausible range", "alternate"):
+        _need(must in labels, f"labels: {must!r} is required")
+    ranges = p["plausible_ranges"]
+    _need(isinstance(ranges, dict) and ranges, "plausible_ranges: {field: [low, high]}")
+    for f, r in ranges.items():
+        _need(f in by_name and by_name[f]["kind"] == "number", f"plausible_ranges: {f!r} is not a number field")
+        _need(isinstance(r, list) and len(r) == 2 and all(isinstance(x, (int, float)) for x in r) and 0 < r[0] < r[1],
+              f"plausible_ranges.{f}: [low, high] with 0 < low < high")
+    groups = p["unit_reread_groups"]
+    _need(isinstance(groups, list) and all(isinstance(g, list) and len(g) >= 2 and all(isinstance(u, str) for u in g)
+                                           for g in groups), "unit_reread_groups: lists of two or more units")
+    flat = [u for g in groups for u in g]
+    _need(len(flat) == len(set(flat)), "unit_reread_groups: a unit in one group only")
+    prefs = p["conflict_preferences"]
+    _need(isinstance(prefs, list) and sorted(x.get("kind") for x in prefs) == sorted(CONFLICT_KINDS),
+          f"conflict_preferences: exactly one entry for each of {CONFLICT_KINDS}")
+    _need(all(isinstance(x.get("prefer"), str) for x in prefs), "conflict_preferences: each names what it prefers")
+    dup = p["duplicates"]
+    _need(set(dup) == {"tolerance"} and isinstance(dup["tolerance"], float) and 0 < dup["tolerance"] < 1,
+          "duplicates: {tolerance: a fraction}")
+    tc = p["trace_cross_check"]
+    _need(set(tc) == {"share_of_axis"} and isinstance(tc["share_of_axis"], float) and 0 < tc["share_of_axis"] < 1,
+          "trace_cross_check: {share_of_axis: a fraction}")
+    _need(isinstance(p["reference_table"], str) and (HERE / p["reference_table"]).is_file(),
+          "reference_table: a file beside the profile")
+    _need(isinstance(p["label_inheritance"], str) and p["label_inheritance"].strip(), "label_inheritance: a statement")
 
 
 def load(name: str) -> Mapping:
