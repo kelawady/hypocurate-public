@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "profile": "grain_size_strengthening",
+  "version": 2,
+  "description": "Grain-size strengthening (Hall-Petch) in high-entropy alloys: the sprint 1 property, profile 1 (A1, owner 2026-11-27). Its values are those pipeline/profile.py held before A1; the web pipeline reads them from here through pipeline/profile.py, which keeps the app-only settings (sources, tags, sensitivity sets).",
+  "fields": [
+    {"name": "composition", "unit": "text", "kind": "text", "role": "material", "definition": "The alloy's composition in atomic percent."},
+    {"name": "grain_size", "unit": "µm", "kind": "number", "role": "predictor", "definition": "Average grain size."},
+    {"name": "yield_strength", "unit": "MPa", "kind": "number", "role": "outcome", "definition": "Yield strength (0.2 per cent offset or as reported)."},
+    {"name": "ultimate_tensile_strength", "unit": "MPa", "kind": "number", "role": "context", "definition": "Ultimate tensile strength."},
+    {"name": "test_type", "unit": "text", "kind": "text", "role": "context", "definition": "Tension or compression."},
+    {"name": "test_temperature", "unit": "°C", "kind": "number", "role": "context", "definition": "Test temperature."},
+    {"name": "test_temperature_band", "unit": "text", "kind": "text", "role": "context", "definition": "Room temperature, elevated or cryogenic."},
+    {"name": "phase_class", "unit": "text", "kind": "text", "role": "context", "definition": "Phase class (for example FCC)."},
+    {"name": "microstructure", "unit": "text", "kind": "text", "role": "context", "definition": "Microstructure as reported."}
+  ],
+  "material_identity": {"kind": "composition_key", "field": "composition"},
+  "test": {
+    "model": "hall_petch_alloy_intercepts",
+    "outcome": {"field": "yield_strength", "transformation": "identity"},
+    "predictor": {"field": "grain_size", "transformation": "inverse_square_root"},
+    "baseline": "material",
+    "cluster": "paper",
+    "alpha": 0.05,
+    "alternative": "greater",
+    "min_distinct_predictor_values": 2,
+    "sufficiency": {"option": "fixed_minimum", "minimums": {"min_records": 30, "min_materials": 5, "min_groups": 10, "min_resid_df": 10}},
+    "calibration": {"methods": ["fixed", "estimated"], "simulations": 2000, "scatter": 60.0, "shift": 40.0, "estimation": "henderson_iii", "smallest_effect": 150.0}
+  },
+  "eligibility": [
+    {"rule": "finite_positive", "fields": ["yield_strength", "grain_size"]},
+    {"rule": "floor", "field": "grain_size", "minimum": 0.1},
+    {"rule": "band", "field": "test_temperature", "low": 20.0, "high": 25.0},
+    {"rule": "allowed_values", "field": "test_type", "values": ["tension"]}
+  ],
+  "sensitivity": [],
+  "duplicates": {"tolerance": 0.02},
+  "reading": {"instructions": "grain_size_strengthening.reading.md", "formulas": []},
+  "source_priority": ["stated", "calculated", "figure", "figure_by_eye"],
+  "scoring": {
+    "tolerance_relative": 0.02,
+    "side_tolerances": [0.005, 0.05],
+    "anchor_fields": ["grain_size", "yield_strength"],
+    "field_groups": {"core": ["composition", "grain_size", "yield_strength"], "other": ["ultimate_tensile_strength", "test_type", "test_temperature", "test_temperature_band", "phase_class", "microstructure"]},
+    "reference_columns": {}
+  },
+  "display": {
+    "property": "yield strength",
+    "model_words": "yield strength = a baseline per alloy + k × (grain size in µm)^-1/2",
+    "outcome_axis": "yield strength (MPa)",
+    "predictor_axis": "(grain size in µm)^-1/2",
+    "coefficient_unit": "MPa·µm^0.5"
+  }
+}

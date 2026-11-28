@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "profile": "spall_strength",
+  "version": 1,
+  "description": "Spall strength of metals and alloys from plate-impact and similar shock experiments, one record per experiment (shot or sample), read from one paper at a time (final phase, owner, 2026-11-27).",
+  "fields": [
+    {"name": "material", "unit": "text", "kind": "text", "role": "material", "definition": "The material tested, as the paper names it (alloy designation, element or composition)."},
+    {"name": "sample_label", "unit": "text", "kind": "text", "role": "record_label", "definition": "The paper's own label for the sample or shot, if it gives one."},
+    {"name": "synthesis_method", "unit": "text", "kind": "text", "role": "context", "definition": "How the material was made (for example cast, rolled, annealed, additively manufactured)."},
+    {"name": "treatment", "unit": "text", "kind": "text", "role": "context", "definition": "Any further treatment or preparation of the sample (heat treatment, surface preparation, hydrogen charging)."},
+    {"name": "initial_temperature", "unit": "K", "kind": "number", "role": "context", "definition": "The sample's temperature at impact."},
+    {"name": "quasi_static_yield_stress", "unit": "MPa", "kind": "number", "role": "context", "definition": "Yield stress measured at low (quasi-static) strain rate."},
+    {"name": "free_surface_velocity_hel", "unit": "m/s", "kind": "number", "role": "formula_input", "definition": "Free-surface velocity at the Hugoniot elastic limit."},
+    {"name": "shear_stress_hel", "unit": "GPa", "kind": "number", "role": "context", "definition": "Shear stress at the Hugoniot elastic limit."},
+    {"name": "hardness", "unit": "HV", "kind": "number", "role": "context", "definition": "Vickers hardness."},
+    {"name": "bulk_modulus", "unit": "GPa", "kind": "number", "role": "formula_input", "definition": "Bulk modulus."},
+    {"name": "shear_modulus", "unit": "GPa", "kind": "number", "role": "formula_input", "definition": "Shear modulus."},
+    {"name": "youngs_modulus", "unit": "GPa", "kind": "number", "role": "formula_input", "definition": "Young's modulus."},
+    {"name": "poissons_ratio", "unit": "1", "kind": "number", "role": "formula_input", "definition": "Poisson's ratio."},
+    {"name": "melting_point", "unit": "K", "kind": "number", "role": "context", "definition": "Melting point of the material."},
+    {"name": "sample_thickness", "unit": "mm", "kind": "number", "role": "context", "definition": "Thickness of the target sample."},
+    {"name": "sample_diameter", "unit": "mm", "kind": "number", "role": "context", "definition": "Diameter of the target sample."},
+    {"name": "grain_size", "unit": "µm", "kind": "number", "role": "context", "definition": "Average grain size of the sample."},
+    {"name": "initial_density", "unit": "g/cm³", "kind": "number", "role": "formula_input", "definition": "Initial density of the sample."},
+    {"name": "longitudinal_sound_speed", "unit": "m/s", "kind": "number", "role": "formula_input", "definition": "Longitudinal (elastic) sound speed c_l."},
+    {"name": "shear_sound_speed", "unit": "m/s", "kind": "number", "role": "formula_input", "definition": "Shear sound speed c_s."},
+    {"name": "bulk_sound_speed", "unit": "m/s", "kind": "number", "role": "formula_input", "definition": "Bulk sound speed c_b."},
+    {"name": "flyer_material_name", "unit": "text", "kind": "text", "role": "context", "definition": "Material of the flyer (impactor) plate."},
+    {"name": "flyer_material_code", "unit": "text", "kind": "text", "role": "context", "definition": "Code for the flyer material, as used in the curated table."},
+    {"name": "flyer_thickness", "unit": "mm", "kind": "number", "role": "context", "definition": "Thickness of the flyer plate."},
+    {"name": "flyer_diameter", "unit": "mm", "kind": "number", "role": "context", "definition": "Diameter of the flyer plate."},
+    {"name": "impact_velocity", "unit": "m/s", "kind": "number", "role": "context", "definition": "Velocity of the flyer at impact."},
+    {"name": "longitudinal_stress_hel", "unit": "GPa", "kind": "number", "role": "context", "definition": "Longitudinal stress at the Hugoniot elastic limit."},
+    {"name": "peak_stress", "unit": "GPa", "kind": "number", "role": "context", "definition": "Peak (Hugoniot) stress in the sample."},
+    {"name": "strain_rate", "unit": "s⁻¹", "kind": "number", "role": "predictor", "definition": "Strain rate at spall, as the paper reports it or as calculated from the unloading part of the free-surface velocity trace before spall."},
+    {"name": "pulse_duration", "unit": "µs", "kind": "number", "role": "context", "definition": "Duration of the compressive pulse."},
+    {"name": "experiment_type", "unit": "text", "kind": "text", "role": "context", "definition": "How the sample was loaded, as the paper describes it: what struck or drove the sample and what launched it (for example a flyer plate fired by a gas gun, a flyer plate driven by an explosive lens, explosive in contact with the sample, a laser)."},
+    {"name": "gas_gun_diameter", "unit": "mm", "kind": "number", "role": "context", "definition": "Bore diameter of the gas gun."},
+    {"name": "spall_strength", "unit": "GPa", "kind": "number", "role": "outcome", "definition": "Spall strength: the tensile stress at which the sample spalls."},
+    {"name": "spall_pullback_velocity", "unit": "m/s", "kind": "number", "role": "formula_input", "definition": "Pullback velocity: the drop in free-surface velocity from its peak to the first minimum before spall recompression."},
+    {"name": "reference_title", "unit": "text", "kind": "text", "role": "reference", "definition": "Title of the paper."},
+    {"name": "doi", "unit": "text", "kind": "text", "role": "reference", "definition": "DOI of the paper."}
+  ],
+  "material_identity": {"kind": "normalized_label", "field": "material"},
+  "test": {
+    "model": "material_intercepts_shared_slope",
+    "outcome": {"field": "spall_strength", "transformation": "log10"},
+    "predictor": {"field": "strain_rate", "transformation": "log10"},
+    "baseline": "material",
+    "cluster": "paper",
+    "alpha": 0.05,
+    "alternative": "greater",
+    "min_distinct_predictor_values": 2,
+    "sufficiency": {"option": "fixed_minimum", "minimums": {"min_records": 30, "min_materials": 5, "min_groups": 10, "min_resid_df": 10}},
+    "calibration": null
+  },
+  "eligibility": [
+    {"rule": "finite_positive", "fields": ["spall_strength", "strain_rate"]}
+  ],
+  "sensitivity": [],
+  "categories": {
+    "field": "experiment_type",
+    "names": {
+      "flyer_plate_impact": "A flyer plate (impactor) strikes the sample, whatever launches the flyer: a gas or powder gun, an explosive lens, a laser.",
+      "direct_explosive_loading": "An explosive in contact with the sample, or with a plate bonded to it, drives the shock; no flyer.",
+      "laser_driven": "A laser pulse drives the shock directly into the sample; no flyer."
+    },
+    "description_rules": [
+      {"category": "flyer_plate_impact", "any_words": ["flyer", "flier", "impactor", "plate impact", "planar impact", "plate-impact", "gas gun", "gas-gun", "powder gun", "light-gas", "projectile", "sabot", "launcher"]},
+      {"category": "laser_driven", "any_words": ["laser"]},
+      {"category": "direct_explosive_loading", "any_words": ["explosive", "explosively", "detonation", "explosives", "high explosive"]}
+    ],
+    "explosively_driven_words": ["explosive", "explosively", "explosives", "detonation", "explosive lens", "high explosive"]
+  },
+  "reading": {
+    "instructions": "spall_strength.reading.md",
+    "formulas": ["spall_acoustic", "spall_acoustic_corrected", "spall_two_sound_speed", "hel_longitudinal_stress", "hel_shear_from_sound_speeds", "hel_shear_from_moduli", "bulk_sound_speed_from_speeds", "elastic_moduli_from_sound_speeds", "strain_rate_from_unloading"]
+  },
+  "source_priority": ["stated", "calculated", "figure", "figure_by_eye"],
+  "scoring": {
+    "tolerance_relative": 0.02,
+    "side_tolerances": [0.005, 0.05],
+    "paper_column": "sheet",
+    "record_label_column": "Sample ID",
+    "header_row": 2,
+    "anchor_fields": ["material", "synthesis_method", "treatment", "initial_temperature", "sample_thickness", "sample_diameter", "grain_size", "initial_density", "impact_velocity", "longitudinal_stress_hel", "peak_stress", "spall_strength", "spall_pullback_velocity", "experiment_type", "gas_gun_diameter"],
+    "field_groups": {
+      "core": ["material", "spall_strength", "strain_rate", "spall_pullback_velocity", "bulk_sound_speed", "longitudinal_sound_speed", "impact_velocity", "peak_stress"],
+      "external_reference": ["initial_temperature", "initial_density", "melting_point"],
+      "other": ["synthesis_method", "treatment", "quasi_static_yield_stress", "free_surface_velocity_hel", "shear_stress_hel", "hardness", "bulk_modulus", "shear_modulus", "youngs_modulus", "poissons_ratio", "sample_thickness", "sample_diameter", "grain_size", "shear_sound_speed", "flyer_material_name", "flyer_material_code", "flyer_thickness", "flyer_diameter", "longitudinal_stress_hel", "pulse_duration", "experiment_type", "gas_gun_diameter", "reference_title", "doi"]
+    },
+    "reference_columns": {
+      "Metal Symbol": "material", "Sample ID": "sample_label", "Synthesis Method": "synthesis_method", "Treatment": "treatment",
+      "Initial Temperature (K)": "initial_temperature", "Quasi-static Yield Stress (MPa)": "quasi_static_yield_stress",
+      "Free Surface Velocity at HEL (m/s)": "free_surface_velocity_hel", "Shear Stress at HEL (GPa)": "shear_stress_hel",
+      "Hardness": "hardness", "Bulk Modulus (GPa)": "bulk_modulus", "Shear Modulus (GPa)": "shear_modulus",
+      "Young's Modulus (GPa)": "youngs_modulus", "Poisson's Ratio": "poissons_ratio", "Melting Point (K)": "melting_point",
+      "Sample Thickness (mm)": "sample_thickness", "Sample Diameter (mm)": "sample_diameter", "Grain Size (µm)": "grain_size",
+      "Initial Density (g/cm³)": "initial_density", "Longitudinal Sound Speed (m/s)": "longitudinal_sound_speed",
+      "Shear Sound Speed (m/s)": "shear_sound_speed", "Bulk Sound Speed (m/s)": "bulk_sound_speed",
+      "Flyer Material Name": "flyer_material_name", "Flyer Material Code": "flyer_material_code",
+      "Flyer Thickness (mm)": "flyer_thickness", "Flyer Diameter (mm)": "flyer_diameter", "Impact Velocity (m/s)": "impact_velocity",
+      "Longitudinal Stress at HEL (GPa)": "longitudinal_stress_hel", "Peak Stress / Hugoniot Stress (GPa)": "peak_stress",
+      "Strain Rate (s⁻¹)": "strain_rate", "Pulse Duration (µs)": "pulse_duration", "Experiment Type": "experiment_type",
+      "Gas Gun Diameter (mm)": "gas_gun_diameter", "Spall Strength (GPa)": "spall_strength",
+      "Spall Pullback Velocity (m/s)": "spall_pullback_velocity", "Reference Title": "reference_title", "DOI": "doi"
+    }
+  },
+  "display": {
+    "property": "spall strength",
+    "model_words": "log₁₀ spall strength = a baseline per material + k × log₁₀ strain rate",
+    "outcome_axis": "spall strength (GPa, log scale)",
+    "predictor_axis": "strain rate (s⁻¹, log scale)",
+    "coefficient_unit": "per decade of strain rate, in decades of spall strength"
+  }
+}

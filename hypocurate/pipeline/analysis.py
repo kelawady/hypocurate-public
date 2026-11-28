@@ -60,14 +60,15 @@ def observations(records: list[Mapping], plan: Mapping, set_key: str) -> list[st
     without_group = sum(el.group(r, settings) is None for r in records)
     if without_group:
         raise RecordsWithoutGroup(without_group)
+    predictor = plan["variables"]["predictor"]["field"]  # the profile's predictor, as the locked plan names it
     out = []
     for r in records:
         group = el.group(r, settings)
         alloy = el.alloy(r, settings.decimals)
-        if alloy is None or r["grain_size"] is None or r["outcome"] is None:
-            raise st.StatisticsError("a record in a frozen set lacks its composition, grain size or outcome")
+        if alloy is None or r[predictor] is None or r["outcome"] is None:
+            raise st.StatisticsError("a record in a frozen set lacks its composition, predictor or outcome")
         out.append(st.Observation(record_identity(r["version_fingerprint"], r["origin"], r["item_index"]),
-                                  alloy, group, r["grain_size"], r["outcome"]))
+                                  alloy, group, r[predictor], r["outcome"]))
     return out
 
 

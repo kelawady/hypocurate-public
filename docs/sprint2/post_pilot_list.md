@@ -17,3 +17,48 @@ Items deferred from the pilot, each with its source. None of them blocks the mer
 7. **Cumulative per-document cost enforcement.** For the pilot the owner approved the cap per document invocation ($2; register `pilot_document_cap`, 2026-10-23), so a re-extracted paper starts a new $2. After the pilot: enforce a cap per paper across all its invocations.
 8. **Pipeline view (R13)**, cut from the pilot by the owner.
 9. **An additive H2 bundle for the live database** (owner, 2026-10-23). The first bundle was loaded into empty pilot tables, and the loader refuses non-empty ones by design. For the pilot, the H2 inventory is reported locally, for the note. The live `/pilot/h2` page shows the counts by cause with no paper read.
+
+## From the midway submission (owner, 2026-11-02)
+
+10. **The slope without the plan, from the system itself** (plan it with the spall work). The owner computed it outside
+    the app from run 12's records CSV: all 212 records give 195 ± 45 MPa·µm^0.5 (153 usable, 27 alloys, 40 papers),
+    against the plan's 419.7 ± 62.3. Reproduce it with the app's own statistics code as a **descriptive comparison,
+    not a new sensitivity set**: it never changes the verdict and is labelled as not the plan's test, so the final report
+    can cite it from the system. Open before planning: what "usable" means here (the owner's 153 against the 212
+    stored), and where the number is shown (run page, workbook or a report table).
+11. **`scripts/publish/public_copy.sh --push`** uses the Codespace token, which cannot write to `hypocurate-public`.
+    Make it push with the owner's own GitHub sign-in (`env -u GITHUB_TOKEN … gh auth git-credential`), as done by hand
+    for the re-sync of 2026-11-02.
+
+## Stage B list (owner, 2026-11-27, on the A1 description)
+
+12. **The stored grain-size names** (`single_grain_size`, `n_alloys_two_grain_sizes`, `grain_size_range`,
+    `same_alloy_1_at_pct`, `min_grain_sizes`), kept by A1 because they are stored in run results and feed
+    fingerprints. Revisit with a migration and the owner's approval.
+13. **The access layer's grain-size vocabularies** (`access/allowlist.py`: `MODELS`, `TRANSFORMATIONS`,
+    `EXCLUSION_RULES`, `CONDITION_RANGE_FIELDS`, `ALLOY_CLASSES`; `access/vocabulary.py`), untouched in Stage A.
+    A spall plan through the web pipeline needs them generalized (safeguard change).
+
+Done in Stage A: item 10 (C3: the app's code gives 194.73 ± 44.99 on run 12's 212 records, as the owner's 195 ± 45;
+`docs/reviews/stageA_a7_test_three_ways.md`) and item 11 (`public_copy.sh --push` with the owner's own sign-in,
+rehearsed locally; the real push is the owner's).
+
+## Stage B list (owner, 2026-11-27, on the A9 results)
+
+Any fix below is a **version 2** of the frozen figure tool or text-only reader: its results are never mixed with the
+Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
+
+14. **Plausible ranges per field in the profile**, so a value far outside what the property can be (a metal density
+    1,000 times too small, as Papers 1 and 2 print it with the unit "kg/m3") is flagged.
+15. **A hard stop at the approved amount for each run** (the Stage A test figure pass ran to $11.17 against $8-10
+    approved; the ledger's budget stops only at the stage total).
+16. **The figure tool, version 2** (Stage A diagnosis): `pixels.fit_axis` refuses an axis whose labels all snap to one
+    position (now a TypeError; five test figures), and a series on a right-hand axis that was not calibrated is not
+    read on the left axis (Paper 25 Fig. 8; the locator's box cut off the right axis).
+17. **The `hc-runtime-8b` Docker image was lost in a Codespace restart (2026-11-27) and can only be rebuilt** (owner:
+    not now). No hash of it was ever recorded, so a rebuilt image cannot be shown to equal it. About 10 October runtime
+    image configs left in the local container store could not be identified as it and were removed with their stale
+    leases (owner, 2026-11-28). The restart also lost `hypocurate:runtime` and `hypocurate:test`, which can be rebuilt
+    from the repository.
+18. **Record the digest of any image a proof depends on, at the time the proof is made** (owner, 2026-11-28), so the
+    image can later be identified or its rebuild compared.

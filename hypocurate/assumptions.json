@@ -343,6 +343,9 @@
         {
           "ref": "python:hypocurate.pipeline.profile:DUPLICATE_TOLERANCE",
           "equals": 0.02
+        },
+        {
+          "ref": "file:hypocurate/profiles/grain_size_strengthening.json:\"duplicates\": {\"tolerance\": 0.02}"
         }
       ],
       "note": "Read from the locked plan (rules.duplicate_tolerance)."
@@ -363,7 +366,8 @@
     ],
     "notes": [
       "Which records are compared is decided by entry 'conflict_pairing_rule' (owner, 2026-10-05): different sources, same paper, alloy, grain size and test conditions.",
-      "Known limit (owner, 2026-10-05): grain size is a matching criterion, not something that can be in conflict. Two records whose grain sizes differ by more than 2% are separate measurements, so a grain-size disagreement between sources can never raise a conflict flag."
+      "Known limit (owner, 2026-10-05): grain size is a matching criterion, not something that can be in conflict. Two records whose grain sizes differ by more than 2% are separate measurements, so a grain-size disagreement between sources can never raise a conflict flag.",
+      "Stage A, owner 2026-11-27 (merge packet review): the value is read from its own key in the grain-size profile, duplicates.tolerance, not from the scorer's scoring.tolerance_relative; the value (0.02) is unchanged."
     ],
     "tests": [
       "tests/test_flags.py::test_exact_duplicate_and_the_tolerance_on_yield_strength",
@@ -1967,7 +1971,7 @@
           "ref": "sql:ck_analysis_result_inference_reason"
         },
         {
-          "ref": "python:hypocurate.pipeline.statistics:MODEL_MIN_GRAIN_SIZES",
+          "ref": "python:hypocurate.pipeline.statistics:MIN_DISTINCT_PREDICTOR_VALUES",
           "equals": 2
         },
         {
@@ -1990,7 +1994,9 @@
         "note": "Re-check (owner, 2026-10-06): concentrated evidence."
       }
     ],
-    "notes": [],
+    "notes": [
+      "A1 (2026-11-27): the setting was renamed from MODEL_MIN_GRAIN_SIZES to MIN_DISTINCT_PREDICTOR_VALUES (profiles); its value, 2, is unchanged."
+    ],
     "tests": [
       "tests/test_analysis_stage.py::test_use_what_is_available_with_one_group_gives_the_coefficient_only",
       "tests/test_data_model.py::test_check_one_failing_means_no_estimate",
@@ -5827,7 +5833,8 @@
       }
     ],
     "notes": [
-      "No effect on the reference numbers: the two sources share no alloy."
+      "No effect on the reference numbers: the two sources share no alloy.",
+      "A1 (2026-11-27): the setting was renamed from MODEL_MIN_GRAIN_SIZES to MIN_DISTINCT_PREDICTOR_VALUES (profiles); its value, 2, is unchanged."
     ],
     "key": "fit_alloy_rule",
     "name": "Which records a fit uses",
@@ -5851,7 +5858,7 @@
       "status": "yes",
       "settings": [
         {
-          "ref": "python:hypocurate.pipeline.statistics:MODEL_MIN_GRAIN_SIZES",
+          "ref": "python:hypocurate.pipeline.statistics:MIN_DISTINCT_PREDICTOR_VALUES",
           "equals": 2
         },
         {
@@ -12709,5 +12716,1433 @@
     "notes": [
       "Wording proposed by Claude Code from the stored plan and the owner's answers of 2026-11-02; the owner reviews it at the screenshot review."
     ]
+  },
+  {
+    "key": "stage_a_budget",
+    "name": "Stage A model spending: its own ledger and a hard budget",
+    "state": "in_force",
+    "statement": "Every Stage A model request (the offline reader, `hypocurate/reader/`) reserves its largest possible cost against a hard budget for the whole of Stage A before it is sent; a request whose reservation would take the total (finished costs plus open reservations) past the budget is not sent. The requests are recorded in their own hash-chained ledger outside the repository and are not in `model_call` or the site's $50 monthly cap until Stage B joins the two.",
+    "value": {
+      "text": "$150 for the whole of Stage A",
+      "unit": "US dollars"
+    },
+    "category": "operational",
+    "affects": "Whether a Stage A model request is sent.",
+    "reason": "Stage A reads papers offline, outside the live app's agent path and spending code (CLAUDE.md rule 12 amendment).",
+    "evidence": [
+      "CLAUDE.md rule 12 (owner, 2026-11-27).",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.ledger:BUDGET_USD",
+          "equals": 150
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_core.py::test_a_reservation_past_the_budget_is_refused",
+      "tests/test_reader_core.py::test_nothing_is_sent_past_the_budget",
+      "tests/test_reader_core.py::test_the_default_ledger_is_outside_the_repository"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "reader_model",
+    "name": "The paper reader's model and settings",
+    "state": "in_force",
+    "statement": "The paper reader is Claude Sonnet 5.5 at effort high, with up to 64,000 output tokens, given the PDF directly; the paper's text from pymupdf is used only to check quotes.",
+    "value": {
+      "text": "claude-sonnet-5-5, effort high, 64,000 output tokens, PDF given directly",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "Every reading of a paper and its cost.",
+    "reason": "A6 compared Docling with the PDF given directly and the owner chose the PDF; the effort was raised to high after the reader sampled Paper 22's tables instead of reading every row.",
+    "evidence": [
+      "docs/reviews/stageA_a6_two_papers.md; docs/reviews/stageA_text_only_freeze.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.read:READER_MODEL",
+          "equals": "claude-sonnet-5-5"
+        },
+        {
+          "ref": "python:hypocurate.reader.read:READER_EFFORT",
+          "equals": "high"
+        },
+        {
+          "ref": "python:hypocurate.reader.read:READER_MAX_TOKENS",
+          "equals": 64000
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_freeze.py::test_the_text_only_reader_is_as_frozen"
+    ],
+    "history": [],
+    "notes": [
+      "Proposed by Claude Code in Stage A development (development papers only) and approved by the owner with the Stage A register drafts, 2026-11-27 (docs/reviews/stageA_register_drafts.md)."
+    ]
+  },
+  {
+    "key": "figure_reader_model",
+    "name": "The Figure Reader's model and settings",
+    "state": "in_force",
+    "statement": "The Figure Reader is Claude Opus 5.5 at effort medium, with up to 8,000 output tokens per request.",
+    "value": {
+      "text": "claude-opus-5-5, effort medium, 8,000 output tokens",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "Every Figure Reader request and its cost.",
+    "reason": "The owner chose Opus for the Figure Reader (2026-11-27); effort and limit were set in development.",
+    "evidence": [
+      "docs/reviews/stageA_a9_figure_tool_freeze.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.figures.reader_model:FIGURE_MODEL",
+          "equals": "claude-opus-5-5"
+        },
+        {
+          "ref": "python:hypocurate.reader.figures.reader_model:FIGURE_EFFORT",
+          "equals": "medium"
+        },
+        {
+          "ref": "python:hypocurate.reader.figures.reader_model:FIGURE_MAX_TOKENS",
+          "equals": 8000
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_freeze.py::test_the_figure_tool_is_as_frozen"
+    ],
+    "history": [],
+    "notes": [
+      "Proposed by Claude Code in Stage A development (development papers only) and approved by the owner with the Stage A register drafts, 2026-11-27 (docs/reviews/stageA_register_drafts.md)."
+    ]
+  },
+  {
+    "key": "tool_configurations",
+    "name": "What each tool adds: additive passes on one fixed reading",
+    "state": "in_force",
+    "statement": "What each tool adds is measured as additive passes on one fixed text-only reading: configuration A is text only, B adds named formulas, C adds figures. The same design is used in Stage B; there is no separate one-agent demonstrator.",
+    "value": {
+      "text": "A text only; B plus named formulas (text_and_formulas); C plus figures (text_formulas_figures)",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "How A11 attributes values to tools, and the reader's design in Stage B.",
+    "reason": "One fixed base reading keeps the comparison between tools free of reading-to-reading variation (measured separately on the development papers).",
+    "evidence": [
+      "Owner, 2026-11-27 (answer to the tool-design question); docs/reviews/stageA_reading_variation.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.agent:CONFIGURATIONS"
+        },
+        {
+          "ref": "python:hypocurate.reader.figure_pass:CONFIGURATION",
+          "equals": "text_formulas_figures"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_agent.py::test_the_formula_pass_only_adds_calculated_values",
+      "tests/test_figure_pass.py::test_the_figure_pass_keeps_derived_values_out_of_the_records"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "freeze_before_test_papers",
+    "name": "Each reading configuration is frozen before the test papers",
+    "state": "in_force",
+    "statement": "Each reading configuration (the text-only reader, the formula pass, the figure tool and figure pass) is developed on the 8 development papers only and frozen (fingerprinted and pinned in a test) before the 22 test papers are read once. No later change may be motivated by a test paper; a test paper that breaks the code is recorded as a failure, not fixed and re-read. A fix found afterwards is a version 2 whose results are never mixed with the Stage A test numbers.",
+    "value": {
+      "text": "frozen before the test papers; test papers read once",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "Whether a Stage A test number can be trusted as out of sample.",
+    "reason": "Development and test on the same papers would overstate the tools' accuracy.",
+    "evidence": [
+      "Owner, 2026-11-27 (baseline in two steps; figure tool freeze; A9 diagnosis instruction).",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.freeze:fingerprints"
+        },
+        {
+          "ref": "python:hypocurate.reader.freeze:formula_pass_fingerprints"
+        },
+        {
+          "ref": "python:hypocurate.reader.freeze:figure_tool_fingerprints"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_freeze.py::test_the_text_only_reader_is_as_frozen",
+      "tests/test_reader_freeze.py::test_the_formula_pass_is_as_frozen",
+      "tests/test_reader_freeze.py::test_the_figure_tool_is_as_frozen"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "spall_profile_model",
+    "name": "The spall strength profile's model",
+    "state": "in_force",
+    "statement": "Spall strength: log10 spall strength against log10 strain rate, one baseline per material, slope shared, standard errors clustered by paper (informative papers only, with the small-sample correction), one-sided test of k > 0 at alpha 0.05 against t with (informative papers - 1) degrees of freedom, only materials with at least 2 distinct strain rates.",
+    "value": {
+      "text": "log10 spall strength = baseline per material + k log10 strain rate; k > 0 at 0.05; at least 2 strain rates",
+      "unit": null
+    },
+    "category": "statistical",
+    "affects": "The spall test's estimate, uncertainty and verdict.",
+    "reason": "CLAUDE.md rule 6, profile (b) (owner, 2026-11-27).",
+    "evidence": [
+      "CLAUDE.md rule 6; hypocurate/profiles/spall_strength.json.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:hypocurate/profiles/spall_strength.json:\"predictor\": {\"field\": \"strain_rate\", \"transformation\": \"log10\"}"
+        },
+        {
+          "ref": "file:hypocurate/profiles/spall_strength.json:\"outcome\": {\"field\": \"spall_strength\", \"transformation\": \"log10\"}"
+        },
+        {
+          "ref": "file:hypocurate/profiles/spall_strength.json:\"alpha\": 0.05"
+        },
+        {
+          "ref": "file:hypocurate/profiles/spall_strength.json:\"alternative\": \"greater\""
+        },
+        {
+          "ref": "python:hypocurate.pipeline.statistics:MIN_DISTINCT_PREDICTOR_VALUES",
+          "equals": 2
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_a1_profiles.py::test_the_log_log_fit_matches_an_independent_statsmodels_fit",
+      "tests/test_a1_profiles.py::test_the_outcome_is_untransformed_unless_named"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "model_transformations",
+    "name": "The fixed list of transformations a profile may use",
+    "state": "in_force",
+    "statement": "A profile's outcome and predictor transformations are chosen from a fixed list: identity, log10 and inverse square root. A new profile of the one model form needs the owner's approval.",
+    "value": {
+      "text": "identity, log10, inverse square root",
+      "unit": null
+    },
+    "category": "statistical",
+    "affects": "Which models a profile can express.",
+    "reason": "CLAUDE.md rule 6 (owner, 2026-11-27): one model form, set per property by its profile.",
+    "evidence": [
+      "CLAUDE.md rule 6.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.profiles:TRANSFORMATIONS",
+          "equals": [
+            "identity",
+            "log10",
+            "inverse_square_root"
+          ]
+        },
+        {
+          "ref": "python:hypocurate.pipeline.statistics:TRANSFORMATIONS"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_a1_profiles.py::test_the_outcome_is_untransformed_unless_named"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "spall_fixed_minimums",
+    "name": "Fixed minimums for the spall test",
+    "state": "in_force",
+    "statement": "Under the spall plan's fixed-minimum option, a test needs at least 30 records, 5 materials measured at two or more strain rates, 10 informative papers and 10 residual degrees of freedom; all four must be met.",
+    "value": {
+      "text": "30 records; 5 materials; 10 papers; 10 residual degrees of freedom",
+      "unit": null
+    },
+    "category": "statistical",
+    "affects": "Whether the spall outcome can be 'sufficient'; never the two validity checks.",
+    "reason": "The same minimums as the grain-size default (entry fixed_minimums), chosen for the spall plan in A5.",
+    "evidence": [
+      "offline/plans/spall_strength_v1.json; docs/reviews/stageA_spall_plan_v1.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:hypocurate/profiles/spall_strength.json:\"minimums\": {\"min_records\": 30, \"min_materials\": 5, \"min_groups\": 10, \"min_resid_df\": 10}"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_offline_run.py::test_below_the_minimums_everything_is_withheld",
+      "tests/test_offline_plan.py::test_the_locked_spall_plan_is_unchanged"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "spall_plan_v1",
+    "name": "The locked spall plan",
+    "state": "in_force",
+    "statement": "The spall plan was locked before any extraction: an unstated test temperature is assigned as ambient only when the paper states no temperature for any record and reports no heated or cooled tests, otherwise the record is excluded as scope not confirmed (a sensitivity set excludes assigned temperatures); explosive loading is in the primary set through a coded category list and a fixed mapping of the 15 experiment labels, flyer-plate impact is one category, a sensitivity set drops explosively driven tests, and a label that cannot be mapped is scope not confirmed; a fourth run uses the human records without the plan.",
+    "value": {
+      "text": "spall_strength_v1, SHA-256 94b4ecc6542a9b37ece5da8f006bb9eba0f0086b8ed267557b0d921925b58d63",
+      "unit": null
+    },
+    "category": "scientific",
+    "affects": "Which records are eligible for the spall test, and its sensitivity sets.",
+    "reason": "Rules lock before curation (CLAUDE.md rule 3); the owner's answers to the plan questions (2026-11-27).",
+    "evidence": [
+      "docs/reviews/stageA_spall_plan_v1.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.offline.plan:UNSTATED",
+          "equals": [
+            "exclude",
+            "assign_if_paper_states_none"
+          ]
+        },
+        {
+          "ref": "python:hypocurate.offline.plan:RUNS"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_offline_plan.py::test_the_locked_spall_plan_is_unchanged",
+      "tests/test_offline_plan.py::test_the_locked_plan_maps_every_label_of_the_curated_table_to_flyer_plate_impact"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "material_identity_spall",
+    "name": "Material identity for the spall profile",
+    "state": "in_force",
+    "statement": "Material identity for scoring the spall profile is a normalized label: element names become symbols and the words are sorted, so '1100-O aluminum' equals 'Al-1100-O'. Known false match: 'Cu-10Ta' equals 'Ta-10Cu'.",
+    "value": {
+      "text": "normalized label: element symbols, words sorted",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which reader record is compared with which human record.",
+    "reason": "Papers and the human table write the same material in different orders and with element names or symbols.",
+    "evidence": [
+      "docs/reviews/stageA_text_only_baseline.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.scoring.profile_score:material_key"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_profile_score.py::test_an_element_name_and_its_symbol_are_the_same_word_in_a_material_name"
+    ],
+    "history": [],
+    "notes": [
+      "Proposed by Claude Code in Stage A development (development papers only) and approved by the owner with the Stage A register drafts, 2026-11-27 (docs/reviews/stageA_register_drafts.md)."
+    ]
+  },
+  {
+    "key": "formula_library",
+    "name": "The reader's named formulas",
+    "state": "in_force",
+    "statement": "The reader may use only named formulas from a fixed library in code; no expression a model writes is evaluated. The spall profile allows nine: the acoustic form, the acoustic form with a correction quoted from the paper, the two-sound-speed form, the longitudinal stress at the elastic limit, the shear stress at the elastic limit from sound speeds or from moduli, the bulk sound speed and the elastic moduli from sound speeds, and the strain rate from the unloading.",
+    "value": {
+      "text": "nine named formulas",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which values the formula pass can calculate.",
+    "reason": "CLAUDE.md rule 14 (owner, 2026-11-27).",
+    "evidence": [
+      "CLAUDE.md rule 14; hypocurate/reader/formulas.py.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.formulas:LIBRARY"
+        },
+        {
+          "ref": "file:hypocurate/profiles/spall_strength.json:\"formulas\": [\"spall_acoustic\", \"spall_acoustic_corrected\", \"spall_two_sound_speed\""
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_agent.py::test_the_request_offers_only_the_calculate_tool_with_the_profile_s_formulas",
+      "tests/test_reader_agent.py::test_a_calculated_value_is_code_s_not_the_model_s"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "source_tags_priority",
+    "name": "Source tags and the order code chooses by",
+    "state": "in_force",
+    "statement": "Every value carries a source tag. Code chooses among a record's verified candidates by the profile's priority; candidates of the best tag that disagree beyond the tolerance are a conflict and none is used (never averaged). The tag 'figure_plain_formula' is not in the priority (entry figure_plain_formula_tag).",
+    "value": {
+      "text": "stated > calculated > figure > figure_by_eye",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which value of a field a record uses.",
+    "reason": "CLAUDE.md rule 2 (owner, 2026-11-27): code decides, and a reading by eye is ranked below measured figure values.",
+    "evidence": [
+      "CLAUDE.md rule 2.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.profiles:SOURCE_TAGS",
+          "equals": [
+            "stated",
+            "calculated",
+            "figure",
+            "figure_by_eye"
+          ]
+        },
+        {
+          "ref": "file:hypocurate/profiles/spall_strength.json:\"source_priority\": [\"stated\", \"calculated\", \"figure\", \"figure_by_eye\"]"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_core.py::test_code_applies_the_source_priority",
+      "tests/test_reader_core.py::test_disagreeing_candidates_of_the_best_tag_are_a_conflict_and_none_is_used",
+      "tests/test_figure_pass.py::test_a_stated_value_still_wins_by_the_source_priority"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "quote_required",
+    "name": "Quotes and figure records for every value",
+    "state": "in_force",
+    "statement": "A stated value and every formula input need a quote that code finds in the paper's text; a figure value needs its figure identifier and measurement record instead. A value that fails its check is kept with its status, never dropped.",
+    "value": {
+      "text": "quote for stated values and formula inputs; figure identifier and measurement record for figure values",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which values count as verified.",
+    "reason": "CLAUDE.md rule 2 (owner, 2026-11-27).",
+    "evidence": [
+      "CLAUDE.md rule 2.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.records:STATUSES"
+        },
+        {
+          "ref": "python:hypocurate.reader.records:check_value"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_core.py::test_a_stated_value_with_its_quote_is_verified_and_converted",
+      "tests/test_reader_core.py::test_a_figure_value_needs_its_figure_and_record_but_no_quote",
+      "tests/test_figure_pass.py::test_a_figure_value_without_its_measurement_record_is_refused"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "quote_matching_levels",
+    "name": "How a quote is found in the paper's text",
+    "state": "in_force",
+    "statement": "A quote is found exactly, then with spaces removed, then, for a quote of at least 12 letters and digits, by its letters and digits only (for fonts that map brackets and the plus-minus sign to other characters, as in Paper 22).",
+    "value": {
+      "text": "exact; spaces removed; letters and digits (at least 12)",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which quotes are found, and so which values are verified.",
+    "reason": "Some papers' text layers lose spaces or replace symbols.",
+    "evidence": [
+      "docs/reviews/stageA_a6_two_papers.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.records:ALNUM_MIN",
+          "equals": 12
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_core.py::test_a_quote_is_found_across_line_breaks_ligatures_and_lost_spaces",
+      "tests/test_reader_core.py::test_a_quote_is_found_through_a_font_that_replaces_brackets_and_plus_minus"
+    ],
+    "history": [],
+    "notes": [
+      "Proposed by Claude Code in Stage A development (development papers only) and approved by the owner with the Stage A register drafts, 2026-11-27 (docs/reviews/stageA_register_drafts.md)."
+    ]
+  },
+  {
+    "key": "powers_of_ten_need_a_caret",
+    "name": "A power of ten must be written as one",
+    "state": "in_force",
+    "statement": "A number is read as a power of ten only when it is written with a caret or a superscript: '105000' is a hundred and five thousand, not 10 to the 5000; '1.2 x 10-3' with its caret lost is refused, not read as 1.2.",
+    "value": {
+      "text": "caret or superscript required",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "How written numbers are converted.",
+    "reason": "Two misreadings found in A6.",
+    "evidence": [
+      "docs/reviews/stageA_a6_two_papers.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.values:parse"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_core.py::test_a_plain_number_is_never_read_as_a_power_of_ten",
+      "tests/test_reader_core.py::test_a_power_of_ten_in_a_unit_multiplies_the_value_and_a_lost_caret_is_not_read"
+    ],
+    "history": [],
+    "notes": [
+      "Proposed by Claude Code in Stage A development (development papers only) and approved by the owner with the Stage A register drafts, 2026-11-27 (docs/reviews/stageA_register_drafts.md)."
+    ]
+  },
+  {
+    "key": "reader_not_told_direction",
+    "name": "The reader is not told the claim",
+    "state": "in_force",
+    "statement": "The reader is not told the claim, its direction, the plan or other papers' values; its instructions are the profile's field definitions and reading instructions only.",
+    "value": {
+      "text": "blinded: no claim, direction, plan or other papers' values",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "What the reader can be influenced by.",
+    "reason": "CLAUDE.md rule 2 (owner, 2026-11-27).",
+    "evidence": [
+      "CLAUDE.md rule 2.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.profiles:instructions"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_profiles.py::test_the_reading_text_does_not_state_the_claim_or_its_direction",
+      "tests/test_reader_agent.py::test_the_reader_with_tools_is_not_told_the_claim_or_a_direction",
+      "tests/test_reader_core.py::test_the_reader_is_not_told_the_paper_id_the_claim_or_a_direction"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "scoring_tolerance",
+    "name": "When a reader's value matches the reference",
+    "state": "in_force",
+    "statement": "A reader's value matches the human-curated reference when it is within 2% (relative); a side table reports 0.5% and 5%.",
+    "value": {
+      "text": "0.02; side table 0.005 and 0.05",
+      "unit": null
+    },
+    "category": "statistical",
+    "affects": "Every accuracy number in Stage A.",
+    "reason": "Owner, 2026-11-27.",
+    "evidence": [
+      "docs/reviews/stageA_text_only_baseline.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:hypocurate/profiles/spall_strength.json:\"tolerance_relative\": 0.02"
+        },
+        {
+          "ref": "file:hypocurate/profiles/spall_strength.json:\"side_tolerances\": [0.005, 0.05]"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_scoring.py::test_the_tolerance_and_units_are_read_from_their_named_places"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "field_groups",
+    "name": "Scoring field groups",
+    "state": "in_force",
+    "statement": "Scores are reported in three field groups: core, external reference and other.",
+    "value": {
+      "text": "core, external_reference, other",
+      "unit": null
+    },
+    "category": "statistical",
+    "affects": "How accuracy is reported.",
+    "reason": "Owner, 2026-11-27.",
+    "evidence": [
+      "docs/reviews/stageA_text_only_baseline.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:hypocurate/profiles/spall_strength.json:\"field_groups\": {"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_profiles.py::test_every_field_is_in_one_scoring_group"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "development_test_split",
+    "name": "Development and test papers",
+    "state": "in_force",
+    "statement": "Development papers: 3, 7, 15, 16, 18, 22, 27 and 28 (3, 22 and 27 fixed, then a seeded draw of 1 vector and 4 raster papers); the other 22 are test papers.",
+    "value": {
+      "text": "development 3, 7, 15, 16, 18, 22, 27, 28; test the other 22",
+      "unit": null
+    },
+    "category": "statistical",
+    "affects": "Which papers every Stage A tool was developed on.",
+    "reason": "Owner, 2026-11-27.",
+    "evidence": [
+      "docs/reviews/stageA_text_only_baseline.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.scoring.split:SEED"
+        },
+        {
+          "ref": "python:hypocurate.scoring.split:FIXED_DEVELOPMENT",
+          "equals": [
+            "Paper3",
+            "Paper22",
+            "Paper27"
+          ]
+        },
+        {
+          "ref": "python:hypocurate.scoring.split:DRAW_VECTOR",
+          "equals": 1
+        },
+        {
+          "ref": "python:hypocurate.scoring.split:DRAW_RASTER",
+          "equals": 4
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_profile_score.py::test_the_split_is_the_recorded_draw",
+      "tests/test_profile_score.py::test_the_split_keeps_its_rules"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "figure_matching_rule",
+    "name": "Matching a figure's marker or trace to a record",
+    "state": "in_force",
+    "statement": "A marker or trace is matched to a record only through a quantity the paper states for that record (its x value within max(2 times the reading's spread, 1% of the axis range), or a printed label equal to exactly one record's stated quantity) or a printed label equal to exactly one record's sample ID after normalizing spaces, case and hyphens. Otherwise it stays unmatched and is counted, never assigned by guess. The match method is kept with each value.",
+    "value": {
+      "text": "stated quantity (x window or printed label) or exact sample ID; else unmatched",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which record a figure value belongs to.",
+    "reason": "Owner, 2026-11-27.",
+    "evidence": [
+      "docs/reviews/stageA_a9_figure_tool_freeze.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.figures.plots:match_markers"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_figure_plots.py::test_a_marker_matches_by_its_x_value_within_the_window",
+      "tests/test_figure_plots.py::test_two_stated_values_in_the_window_leave_the_marker_unmatched",
+      "tests/test_figure_plots.py::test_a_printed_label_matches_its_stated_quantity",
+      "tests/test_figure_plots.py::test_a_printed_sample_id_matches_exactly_one_record",
+      "tests/test_figure_plots.py::test_two_markers_never_share_a_record"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "figure_disagreement_recorded",
+    "name": "Figure values against stated values",
+    "state": "in_force",
+    "statement": "Every figure value with a stated (or calculated) value of the same field on its record is compared: both values and the gap are recorded, and a gap over the scoring tolerance is a disagreement. The stated value still wins by the source priority; the count is reported in A11.",
+    "value": {
+      "text": "compared at the scoring tolerance (2%)",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "What A11 reports about figures against text.",
+    "reason": "Owner, 2026-11-27.",
+    "evidence": [
+      "docs/reviews/stageA_a9_figure_pass_results.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.figure_pass:compare"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_figure_pass.py::test_every_comparison_is_kept_with_both_values_and_the_gap"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "overlay_veto_and_by_eye",
+    "name": "The overlay veto and the reading by eye",
+    "state": "in_force",
+    "statement": "The Figure Reader's verdict on code's overlay of a trace can only veto it. Its own reading by eye is a cross-check and a fallback: a gap of more than 5% of the axis range in the peak or the minimum flags the measured value, and a flagged value is withheld with the status 'flagged, not used', as entry trace_flagged_withheld states; when the measurement fails or is vetoed, the reading by eye is used under the tag 'figure_by_eye', ranked below measured values and never merged with them.",
+    "value": {
+      "text": "veto only; flag at 5% of the axis range (withholds the value); by-eye fallback as figure_by_eye",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which reading of a trace is used.",
+    "reason": "CLAUDE.md rule 2 (owner, 2026-11-27); the 5% flag was set in development.",
+    "evidence": [
+      "CLAUDE.md rule 2; docs/reviews/stageA_a9_figure_tool_freeze.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.figures.traces:BY_EYE_FLAG",
+          "equals": 0.05
+        },
+        {
+          "ref": "python:hypocurate.reader.figures.traces:use"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_figure_traces.py::test_which_reading_is_used",
+      "tests/test_figure_traces.py::test_the_reading_by_eye_is_scaled_and_kept_apart",
+      "tests/test_figure_pass.py::test_by_eye_is_its_own_tag_and_no_recovery_gives_no_value"
+    ],
+    "history": [],
+    "notes": [
+      "Corrected by the owner on approval (2026-11-27): the draft said the flag changes nothing, which contradicted entry trace_flagged_withheld."
+    ]
+  },
+  {
+    "key": "trace_recovery_rule",
+    "name": "A pullback needs a recovery",
+    "state": "in_force",
+    "statement": "A trace gives a pullback only when it rises again after its first prominent minimum by at least 30% of the pullback; a trace with no such rise is recorded as 'no recovery' and gives none.",
+    "value": {
+      "text": "0.3 of the pullback",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which traces give a pullback velocity.",
+    "reason": "Developed on Paper 22 Fig. 2 against its Table I: the 20 °C and 607 °C traces recover, the 654 °C trace does not.",
+    "evidence": [
+      "docs/reviews/stageA_a9_figure_tool_freeze.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.figures.traces:RECOVERY_SHARE",
+          "equals": 0.3
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_figure_traces.py::test_features_of_a_trace_that_recovers",
+      "tests/test_figure_traces.py::test_a_trace_that_does_not_rise_again_does_not_recover"
+    ],
+    "history": [],
+    "notes": [
+      "Proposed by Claude Code in Stage A development (development papers only) and approved by the owner with the Stage A register drafts, 2026-11-27 (docs/reviews/stageA_register_drafts.md)."
+    ]
+  },
+  {
+    "key": "trace_peak_and_minimum",
+    "name": "A trace's peak, minimum and unloading slope",
+    "state": "in_force",
+    "statement": "The peak is the highest point of the trace after a 7-point median smoothing; the minimum is the first after the rise whose prominence is at least 2% of the highest velocity and 8 times the trace's noise; the unloading slope is fitted over the middle 60% of the fall.",
+    "value": {
+      "text": "7-point median; prominence 2% and 8 times the noise; middle 60% of the fall",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Every measured pullback and unloading slope.",
+    "reason": "Development round 5: the plateau median (band 0.15) read 2-9% low against the development papers' stated values.",
+    "evidence": [
+      "docs/reviews/stageA_a9_figure_tool_freeze.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.figures.traces:SMOOTH",
+          "equals": 7
+        },
+        {
+          "ref": "python:hypocurate.reader.figures.traces:PLATEAU_BAND",
+          "equals": 0.0
+        },
+        {
+          "ref": "python:hypocurate.reader.figures.traces:MIN_PROMINENCE",
+          "equals": 0.02
+        },
+        {
+          "ref": "python:hypocurate.reader.figures.traces:NOISE_FACTOR",
+          "equals": 8
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_figure_traces.py::test_the_peak_is_the_plateau_not_its_noisiest_point",
+      "tests/test_figure_traces.py::test_features_of_a_trace_that_recovers"
+    ],
+    "history": [],
+    "notes": [
+      "Proposed by Claude Code in Stage A development (development papers only) and approved by the owner with the Stage A register drafts, 2026-11-27 (docs/reviews/stageA_register_drafts.md)."
+    ]
+  },
+  {
+    "key": "trace_following",
+    "name": "Following a trace from its anchor",
+    "state": "in_force",
+    "statement": "Traces are followed column by column from an anchor (the owner's prototype method, its pixel sizes scaled to the frame): a trace with a colour of its own is anchored by code, a shared colour or a black or grey trace by the Figure Reader's point; solid traces may miss 20 columns, dashed and dash-dot 34, dotted 14 (prototype pixels); a crossing line is stepped over; a trace's start under another trace is read from it and counted as hidden.",
+    "value": {
+      "text": "gaps 20 / 34 / 34 / 14 prototype pixels; tolerance 7; tint residual 24",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which pixels a trace is read from.",
+    "reason": "Development rounds 4-6 on the development papers' traces.",
+    "evidence": [
+      "docs/reviews/stageA_a9_figure_tool_freeze.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.figures.traces:GAP",
+          "equals": {
+            "solid": 20,
+            "dashed": 34,
+            "dash-dot": 34,
+            "dotted": 14
+          }
+        },
+        {
+          "ref": "python:hypocurate.reader.figures.traces:FOLLOW_TOL",
+          "equals": 7
+        },
+        {
+          "ref": "python:hypocurate.reader.figures.traces:TRACE_TINT_RESIDUAL",
+          "equals": 24
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_figure_traces.py::test_three_black_traces_are_followed_from_their_anchors",
+      "tests/test_figure_traces.py::test_a_line_crossing_the_trace_is_stepped_over",
+      "tests/test_figure_traces.py::test_two_traces_sharing_a_colour_are_told_apart_by_their_anchors"
+    ],
+    "history": [],
+    "notes": [
+      "Proposed by Claude Code in Stage A development (development papers only) and approved by the owner with the Stage A register drafts, 2026-11-27 (docs/reviews/stageA_register_drafts.md)."
+    ]
+  },
+  {
+    "key": "figure_material_pool",
+    "name": "A plot series narrowed to the material it names",
+    "state": "in_force",
+    "statement": "A plot series whose legend names a material is matched among that material's records only. It narrows the candidates and never assigns a value by itself; each value's measurement record says whether it was used.",
+    "value": {
+      "text": "on",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which records a plot's markers can match.",
+    "reason": "Owner, 2026-11-27 (freeze report, decision 2).",
+    "evidence": [
+      "docs/reviews/stageA_a9_figure_tool_freeze.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.figure_pass:MATERIAL_POOL",
+          "equals": true
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_figure_pass.py::test_a_series_naming_a_material_is_matched_among_that_material_s_records_only"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "figure_plain_formula_tag",
+    "name": "Formulas on figure inputs are kept apart",
+    "state": "in_force",
+    "statement": "Formulas applied to figure inputs (the plain acoustic form for spall strength, the strain rate from the unloading slope) never give a record candidate. They are computed and kept apart under the tag 'figure_plain_formula', with their formula and inputs: not a tag the profile's source priority or the locked plan admits, so never in the primary set or any sensitivity set. A11 reports, for development and test papers separately, how many records gain a spall strength or a strain rate this way and their error against the human-curated values. No change to the locked plan.",
+    "value": {
+      "text": "figure_plain_formula, outside the priority",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "What figures can add to the test.",
+    "reason": "On the development papers the plain acoustic form read 10-30% below several papers' stated spall strengths (owner, 2026-11-27, freeze report decision 3).",
+    "evidence": [
+      "docs/reviews/stageA_a9_figure_tool_freeze.md; docs/reviews/stageA_a9_figure_pass_results.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.figure_pass:PLAIN_FORMULA_TAG",
+          "equals": "figure_plain_formula"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_figure_pass.py::test_formulas_from_figure_inputs_are_kept_apart_under_their_own_tag",
+      "tests/test_figure_pass.py::test_the_figure_pass_keeps_derived_values_out_of_the_records"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "figure_calibration",
+    "name": "Reading a figure's axes",
+    "state": "in_force",
+    "statement": "Axis labels are snapped to code's tick candidates (or to the printed label's centre) within 1.5% and each axis is fitted by consensus; crops are read at 300 dpi with a second reading at 220 dpi for each marker's spread; pages are located at 100 dpi, each box widened by 2% and 1.5% of the page.",
+    "value": {
+      "text": "snap 1.5%; 300 and 220 dpi; locate at 100 dpi with a 2% x 1.5% margin",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Every figure value's position on its axes.",
+    "reason": "A9 steps 1-2 on the reference charts and the development figures.",
+    "evidence": [
+      "docs/reviews/stageA_a9_figure_tool_freeze.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.figures.plots:FIRST_DPI",
+          "equals": 300
+        },
+        {
+          "ref": "python:hypocurate.reader.figures.plots:SECOND_DPI",
+          "equals": 220
+        },
+        {
+          "ref": "python:hypocurate.reader.figures.locate:PAGE_DPI",
+          "equals": 100
+        },
+        {
+          "ref": "python:hypocurate.reader.figures.locate:MARGIN",
+          "equals": [
+            0.02,
+            0.015
+          ]
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_figure_pixels.py::test_the_axis_fit_outvotes_one_misread_label",
+      "tests/test_figure_pixels.py::test_pairs_are_applied_and_marks_that_are_not_candidates_are_dropped",
+      "tests/test_reader_freeze.py::test_the_figure_tool_is_as_frozen"
+    ],
+    "history": [],
+    "notes": [
+      "Proposed by Claude Code in Stage A development (development papers only) and approved by the owner with the Stage A register drafts, 2026-11-27 (docs/reviews/stageA_register_drafts.md)."
+    ]
+  },
+  {
+    "key": "trace_flagged_withheld",
+    "name": "A flagged trace value is withheld",
+    "state": "in_force",
+    "statement": "A measured trace value that the by-eye cross-check flags (a gap of more than 5% of the axis range in the peak or the minimum) is withheld with the status 'flagged, not used'; the reading by eye is not used for it either; both readings are kept and counted. Like the veto, it only removes a value.",
+    "value": {
+      "text": "withheld; no by-eye fallback",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which trace values are used.",
+    "reason": "Owner, 2026-11-27, with the freeze approval: on the development papers one wrong track passed the veto and was flagged.",
+    "evidence": [
+      "docs/reviews/stageA_a9_figure_tool_freeze.md.",
+      "docs/reviews/stageA_register_drafts.md (owner's approval, 2026-11-27)."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.figures.traces:use"
+        },
+        {
+          "ref": "python:hypocurate.reader.figures.traces:BY_EYE_FLAG",
+          "equals": 0.05
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_figure_traces.py::test_a_flagged_measurement_is_withheld_and_the_reading_by_eye_not_used_either",
+      "tests/test_figure_pass.py::test_a_flagged_trace_gives_no_value_and_is_counted"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "diagnosed_test_papers",
+    "name": "Three groups of papers: development, diagnosed and held-out test",
+    "state": "in_force",
+    "statement": "After the Stage A test results were reported, the owner opened six test papers (10, 11, 12, 13, 17 and 25) for diagnosis only. From then on the 30 spall papers are three groups: 8 development papers (3, 7, 15, 16, 18, 22, 27, 28), 6 diagnosed test papers (10, 11, 12, 13, 17, 25) and 16 held-out test papers, which are not opened. The change is of status only: no Stage A number, frozen tool, rule or the locked plan changes, and the six papers' Stage A test results stand as reported. Any later evaluation reports the three groups separately; the diagnosed papers are no longer held out.",
+    "value": {
+      "text": "development 8; diagnosed 6 (10, 11, 12, 13, 17, 25); held-out test 16",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "Which papers may be opened, and how later results are grouped.",
+    "reason": "To find why the reader's records give no test where the human-curated records give one (gap analysis section 7), the owner chose to diagnose the six test papers that make the difference.",
+    "evidence": [
+      "Owner, 2026-11-27; docs/reviews/stageA_gap_analysis.md, sections 7 and 8."
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-27"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "not_yet",
+      "step": "stage-b",
+      "note": "A record of status: no code reads it in Stage A. Stage B's evaluations report the three groups separately."
+    },
+    "tests": [],
+    "history": [
+      {
+        "value": "development 8 (3, 7, 15, 16, 18, 22, 27, 28); test 22",
+        "from": "2026-11-27",
+        "to": "2026-11-27",
+        "note": "The split of entry development_test_split, before the owner opened six test papers for diagnosis."
+      }
+    ],
+    "notes": []
   }
 ]

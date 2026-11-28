@@ -1,0 +1,321 @@
+{
+ "plan_format": 1,
+ "profile": "spall_strength",
+ "profile_fingerprint": "1dd3cdb5a65bc3cf5c1bb425af9050373d1b3f285200da0ec331a50759d7618a",
+ "claim": "Spall strength rises with strain rate.",
+ "question_as_tested": "In the sources searched, among metals and alloys whose spall was produced by flyer-plate impact (a flyer plate striking the sample, however it was launched) at an initial temperature of 290–300 K, does log10 spall strength increase with log10 strain rate, with one baseline per material and one shared slope (k > 0)?",
+ "eligibility": [
+  {
+   "name": "outcome_and_predictor_positive",
+   "rule": "finite_positive",
+   "fields": [
+    "spall_strength",
+    "strain_rate"
+   ]
+  },
+  {
+   "name": "room_temperature",
+   "rule": "band",
+   "field": "initial_temperature",
+   "low": 290,
+   "high": 300,
+   "unstated": "assign_if_paper_states_none",
+   "assigned_value": 295.0,
+   "assigned_when": "the paper states no initial temperature for any of its records and reports no non-ambient test"
+  },
+  {
+   "name": "experiment_category",
+   "rule": "category",
+   "field": "experiment_type",
+   "categories": [
+    "flyer_plate_impact"
+   ],
+   "exclude_explosively_driven": false,
+   "label_map": {
+    "Planar Impact": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "planar impact: a flyer plate strikes the sample"
+    },
+    "Explosive": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": true,
+     "why": "Paper 22, its only source: an aluminium flyer plate launched by an explosive assembly"
+    },
+    "Spallation": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "Paper 26, its only source, fires plates from a single-stage gas gun"
+    },
+    "Planar Impact (Gas Gun)": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "planar impact from a gas gun"
+    },
+    "Lateral Stress": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "Paper 26, its only source, fires plates from a single-stage gas gun"
+    },
+    "Gas gun Plate Impact": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "plate impact from a gas gun"
+    },
+    "Planar Impact (Hugoniot EOS)": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "planar impact"
+    },
+    "Planar Impact (Spallation)": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "planar impact"
+    },
+    "Plate Impact": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "plate impact"
+    },
+    "Planar Impact (Recovery)": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "planar impact"
+    },
+    "Plate impact": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "plate impact"
+    },
+    "Recovery": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "Paper 26, its only source, fires plates from a single-stage gas gun"
+    },
+    "Planar Impact (3-Point PDV)": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "planar impact"
+    },
+    "Planar Plate Impact": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "planar plate impact"
+    },
+    "Equation-of-State": {
+     "category": "flyer_plate_impact",
+     "explosively_driven": false,
+     "why": "Paper 26, its only source, fires plates from a single-stage gas gun"
+    }
+   },
+   "unmapped": "exclude"
+  }
+ ],
+ "tags_in_primary": [
+  "stated",
+  "calculated",
+  "figure"
+ ],
+ "model": {
+  "model": "material_intercepts_shared_slope",
+  "outcome": {
+   "field": "spall_strength",
+   "transformation": "log10"
+  },
+  "predictor": {
+   "field": "strain_rate",
+   "transformation": "log10"
+  },
+  "baseline": "material",
+  "cluster": "paper",
+  "alpha": 0.05,
+  "alternative": "greater",
+  "min_distinct_predictor_values": 2
+ },
+ "sufficiency": {
+  "option": "fixed_minimum",
+  "minimums": {
+   "min_records": 30,
+   "min_materials": 5,
+   "min_groups": 10,
+   "min_resid_df": 10
+  }
+ },
+ "calibration": {
+  "methods": [
+   "estimated"
+  ]
+ },
+ "sensitivity": [
+  {
+   "name": "add_figure_by_eye",
+   "kind": "tags_in_primary",
+   "tags": [
+    "stated",
+    "calculated",
+    "figure",
+    "figure_by_eye"
+   ],
+   "description": "Values read by eye from figures (the Figure Reader's fallback) also enter."
+  },
+  {
+   "name": "stated_only",
+   "kind": "tags_in_primary",
+   "tags": [
+    "stated"
+   ],
+   "description": "Stated values only: no calculated or figure values."
+  },
+  {
+   "name": "exclude_assigned_temperature",
+   "kind": "replace_rule",
+   "rule": "room_temperature",
+   "with": {
+    "name": "room_temperature",
+    "rule": "band",
+    "field": "initial_temperature",
+    "low": 290,
+    "high": 300,
+    "unstated": "exclude"
+   },
+   "description": "No temperature is assigned: records whose paper states none are excluded."
+  },
+  {
+   "name": "drop_explosively_driven",
+   "kind": "replace_rule",
+   "rule": "experiment_category",
+   "with": {
+    "name": "experiment_category",
+    "rule": "category",
+    "field": "experiment_type",
+    "categories": [
+     "flyer_plate_impact"
+    ],
+    "exclude_explosively_driven": true,
+    "label_map": {
+     "Planar Impact": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "planar impact: a flyer plate strikes the sample"
+     },
+     "Explosive": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": true,
+      "why": "Paper 22, its only source: an aluminium flyer plate launched by an explosive assembly"
+     },
+     "Spallation": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "Paper 26, its only source, fires plates from a single-stage gas gun"
+     },
+     "Planar Impact (Gas Gun)": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "planar impact from a gas gun"
+     },
+     "Lateral Stress": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "Paper 26, its only source, fires plates from a single-stage gas gun"
+     },
+     "Gas gun Plate Impact": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "plate impact from a gas gun"
+     },
+     "Planar Impact (Hugoniot EOS)": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "planar impact"
+     },
+     "Planar Impact (Spallation)": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "planar impact"
+     },
+     "Plate Impact": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "plate impact"
+     },
+     "Planar Impact (Recovery)": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "planar impact"
+     },
+     "Plate impact": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "plate impact"
+     },
+     "Recovery": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "Paper 26, its only source, fires plates from a single-stage gas gun"
+     },
+     "Planar Impact (3-Point PDV)": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "planar impact"
+     },
+     "Planar Plate Impact": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "planar plate impact"
+     },
+     "Equation-of-State": {
+      "category": "flyer_plate_impact",
+      "explosively_driven": false,
+      "why": "Paper 26, its only source, fires plates from a single-stage gas gun"
+     }
+    },
+    "unmapped": "exclude"
+   },
+   "description": "Records from explosively driven experiments (including explosively launched flyers) are excluded."
+  },
+  {
+   "name": "widen_band_to_600k",
+   "kind": "replace_rule",
+   "rule": "room_temperature",
+   "with": {
+    "name": "room_temperature",
+    "rule": "band",
+    "field": "initial_temperature",
+    "low": 290,
+    "high": 600.0,
+    "unstated": "assign_if_paper_states_none",
+    "assigned_value": 295.0,
+    "assigned_when": "the paper states no initial temperature for any of its records and reports no non-ambient test"
+   },
+   "description": "The temperature band is widened to 290–600 K."
+  },
+  {
+   "name": "without_most_influential_paper",
+   "kind": "without_most_influential_paper",
+   "description": "The paper with the largest share of slope information is left out."
+  }
+ ],
+ "runs": [
+  "reader_records_under_plan",
+  "reference_records_under_plan",
+  "reader_records_without_plan",
+  "reference_records_without_plan"
+ ],
+ "record_rules": {
+  "values": "Verified values only (reader.records), chosen per field by the profile's source priority; a field whose best candidates disagree is a conflict and is not used.",
+  "strain_rate": "As each paper reports it, or as calculated from the unloading part of the free-surface velocity trace.",
+  "spall_strength": "Pooled whatever approximation the paper used to compute it.",
+  "same_material": "Each material label after normalization (profile: normalized_label) is its own material; forms with different labels have different baselines.",
+  "experiment": "The reader reports the experiment as the paper describes it; code maps the description to a category (offline.categories)."
+ },
+ "drafted": {
+  "by": "Planner (claude-opus-5-5), counts only",
+  "request_id": "907adc65a920462f8ecddfcd1f950378",
+  "cost_usd": "0.059628"
+ },
+ "approved": {
+  "by": "owner",
+  "on": "2026-11-27",
+  "answers": "temperature (a) with the paper-level condition; explosive loading in the primary set through coded categories; the four open points as drafted; a fourth run, the human-curated records without the plan"
+ }
+}
