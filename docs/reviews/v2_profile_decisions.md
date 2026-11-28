@@ -23,7 +23,16 @@ preferred one as the value and the other with the label `alternate`. Stage A use
 Paper 22's table-against-figure disagreement (Al-t-40) is not a conflict of this kind: the stated value already wins by
 the source priority, and the figure value is kept with both values and the gap (Stage A, unchanged).
 
-## Decision 3: plausible ranges per field (for catching slips, not judging values)
+## Decision 3: plausible ranges per field (for catching slips, not judging values) — APPROVED (owner, 2026-11-28)
+
+**Approved as wide physical bounds.** A value outside its range (owner):
+- when **exactly one** standard reread of its printed unit puts it in range, the reread value is the one used, labelled
+  `unit reinterpreted`; it enters the primary set, and a sensitivity set drops it; the printed value and unit are kept
+  alongside it;
+- when more than one reread fits, or none does, the value is kept labelled `outside plausible range` and stays out of
+  the primary set.
+
+The report gives how many values each label touches.
 
 Wide physical bounds for metals and alloys in spall experiments, in the profile's units. They are meant to catch a
 slip of a factor of 10 to 1,000 (a wrong unit, a lost power of ten), never to remove an unusual but real value. None
