@@ -38,7 +38,7 @@ DUPLICATE = "duplicate_of_eligible_record"
 # plan v2.1 (owner, 2026-11-28, decision 1 after round 1): a possible duplicate is left out when its paper has any
 # record of the same material that did not come from a figure point
 DUPLICATE_OWN = "possible_duplicate_material_has_own_records"
-DUPLICATE_KINDS = ("same_values_within_tolerance", "material_has_record_not_from_figure")
+DUPLICATE_KINDS = PL.DUPLICATE_KINDS
 POSSIBLE_DUPLICATE = "possible duplicate"
 
 
@@ -86,7 +86,7 @@ def reference_records(reference: Iterable, profile: Mapping) -> list[Rec2]:
             for r in R1.reference_records(reference, profile)]
 
 
-LABEL_SETS_SCOPES = ("all_fields", "outcome_and_predictor")
+LABEL_SETS_SCOPES = PL.LABEL_SETS_SCOPES
 
 
 def values_for(rec: Rec2, spec: SetSpec, profile: Mapping) -> dict:

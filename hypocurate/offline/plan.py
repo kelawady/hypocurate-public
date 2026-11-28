@@ -39,6 +39,8 @@ FORMATS = (1, 2)
 SENSITIVITY_KINDS_V2 = ("drop_labels", "add_labels", "keep_possible_duplicates")
 HERE = Path(__file__).resolve().parent / "plans"
 UNSTATED = ("exclude", "assign_if_paper_states_none")
+DUPLICATE_KINDS = ("same_values_within_tolerance", "material_has_record_not_from_figure")
+LABEL_SETS_SCOPES = ("all_fields", "outcome_and_predictor")
 MATCHES = ("contains_word",)
 SENSITIVITY_KINDS = ("drop_rule", "replace_rule", "tags_in_primary", "without_most_influential_paper")
 RUNS = ("reader_records_under_plan", "reference_records_under_plan", "reader_records_without_plan",
@@ -178,6 +180,10 @@ def _check_v2(plan: Mapping, profile: Mapping) -> None:
     dup = plan.get("duplicate_rule", {})
     _need(dup.get("tolerance") == profile["duplicates"]["tolerance"] and isinstance(dup.get("rule"), str),
           "duplicate_rule: the rule, with the profile's duplicate tolerance")
+    # plan v2.1 (owner, 2026-11-28, decisions 1 and 5 after round 1); absent in plan v2, which keeps its defaults
+    _need(dup.get("kind", DUPLICATE_KINDS[0]) in DUPLICATE_KINDS, f"duplicate_rule.kind: one of {DUPLICATE_KINDS}")
+    _need(plan.get("label_sets_scope", LABEL_SETS_SCOPES[0]) in LABEL_SETS_SCOPES,
+          f"label_sets_scope: one of {LABEL_SETS_SCOPES}")
     _need(plan.get("label_inheritance") is True, "label_inheritance: true (a derived value carries its inputs' labels)")
     hr = plan.get("human_records", {})
     _need(hr.get("labels") == "none" and isinstance(hr.get("statement"), str), "human_records: labels none, a statement")

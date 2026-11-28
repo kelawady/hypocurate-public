@@ -194,3 +194,31 @@ def test_format_2_kinds_are_refused_in_a_format_1_plan():
     plan["sensitivity"].append({"name": "x", "kind": "drop_labels", "labels": ["derived"]})
     with pytest.raises(PL.PlanError, match="kind must be one of"):
         PL.check(plan, PROFILE)
+
+
+def test_the_plan_v2_1_draft_differs_from_plan_v2_only_as_listed():
+    # owner, 2026-11-28 (after round 1): a draft beside the locked plan v2, not locked; the claim, model, eligibility
+    # rules, minimums and the human-records statement are plan v2's (and plan v1's)
+    p21 = P.load("spall_strength_v2_1")
+    v2, v21 = PL.load("spall_strength_v2", PROFILE_V2), PL.load("spall_strength_v2_1", p21)
+    for same in ("claim", "question_as_tested", "eligibility", "tags_in_primary", "model", "sufficiency",
+                 "calibration", "runs", "human_records", "paper_groups", "claims_by_group", "minimums_review",
+                 "record_rules", "label_inheritance"):
+        assert v21[same] == v2[same], same
+    changed = {k for k in set(v2) | set(v21) if v2.get(k) != v21.get(k)}
+    assert changed == {"profile", "profile_fingerprint", "labels_in_primary", "duplicate_rule", "label_sets_scope",
+                       "sensitivity", "drafted", "approved", "changes_from_plan_v2"}
+    assert v21["approved"] is None and "not locked" in v21["drafted"]["status"]
+    assert set(v21["labels_in_primary"]) - set(v2["labels_in_primary"]) == {"readings disagree"}
+    assert "average slope" not in v21["labels_in_primary"]
+    names2 = [s["name"] for s in v2["sensitivity"]]
+    assert [s["name"] for s in v21["sensitivity"]] == names2 + ["drop_readings_disagree", "add_average_slope"]
+    # profile v2.1 = profile v2 plus two labels and two optional preferences
+    import json as _json
+    a = _json.loads((P.HERE / "spall_strength_v2.json").read_text(encoding="utf-8"))
+    b = _json.loads((P.HERE / "spall_strength_v2_1.json").read_text(encoding="utf-8"))
+    assert {k for k in set(a) | set(b) if a.get(k) != b.get(k)} == {"profile", "version", "description", "labels",
+                                                                    "conflict_preferences"}
+    assert b["labels"] == a["labels"] + ["readings disagree", "average slope"]
+    assert [x["kind"] for x in b["conflict_preferences"]][-2:] == ["narrower_series", "not_strictly_last"]
+    assert PL.fingerprint(v2) == SPALL_PLAN_V2                      # plan v2 stays as locked

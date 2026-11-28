@@ -1,0 +1,39 @@
+"""Reader version 2's freeze (owner, 2026-11-28): the fingerprint covers the files outside the profile's fingerprint
+(the reading instructions, the Marsh table with its mapping rule and the mapping code, the figure rules) as well as
+the prompt, version 2's code, the frozen Stage A tools it runs, and the plan. Pinned when the owner approves the freeze;
+until then this checks only what it covers."""
+import shutil
+
+import pytest
+
+from hypocurate import profiles as P
+from hypocurate.reader.v2 import freeze as FZ
+
+KEYS = {"profile", "instructions", "reference_table", "mapping_code", "figure_rules", "prompt", "code",
+        "stage_a_tools", "plan", "version_2"}
+
+
+@pytest.mark.parametrize("name", ["spall_strength_v2", "spall_strength_v2_1"])
+def test_the_version_2_fingerprint_covers_the_companion_files(name):
+    assert set(FZ.fingerprints(P.load(name), "plan-x")) == KEYS
+
+
+@pytest.mark.parametrize("companion, key", [("spall_strength_v2.reading.md", "instructions"),
+                                            ("spall_strength_v2.reference.json", "reference_table"),
+                                            ("spall_strength_v2_1.figures.json", "figure_rules")])
+def test_a_change_to_a_companion_file_changes_the_fingerprint(tmp_path, monkeypatch, companion, key):
+    copy = tmp_path / "profiles"
+    shutil.copytree(P.HERE, copy, ignore=shutil.ignore_patterns("__pycache__"))
+    monkeypatch.setattr(P, "HERE", copy)
+    before = FZ.fingerprints(P.load("spall_strength_v2_1"), "plan-x")
+    f = copy / companion
+    text = f.read_text(encoding="utf-8")
+    f.write_text(text.replace("Marsh", "Marsh ", 1) if companion.endswith("reference.json") else
+                 (text[:-2] + " " + text[-2:] if companion.endswith(".json") else text + "\n"), encoding="utf-8")
+    after = FZ.fingerprints(P.load("spall_strength_v2_1"), "plan-x")
+    assert before[key] != after[key] and before["version_2"] != after["version_2"]
+
+
+def test_the_plan_is_part_of_the_fingerprint():
+    p = P.load("spall_strength_v2_1")
+    assert FZ.fingerprints(p, "a")["version_2"] != FZ.fingerprints(p, "b")["version_2"]
