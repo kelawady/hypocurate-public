@@ -62,3 +62,6 @@ Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
     from the repository.
 18. **Record the digest of any image a proof depends on, at the time the proof is made** (owner, 2026-11-28), so the
     image can later be identified or its rebuild compared.
+19. **The site reads each uploaded paper twice by default, with the cost shown** (owner, 2026-11-28, reader version 2
+    decision 2): one reading lost Papers 11's and 13's strain rates in development round 1; two readings combined
+    (a field one lacks filled from the other; a disagreement labelled "readings disagree") remove most of that variance.

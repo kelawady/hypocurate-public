@@ -93,3 +93,48 @@ def test_labels_for():
     assert RD2.labels_for({"field": "spall_strength"}, {"scope": "shot", "caveat": None}, {"spalled": "no"}) == ([], None)
     assert RD2.labels_for({"field": "strain_rate"}, {"scope": "shot", "caveat": "not strictly"},
                           {"spalled": "yes"}) == (["not strictly the field"], None)
+
+
+# --- two readings combined (owner, 2026-11-28, decision 2 after round 1) ------------------------------------------
+
+def test_two_readings_combined_fill_add_and_label_disagreements():
+    first = {"paper": {}, "notes": "", "records": [
+        rec("Shot 1", "yes", "q", val("spall_strength", "1.20", "GPa", "Shot 1 spall strength 1.20 GPa")),
+        rec("Shot 2", "not stated", None, val("spall_strength", "1.50", "GPa", "x"))]}
+    second = {"paper": {}, "notes": "", "records": [
+        rec("Shot 1", "yes", "q", val("spall_strength", "1.21", "GPa", "x"), SERIES_RATE),     # agrees; fills a rate
+        rec("Shot 2", "no", "Shot 2 did not spall", val("spall_strength", "1.90", "GPa", "y")),  # disagrees
+        rec("Shot 3", "not stated", None, val("strain_rate", "10^6", "s⁻¹", "z"))]}                 # added
+    both, stats = RD2.combine(first, second, 0.02)
+    assert [r["label"] for r in both["records"]] == ["Shot 1", "Shot 2", "Shot 3"]
+    assert stats == {"records_first": 2, "records_second": 3, "records_paired": 2, "records_added": 1,
+                     "fields_both": 2, "fields_agree": 1, "fields_disagree": 1, "fields_filled": 1}
+    s1 = both["records"][0]
+    assert [v["field"] for v in s1["values"]] == ["spall_strength", "strain_rate"]       # the rate filled
+    assert all(not v.get("v2_labels") for v in s1["values"])
+    s2 = both["records"][1]
+    assert s2["spalled"] == "no"                                                       # one reading says so
+    used, alt = s2["values"]
+    assert used["text"] == "1.50" and used["v2_labels"] == [RD2.READINGS_DISAGREE] and "v2_status" not in used
+    assert alt["text"] == "1.90" and alt["v2_status"] == RD2.ALTERNATE_READING
+    assert set(alt["v2_labels"]) == {RD2.READINGS_DISAGREE, "alternate"}
+
+
+def test_a_combined_reading_assembles_with_the_first_reading_s_value_used(paper, tmp_path):
+    first = {"paper": {"non_ambient_tests": "no", "quote": None}, "notes": "", "records": [
+        rec("Shot 1", "yes", "q", val("spall_strength", "1.20", "GPa", "Shot 1 spall strength 1.20 GPa"))]}
+    second = {"paper": {"non_ambient_tests": "no", "quote": None}, "notes": "", "records": [
+        rec("Shot 1", "yes", "q", val("spall_strength", "1.90", "GPa", "Shot 1 spall strength 1.20 GPa"), SERIES_RATE)]}
+    led = ledger(tmp_path)
+    r1 = RD2.read(paper, PROFILE, ReaderClient(led, sdk_client=FakeSDK(FakeMessage(json.dumps(first)))),
+                  page_text={"pages": PAGES})
+    r2 = RD2.read(paper, PROFILE, ReaderClient(led, sdk_client=FakeSDK(FakeMessage(json.dumps(second)))),
+                  page_text={"pages": PAGES})
+    c = RD2.combined_result(r1, r2, PROFILE, PAGES)
+    assert c["combined"]["fields_disagree"] == 1 and Decimal(c["cost"]) == Decimal(r1["cost"]) + Decimal(r2["cost"])
+    out = V2.assemble_saved(R.from_saved(c["records"]), c["v2"], PROFILE, Q.Located(R.PaperText(PAGES)))[0]
+    sp = out.used["spall_strength"]
+    assert sp.value == pytest.approx(1.20) and RD2.READINGS_DISAGREE in sp.labels
+    alt = [v for v in out.values if v.field == "spall_strength" and v is not sp][0]
+    assert alt.status == RD2.ALTERNATE_READING and not alt.candidate
+    assert V2.SERIES in out.used["strain_rate"].labels                                # filled from the second

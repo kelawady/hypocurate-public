@@ -14963,5 +14963,51 @@
     ],
     "history": [],
     "notes": []
+  },
+  {
+    "key": "v2_two_readings",
+    "name": "Each paper read twice with the version 2 instructions; the readings combined",
+    "state": "in_force",
+    "statement": "Each paper is read twice with the version 2 instructions and the two readings are combined: records paired by label; a field one reading lacks is filled from the other; a record only one reading has is added; where both give a field and the values differ (2%), the first reading's value is used and the second's is kept as 'alternate' (never used), and both carry the label 'readings disagree', which gets its own sensitivity set in plan v2.1. How often the readings agree is reported per paper.",
+    "value": {
+      "text": "two readings; first reading's value used on disagreement",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which record a figure point completes.",
+    "reason": "Owner, 2026-11-28, decision 2 after round 1: one reading lost Papers 11's and 13's strain rates.",
+    "evidence": [
+      "docs/reviews/v2_round1_followup.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reader.v2.read:combine"
+        },
+        {
+          "ref": "python:hypocurate.reader.v2.read:READINGS_DISAGREE"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_v2_read.py::test_two_readings_combined_fill_add_and_label_disagreements",
+      "tests/test_reader_v2_read.py::test_a_combined_reading_assembles_with_the_first_reading_s_value_used"
+    ],
+    "history": [],
+    "notes": [
+      "Hard stops: text $22 per development round; held-out read $36 (owner)."
+    ]
   }
 ]
