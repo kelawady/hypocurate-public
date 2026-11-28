@@ -212,3 +212,45 @@ def test_plan_v2_1_label_sets_act_on_the_outcome_and_predictor_only():
     bad["label_sets_scope"] = "nonsense"
     with pytest.raises(PL.PlanError):
         R2.sets_of(bad)
+
+
+P21 = P.load("spall_strength_v2_1")
+
+
+def _paper27_rows(temperature_on_first=True):
+    rows = []
+    for i in range(4):
+        r = [raw("material", "AF9628", ""), raw("spall_strength", "1.2", "GPa"), raw("strain_rate", "1e5", "s⁻¹"),
+             raw("experiment_type", "copper flyer fired from a gas gun", "")]
+        if i == 0 and temperature_on_first:
+            r.append(raw("initial_temperature", "73", "°C"))
+        rows.append((i, f"FY18-{30 + i}", r, []))
+    return rows
+
+
+def test_profile_v2_1_assumed_room_temperature_paper_27():
+    # owner, 2026-11-28 (at the plan v2.1 lock): Paper 27 states 73 °C for FY18-30 only (a footnote) and reports a
+    # non-ambient test; its other shots get 295 K, labelled 'assumed room temperature'
+    rows = _paper27_rows()
+    assert V2.assume_room_temperature(rows, {"non_ambient_tests": "yes"}, P21) == 3
+    recs = V2.assemble_all(rows, P21, LOC)
+    t = recs[1].used["initial_temperature"]
+    assert t.tag == V2.ASSUMED_TAG and t.value == pytest.approx(295) and t.labels == [V2.ASSUMED_ROOM]
+    assert recs[0].used["initial_temperature"].value == pytest.approx(346.15)
+    plan = PL.load("spall_strength_v2_1", P21)
+    r2 = R2.reader_records([("Paper27", recs, {"non_ambient_tests": "yes"})], P21)
+    sets = R2.sets_of(plan)
+    d = R2.decide(r2, sets["primary"], P21, 0.02)
+    assert [d[r.identity][0] for r in r2] == ["outside_band", "eligible", "eligible", "eligible"]
+    d = R2.decide(r2, sets["exclude_assigned_temperature"], P21, 0.02)
+    assert [d[r.identity][0] for r in r2] == ["outside_band", "scope_not_confirmed", "scope_not_confirmed",
+                                             "scope_not_confirmed"]
+
+
+def test_assumed_room_temperature_does_not_apply_to_an_unassigned_heated_series_or_under_profile_v2():
+    # a paper that reports a non-ambient test but ties no temperature outside the band to a shot
+    rows = _paper27_rows()
+    rows[0][2][-1] = raw("initial_temperature", "295", "K")
+    assert V2.assume_room_temperature(rows, {"non_ambient_tests": "yes"}, P21) == 0
+    assert V2.assume_room_temperature(_paper27_rows(), {"non_ambient_tests": "yes"}, P2) == 0       # profile v2
+    assert V2.assume_room_temperature(_paper27_rows(False), {"non_ambient_tests": "no"}, P21) == 0  # nothing stated

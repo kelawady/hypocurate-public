@@ -2,7 +2,7 @@
   "format": 2,
   "profile": "spall_strength_v2_1",
   "version": 3,
-  "description": "Spall strength of metals and alloys from plate-impact and similar shock experiments, one record per experiment (shot or sample), read from one paper at a time (final phase, owner, 2026-11-27). Version 2 (owner, 2026-11-28): label, do not discard. Version 2.1, numbered 3 (DRAFT, not locked; owner's decisions after development round 1, 2026-11-28): labels 'readings disagree' and 'average slope'; conflict preferences 'narrower_series' and 'not_strictly_last'.",
+  "description": "Spall strength of metals and alloys from plate-impact and similar shock experiments, one record per experiment (shot or sample), read from one paper at a time (final phase, owner, 2026-11-27). Version 2 (owner, 2026-11-28): label, do not discard. Version 2.1, numbered 3 (LOCKED by the owner, 2026-11-28, from the owner's decisions after development round 1): labels 'readings disagree' and 'average slope'; conflict preferences 'narrower_series' and 'not_strictly_last'; record rule 'assumed room temperature' (label of the same name).",
   "fields": [
     {
       "name": "material",
@@ -504,7 +504,8 @@
     "outside plausible range",
     "alternate",
     "readings disagree",
-    "average slope"
+    "average slope",
+    "assumed room temperature"
   ],
   "plausible_ranges": {
     "initial_density": [
@@ -687,5 +688,17 @@
     "share_of_axis": 0.05
   },
   "reference_table": "spall_strength_v2.reference.json",
-  "label_inheritance": "derived values carry the labels of every input, and 'derived'"
+  "label_inheritance": "derived values carry the labels of every input, and 'derived'",
+  "record_rules": {
+    "assumed_room_temperature": {
+      "value": 295,
+      "unit": "K",
+      "band": [
+        290,
+        300
+      ],
+      "label": "assumed room temperature",
+      "statement": "When a paper states an initial temperature only for specific named shots, a shot it gives no temperature for gets 295 K, labelled 'assumed room temperature'. Not when the paper describes a heated or cooled series without saying which shots belong to it (it reports a non-ambient test, but no record carries a temperature outside the band)."
+    }
+  }
 }

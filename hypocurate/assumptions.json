@@ -15235,5 +15235,53 @@
     ],
     "history": [],
     "notes": []
+  },
+  {
+    "key": "spall_plan_v2_1",
+    "name": "The locked spall plan v2.1 and profile v2.1 (beside plan v2)",
+    "state": "in_force",
+    "statement": "Plan v2.1 (SHA-256 1c375740…) and profile v2.1 (version 3, fingerprint f8f23145…) are locked beside plan v2 and profile v2, which stay as locked. They change, with the owner's decisions after development round 1: the duplicate rule (a figure-point record left out when its paper has own records of the material); labels 'readings disagree' (in the primary set) and 'average slope' (out, with a set adding it back); preferences narrower_series and not_strictly_last; label sets acting on the spall strength and strain rate only; and the record rule 'assumed room temperature' (in the primary set; exclude_assigned_temperature drops it). The claim, model, eligibility rules, minimums and the human records are those of plans v1 and v2. Written after round 1's results on the 14 papers were known, including the reader's slope, and before any held-out paper was read by version 2.",
+    "value": {
+      "text": "plan v2.1 1c375740…; profile v2.1 f8f23145…",
+      "unit": null
+    },
+    "category": "scientific",
+    "affects": "Which version 2 records are eligible, and its sensitivity sets.",
+    "reason": "Owner, 2026-11-28: decisions 1-7 after development round 1 and the record rule added at the review; docs/reviews/v2_1_plan_draft.md.",
+    "evidence": [
+      "docs/reviews/v2_1_plan_draft.md",
+      "docs/reviews/v2_round1_report.md",
+      "docs/reviews/v2_round1_followup.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:hypocurate/offline/plans/spall_strength_v2_1.json:\"kind\": \"material_has_record_not_from_figure\""
+        },
+        {
+          "ref": "file:hypocurate/profiles/spall_strength_v2_1.json:\"assumed_room_temperature\""
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_offline_plan.py::test_the_locked_spall_plan_v2_1_and_profile_v2_1_are_unchanged",
+      "tests/test_offline_plan.py::test_the_plan_v2_1_draft_differs_from_plan_v2_only_as_listed",
+      "tests/test_offline_run_v2.py::test_profile_v2_1_assumed_room_temperature_paper_27",
+      "tests/test_offline_run_v2.py::test_assumed_room_temperature_does_not_apply_to_an_unassigned_heated_series_or_under_profile_v2"
+    ],
+    "history": [],
+    "notes": []
   }
 ]

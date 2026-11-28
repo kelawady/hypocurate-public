@@ -1,7 +1,7 @@
 {
  "plan_format": 2,
  "profile": "spall_strength_v2_1",
- "profile_fingerprint": "bd6adbe850ba4001d361e45410e8548697ea477397d12e0247486dc5d88529fc",
+ "profile_fingerprint": "f8f231450673c27de06dc7e93ae02538ecfd56eb74bab9c17c20782b63224f69",
  "claim": "Spall strength rises with strain rate.",
  "question_as_tested": "In the sources searched, among metals and alloys whose spall was produced by flyer-plate impact (a flyer plate striking the sample, however it was launched) at an initial temperature of 290–300 K, does log10 spall strength increase with log10 strain rate, with one baseline per material and one shared slope (k > 0)?",
  "eligibility": [
@@ -134,7 +134,8 @@
   "method: corrected",
   "method: two sound speeds",
   "method: other",
-  "readings disagree"
+  "readings disagree",
+  "assumed room temperature"
  ],
  "label_inheritance": true,
  "duplicate_rule": {
@@ -185,7 +186,10 @@
     "high": 300,
     "unstated": "exclude"
    },
-   "description": "No temperature is assigned: records whose paper states none are excluded."
+   "description": "No temperature is assigned: records whose paper states none are excluded, and so are records whose temperature is assumed at room temperature (profile v2.1's record rule).",
+   "also_drop_labels": [
+    "assumed room temperature"
+   ]
   },
   {
    "name": "drop_explosively_driven",
@@ -514,10 +518,14 @@
  },
  "drafted": {
   "by": "Claude Code from the owner's decisions 1-7 after development round 1 (2026-11-28); no model call",
-  "status": "DRAFT for the owner's review; not locked",
+  "status": "LOCKED (owner, 2026-11-28)",
   "written_after": "Plan v2.1 was written after development round 1's results on the 14 development and diagnosed papers were known, including the reader's slope under plan v2 (k = -0.16 ± 0.13, not supported, 14 papers only), and before any held-out paper was read by version 2."
  },
- "approved": null,
+ "approved": {
+  "by": "owner",
+  "on": "2026-11-28",
+  "answers": "plan v2.1 and profile v2.1 approved with one addition (the record rule 'assumed room temperature'), then locked"
+ },
  "label_sets_scope": "outcome_and_predictor",
  "changes_from_plan_v2": "docs/reviews/v2_1_plan_draft.md"
 }

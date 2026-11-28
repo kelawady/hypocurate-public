@@ -160,6 +160,10 @@ def check(plan: Mapping, profile: Mapping) -> None:
                   f"sensitivity {s['name']}: the finite-positive rule cannot be dropped or replaced")
         if kind == "replace_rule":
             check_rule(s.get("with", {}), fields, f"sensitivity {s['name']}", cats)
+            if "also_drop_labels" in s:      # plan v2.1 (owner, 2026-11-28): exclude_assigned_temperature
+                _need(v2 and isinstance(s["also_drop_labels"], list) and s["also_drop_labels"]
+                      and set(s["also_drop_labels"]) <= set(plan["labels_in_primary"]),
+                      f"sensitivity {s['name']}: also_drop_labels are labels of the primary set (format 2)")
         if kind == "tags_in_primary":
             _need(isinstance(s.get("tags"), list) and set(s["tags"]) <= set(P.SOURCE_TAGS),
                   f"sensitivity {s['name']}: source tags")

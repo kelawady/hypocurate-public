@@ -1,12 +1,16 @@
-# Plan v2.1 and profile v2.1 for the spall test — DRAFT, not locked
+# Plan v2.1 and profile v2.1 for the spall test — LOCKED (owner, 2026-11-28)
 
 Version 2026-11-28 v1, for the owner's review. Drafted by Claude Code from the owner's decisions 1-7 after development
 round 1; no model call. Files beside the locked ones (which stay as they are):
 
-- `hypocurate/offline/plans/spall_strength_v2_1.json`, SHA-256 `93463262a50bfe0fc50bfe6419cbf248b8353b08cf56b35e405821293559cb01`
+**Locked** by the owner on 2026-11-28 (approved with one addition: change 7), before any held-out paper was read by
+version 2; pinned in `tests/test_offline_plan.py::test_the_locked_spall_plan_v2_1_and_profile_v2_1_are_unchanged` and
+the register (`spall_plan_v2_1`).
+
+- `hypocurate/offline/plans/spall_strength_v2_1.json`, SHA-256 `1c37574019371d5d368a69fcefe7b5af63a1ce435320de0e4fc1683c94c1c783`
   (plan v2: `16c24bbd…`, unchanged);
 - `hypocurate/profiles/spall_strength_v2_1.json` (version number 3), fingerprint
-  `bd6adbe850ba4001d361e45410e8548697ea477397d12e0247486dc5d88529fc` (profile v2: `49d73946…`, unchanged). Its
+  `f8f231450673c27de06dc7e93ae02538ecfd56eb74bab9c17c20782b63224f69` (profile v2: `49d73946…`, unchanged). Its
   reading instructions and Marsh table are profile v2's companion files; its figure rules a copy of profile v2's.
 
 ## 1. When it was written
@@ -36,6 +40,7 @@ held-out paper was read by version 2.** The report says so wherever plan v2.1's 
 | 4 | **Preference `narrower_series`:** when series values of one field disagree, the one stated for the narrower group wins; the other is `alternate` | profile: `conflict_preferences` | Decision 3 | Paper 13 states its loading rate for all samples (0.13-1.5 × 10⁶ s⁻¹) and for the thin ones (about 10⁶ s⁻¹) |
 | 5 | **Preference `not_strictly_last`:** a value labelled `not strictly the field` is used only when the field has no other candidate allowed in the set | profile: `conflict_preferences` | Decision 6 | Paper 10's model-imposed strain rate, against rates derived from its traces |
 | 6 | **Label sets act on spall strength and strain rate only** (inherited labels included); other fields use the primary set's rules; rule sets (such as `exclude_assigned_temperature`) unchanged | plan: `label_sets_scope` | Decision 5 | Plan v2's `stated_only` kept 0 records and `drop_series_value` 3, because almost every material, temperature and experiment type carries `series value` (follow-up C) |
+| 7 | **Record rule `assumed room temperature`:** when a paper states an initial temperature only for specific named shots, a shot it gives no temperature for gets 295 K, labelled `assumed room temperature` (tag "assumed", ranked below every paper value). Not when the paper describes a heated or cooled series without saying which shots belong to it (it reports a non-ambient test but no record carries a temperature outside the band). The label is in the primary set; `exclude_assigned_temperature` also drops these records (in every field). The plan's eligibility rules and the human records do not change | profile: `record_rules`, `labels`; plan: `labels_in_primary`, `exclude_assigned_temperature.also_drop_labels` | Owner, at the plan v2.1 review | Paper 27 (follow-up B4): the paper states a temperature for one shot only (FY18-30, 73 °C, in a table footnote) and nothing for the other 14, which plan v2's band rule marks "scope not confirmed"; the human table assigns them room temperature |
 
 **Changes in code and instructions, not in the plan or the profile** (each in the register, each with tests), which
 apply to every version 2 reading, under plan v2 and v2.1 alike:

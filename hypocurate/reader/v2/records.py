@@ -35,6 +35,10 @@ REFERENCE_VALUE = "reference value"
 AVERAGE_SLOPE = "average slope"
 REFERENCE_TAG = "reference"          # not a paper's value: ranked below every source tag, used only for an empty field
 REFERENCE_FIELDS = ("initial_density", "bulk_sound_speed")
+# profile v2.1 record rule (owner, 2026-11-28, at the plan v2.1 lock): a shot the paper gives no temperature for, in a
+# paper that states initial temperatures only for specific named shots, is assumed at room temperature
+ASSUMED_TAG = "assumed"
+ASSUMED_ROOM = "assumed room temperature"
 METHOD_CORRECTED, METHOD_TWO_SPEEDS = "method: corrected", "method: two sound speeds"
 FORMULA_METHOD = {"spall_acoustic_corrected": (METHOD_CORRECTED,), "spall_two_sound_speed": (METHOD_TWO_SPEEDS,)}
 # A bare power of ten followed by a unit ("10^4 s^-1", "10^{6} s^{-1}", "10^5/s"): Stage A's parser (frozen) reads it
@@ -110,7 +114,8 @@ def check(raw: Mapping, profile: Mapping, located: Q.Located) -> Value2:
     if raw.get("v2_status"):                    # set apart by the version 2 answers (a series value not carried)
         v.status, v.labels = raw["v2_status"], sorted(set(raw.get("labels", [])))
         return v
-    if v.tag not in P.SOURCE_TAGS:
+    if v.tag not in P.SOURCE_TAGS and not (v.tag == ASSUMED_TAG and ASSUMED_ROOM in raw.get("labels", [])
+                                           and raw.get("quote") is None):
         v.status = "tag_not_allowed"
         return v
     labels = set(raw.get("labels", []))
@@ -226,7 +231,7 @@ def _not_strictly_last(cands: list) -> list:
 def choose(values: list, profile: Mapping, admit_outside_range: bool = False) -> dict:
     """{field: value used}; every other candidate of the field is labelled `alternate` (and `conflict` for case f).
     A value outside its plausible range is a candidate only when the caller admits it (plan v2's sensitivity set)."""
-    order = list(profile["source_priority"]) + [REFERENCE_TAG]
+    order = list(profile["source_priority"]) + [REFERENCE_TAG, ASSUMED_TAG]
     tol = profile["scoring"]["tolerance_relative"]
     narrower = narrower_series_enabled(profile)
     strict_last = not_strictly_last_enabled(profile)
@@ -265,7 +270,7 @@ def _inherit(*inputs: Value2) -> list:
     return sorted(out)
 
 
-RANKS = ("stated", "calculated", "figure", "figure_by_eye", REFERENCE_TAG)
+RANKS = ("stated", "calculated", "figure", "figure_by_eye", REFERENCE_TAG, ASSUMED_TAG)
 
 
 def derived_tag(inputs) -> str:
@@ -450,6 +455,41 @@ def with_figures(base: list, items: list) -> list:
         out.append((nxt, f"{it.figure}: {it.source}", carried + list(it.values), []))
         nxt += 1
     return out
+
+
+def assume_room_temperature(rows: list, paper_info: Mapping, profile: Mapping) -> int:
+    """Profile v2.1's record rule (owner, 2026-11-28): when a paper states an initial temperature only for specific
+    named shots, each record it gives no temperature for gets the rule's value (295 K), tag "assumed", label
+    `assumed room temperature`. The paper ties its non-ambient tests to named shots when it reports none, or when a
+    record carries a stated temperature outside the room-temperature band. It does not apply when the paper reports a
+    non-ambient test but no record carries such a temperature (a heated or cooled series not assigned to shots).
+    Returns how many records got the value. A no-op without the rule in the profile."""
+    rule = profile.get("record_rules", {}).get("assumed_room_temperature")
+    if not rule:
+        return 0
+    lo, hi = rule["band"]
+    temps = {}
+    for i, _, raws, _ in rows:
+        for x in raws:
+            if x.get("field") == "initial_temperature" and not x.get("v2_status"):
+                parsed, unit_in_text = parse_value(str(x.get("text", "")))
+                conv = V.convert(parsed, x.get("unit") or unit_in_text or "K", "K") if parsed else None
+                if conv is not None:
+                    temps.setdefault(i, []).append(conv.value)
+    if not temps:
+        return 0
+    off_band = any(not lo <= t <= hi for ts in temps.values() for t in ts)
+    if (paper_info or {}).get("non_ambient_tests") == "yes" and not off_band:
+        return 0
+    n = 0
+    for i, _, raws, _ in rows:
+        if i in temps:
+            continue
+        raws.append({"field": "initial_temperature", "text": f"{rule['value']:g}", "unit": rule["unit"],
+                     "tag": ASSUMED_TAG, "page": None, "location": "assumed: the paper states initial temperatures "
+                     "only for specific named shots", "quote": None, "figure": None, "labels": [ASSUMED_ROOM]})
+        n += 1
+    return n
 
 
 def assemble_all(rows: list, profile: Mapping, located: Q.Located) -> list:

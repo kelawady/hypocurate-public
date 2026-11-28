@@ -108,7 +108,8 @@ def _values_for(rec: Rec2, spec: SetSpec, profile: Mapping) -> dict:
     for v in rec.record.values:
         if v.status != "usable":
             continue
-        tag_ok = v.tag in spec.tags or (v.tag == V2.REFERENCE_TAG and V2.REFERENCE_VALUE in spec.labels)
+        tag_ok = (v.tag in spec.tags or (v.tag == V2.REFERENCE_TAG and V2.REFERENCE_VALUE in spec.labels)
+                  or (v.tag == V2.ASSUMED_TAG and V2.ASSUMED_ROOM in spec.labels))
         if tag_ok and set(v.labels) - {V2.ALTERNATE} <= spec.labels:
             c = copy.copy(v)
             c.labels = sorted(set(v.labels) - {V2.ALTERNATE, V2.CONFLICT})
@@ -238,6 +239,8 @@ def sets_of(plan: Mapping) -> dict:
             labels = frozenset(s.get("labels", base_labels))
         elif k == "replace_rule":
             rules = [s["with"] if r["name"] == s["rule"] else r for r in rules]
+            # plan v2.1: exclude_assigned_temperature also drops `assumed room temperature`, in every field
+            labels = base_labels - set(s.get("also_drop_labels", []))
         elif k == "drop_rule":
             rules = [r for r in rules if r["name"] != s["rule"]]
         elif k == "without_most_influential_paper":
@@ -250,7 +253,8 @@ def sets_of(plan: Mapping) -> dict:
             dup = False
         else:
             raise PL.PlanError(f"sensitivity kind {k} is not known")
-        narrow = scope == "outcome_and_predictor" and (tags, labels) != (base_tags, base_labels)
+        narrow = (scope == "outcome_and_predictor" and (tags, labels) != (base_tags, base_labels)
+                  and k in ("tags_in_primary", "drop_labels", "add_labels"))
         out[s["name"]] = SetSpec(rules, tags, labels, drop, dup, kind,
                                  SetSpec(base_rules, base_tags, base_labels, duplicate_kind=kind) if narrow else None)
     return out

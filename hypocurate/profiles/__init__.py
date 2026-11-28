@@ -232,6 +232,15 @@ def _check_v2(p: Mapping, by_name: Mapping) -> None:
     _need(isinstance(p["reference_table"], str) and (HERE / p["reference_table"]).is_file(),
           "reference_table: a file beside the profile")
     _need(isinstance(p["label_inheritance"], str) and p["label_inheritance"].strip(), "label_inheritance: a statement")
+    rr = p.get("record_rules", {})     # optional; profile v2.1 (owner, 2026-11-28)
+    _need(isinstance(rr, dict) and set(rr) <= {"assumed_room_temperature"}, "record_rules: only assumed_room_temperature")
+    if "assumed_room_temperature" in rr:
+        a = rr["assumed_room_temperature"]
+        _need(set(a) == {"value", "unit", "band", "label", "statement"} and a["unit"] == "K"
+              and isinstance(a["value"], (int, float)) and isinstance(a["band"], list) and len(a["band"]) == 2
+              and a["band"][0] <= a["value"] <= a["band"][1] and a["label"] in p["labels"],
+              "record_rules.assumed_room_temperature: value, unit K, band [low, high] holding it, a profile label, "
+              "statement")
 
 
 def load(name: str) -> Mapping:

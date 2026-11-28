@@ -208,8 +208,9 @@ def test_the_plan_v2_1_draft_differs_from_plan_v2_only_as_listed():
     changed = {k for k in set(v2) | set(v21) if v2.get(k) != v21.get(k)}
     assert changed == {"profile", "profile_fingerprint", "labels_in_primary", "duplicate_rule", "label_sets_scope",
                        "sensitivity", "drafted", "approved", "changes_from_plan_v2"}
-    assert v21["approved"] is None and "not locked" in v21["drafted"]["status"]
-    assert set(v21["labels_in_primary"]) - set(v2["labels_in_primary"]) == {"readings disagree"}
+    assert v21["approved"]["by"] == "owner" and "LOCKED" in v21["drafted"]["status"]
+    assert set(v21["labels_in_primary"]) - set(v2["labels_in_primary"]) == {"readings disagree",
+                                                                             "assumed room temperature"}
     assert "average slope" not in v21["labels_in_primary"]
     names2 = [s["name"] for s in v2["sensitivity"]]
     assert [s["name"] for s in v21["sensitivity"]] == names2 + ["drop_readings_disagree", "add_average_slope"]
@@ -218,7 +219,19 @@ def test_the_plan_v2_1_draft_differs_from_plan_v2_only_as_listed():
     a = _json.loads((P.HERE / "spall_strength_v2.json").read_text(encoding="utf-8"))
     b = _json.loads((P.HERE / "spall_strength_v2_1.json").read_text(encoding="utf-8"))
     assert {k for k in set(a) | set(b) if a.get(k) != b.get(k)} == {"profile", "version", "description", "labels",
-                                                                    "conflict_preferences"}
-    assert b["labels"] == a["labels"] + ["readings disagree", "average slope"]
+                                                                    "conflict_preferences", "record_rules"}
+    assert b["labels"] == a["labels"] + ["readings disagree", "average slope", "assumed room temperature"]
+    assert b["record_rules"]["assumed_room_temperature"]["value"] == 295
     assert [x["kind"] for x in b["conflict_preferences"]][-2:] == ["narrower_series", "not_strictly_last"]
     assert PL.fingerprint(v2) == SPALL_PLAN_V2                      # plan v2 stays as locked
+
+
+SPALL_PLAN_V2_1 = "1c37574019371d5d368a69fcefe7b5af63a1ce435320de0e4fc1683c94c1c783"
+PROFILE_V2_1 = "f8f231450673c27de06dc7e93ae02538ecfd56eb74bab9c17c20782b63224f69"
+
+
+def test_the_locked_spall_plan_v2_1_and_profile_v2_1_are_unchanged():
+    # locked by the owner, 2026-11-28, after development round 1 and before any held-out paper was read by version 2
+    p21 = P.load("spall_strength_v2_1")
+    assert p21["fingerprint"] == PROFILE_V2_1
+    assert PL.fingerprint(PL.load("spall_strength_v2_1", p21)) == SPALL_PLAN_V2_1
