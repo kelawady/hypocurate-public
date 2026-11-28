@@ -218,6 +218,19 @@ def derive(used: Mapping, profile: Mapping) -> list:
                             "spall_acoustic (back-calculated)",
                             {"initial_density": rho, "bulk_sound_speed": cb, "spall_strength": sp},
                             _inherit(rho, cb, sp), "derived: acoustic form back-calculated"))
+    m = (du.measurement or {}) if du else {}
+    if ("strain_rate_from_unloading" in allowed and cb and cb.value and m.get("unloading_velocity_drop")
+            and m.get("unloading_duration")):
+        # a strain rate from a trace's unloading (peak to pullback minimum), by the library's named formula
+        val = F.LIBRARY["strain_rate_from_unloading"].compute({
+            "bulk_sound_speed": cb.value, "unloading_velocity_drop": m["unloading_velocity_drop"],
+            "unloading_duration": m["unloading_duration"]})["strain_rate"]
+        d = _derived("strain_rate", val, units["strain_rate"], "strain_rate_from_unloading",
+                     {"bulk_sound_speed": cb, "spall_pullback_velocity": du}, _inherit(cb, du),
+                     "derived: unloading of the trace, peak to pullback minimum")
+        d.inputs.update({"unloading_velocity_drop": m["unloading_velocity_drop"],
+                         "unloading_duration": m["unloading_duration"]})
+        out.append(d)
     return [d for d in out if math.isfinite(d.value)]
 
 
@@ -280,23 +293,65 @@ def assemble(index: int, label: str, raw_values: list, profile: Mapping, located
     return Record2(index, label, values, used, list(seen_only_in_figures))
 
 
-def assemble_saved(records: list, extras: list, profile: Mapping, located: Q.Located) -> list:
-    """Version 2 records from a saved reading (Stage A's shape: the text reading, plus any values the formula and
-    figure passes appended) and the version 2 text reading's answers (`v2/read.extras`), which line up with the text
-    reading's records and values by position. Appended values have no version 2 answers."""
+def base_raws(records: list, extras: list) -> list:
+    """[(index, label, raw values with their version 2 labels, seen only in figures)] from a saved reading and the
+    version 2 text reading's answers, which line up by position (appended values have none)."""
     from hypocurate.reader.v2 import read as RD2
     out = []
     for i, r in enumerate(records):
         rx = extras[i] if i < len(extras) else {}
+        xs = rx.get("values", [])
         raws = []
         for j, v in enumerate(r.values):
             raw = dict(vars(v)) if not isinstance(v, Mapping) else dict(v)
-            vx = rx.get("values", [])[j] if j < len(rx.get("values", [])) else None
-            if vx is not None:
-                labels, status = RD2.labels_for(raw, vx, rx)
-                raw["labels"] = labels
+            if j < len(xs):
+                labels, status = RD2.labels_for(raw, xs[j], rx)
+                raw["labels"] = sorted(set(raw.get("labels", [])) | set(labels))
                 if status:
                     raw["v2_status"] = status
             raws.append(raw)
-        out.append(assemble(r.index, r.label, raws, profile, located, r.seen_only_in_figures))
+        out.append((r.index, r.label, raws, list(r.seen_only_in_figures)))
     return out
+
+
+def with_figures(base: list, items: list) -> list:
+    """The base records with each figure item added (owner, fix 5): an item matched to exactly one record completes
+    it; any other becomes a new record labelled `possible duplicate`, carrying the values its material's series states
+    once (`series value`) from a record of that material; nothing else is copied from another record."""
+    from hypocurate.scoring.profile_score import material_key
+    out = [(i, lab, list(raws), seen) for i, lab, raws, seen in base]
+    by_index = {i: k for k, (i, _, _, _) in enumerate(out)}
+    nxt = max([i for i, *_ in out], default=-1) + 1
+    mats = [(i, next((r["text"] for r in raws if r.get("field") == "material"), "")) for i, _, raws, _ in base]
+    one_material = len({material_key(m) for _, m in mats if m}) == 1
+    for it in items:
+        if it.record is not None and it.record in by_index:
+            out[by_index[it.record]][2].extend(it.values)
+            continue
+        words = set(material_key(it.series).split())
+        same = [i for i, m in mats if m and words & set(material_key(m).split())] or \
+            ([i for i, m in mats if m] if one_material else [])
+        carried = []
+        if same:
+            src = out[by_index[same[0]]][2]
+            carried = [{**r, "labels": sorted(set(r.get("labels", [])) | {"possible duplicate"})}
+                       for r in src if "series value" in r.get("labels", []) and not r.get("v2_status")]
+            if not any(r.get("field") == "material" for r in carried):
+                carried += [{**r, "labels": sorted(set(r.get("labels", [])) | {"possible duplicate"})}
+                            for r in src if r.get("field") == "material"][:1]
+        elif it.series:
+            carried = [{"field": "material", "text": it.series, "unit": "", "tag": "figure", "page": None,
+                        "location": f"figure {it.figure}, legend", "quote": None, "figure": it.figure,
+                        "measurement": {"kind": "legend", "series": it.series}, "labels": ["possible duplicate"]}]
+        out.append((nxt, f"{it.figure}: {it.source}", carried + list(it.values), []))
+        nxt += 1
+    return out
+
+
+def assemble_all(rows: list, profile: Mapping, located: Q.Located) -> list:
+    return [assemble(i, label, raws, profile, located, seen) for i, label, raws, seen in rows]
+
+
+def assemble_saved(records: list, extras: list, profile: Mapping, located: Q.Located) -> list:
+    """Version 2 records from a saved reading and the version 2 text reading's answers (`base_raws`)."""
+    return assemble_all(base_raws(records, extras), profile, located)
