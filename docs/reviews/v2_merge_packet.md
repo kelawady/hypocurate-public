@@ -338,7 +338,7 @@ match, as applied to CLAUDE.md.**
     not failures, but Stage A's suite logs had none. Reported, not investigated. **Whether they appear in GitHub's run
     will be checked once GitHub has run it**, after the push.
 - **On the final commit** (after the review fixes: this packet, the Stage B list, CLAUDE.md rule 2 and the register
-  entry `v2_labels`): FINAL_CHECKS
+  entry `v2_labels`): the whole suite was re-run on commit `8311002` (code, profiles, plans, tests, register, CLAUDE.md and documents as merged): **3,032 passed, 0 failed, 1 warning** (the same pydantic warning) in 47 min 19 s. Eight teardown tracebacks of the same kind printed after the last test (twelve in the first run). The commit after it adds this section only (documents); on it the private-material test and the register tests were run and pass.
 
 ## 6. Deploy and revert
 
