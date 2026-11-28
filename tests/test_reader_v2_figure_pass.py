@@ -73,8 +73,12 @@ def test_a_trace_matching_one_record_completes_it_and_the_others_become_possible
     du = a.values[0]
     assert du["field"] == "spall_pullback_velocity" and du["tag"] == "figure" and float(du["text"]) == 190.0
     assert du["labels"] == [FP2.FROM_FIGURE]
-    assert du["measurement"]["unloading_velocity_drop"] == pytest.approx(190.0)
-    assert du["measurement"]["unloading_duration"] == pytest.approx(0.6)
+    # code's measurement follows the trace and agrees: its steepest unloading slope is the one derived from
+    assert du["measurement"]["unloading_slope"] == pytest.approx(595.0)
+    assert du["measurement"]["unloading_from"] == "pixel measurement, steepest"
+    # no pixel measurement: the reading's average from the peak to the pullback minimum
+    nm = new.values[0]["measurement"]
+    assert (nm["unloading_velocity_drop"], nm["unloading_duration"]) == (pytest.approx(190.0), pytest.approx(0.6))
     assert du["measurement"]["pixel"] == FEATS and du["measurement"]["vision"] == EYE      # both readings kept
     assert new.record is None and [v["field"] for v in new.values] == ["spall_pullback_velocity", "impact_velocity"]
     assert all(FP2.POSSIBLE_DUPLICATE in v["labels"] for v in new.values)
@@ -90,7 +94,8 @@ def test_records_with_figures_derive_spall_strength_and_strain_rate_with_inherit
     assert set(sp.labels) == {V2.DERIVED, FP2.FROM_FIGURE, "series value"}
     assert a.used["strain_rate"].tag == "stated"                       # the stated strain rate wins
     sr_alt = [v for v in a.values if v.field == "strain_rate" and v.formula == "strain_rate_from_unloading"]
-    assert sr_alt and sr_alt[0].value == pytest.approx(190 / 0.6 * 1e6 / (2 * 5380))
+    assert sr_alt and sr_alt[0].value == pytest.approx(595.0 * 1e6 / (2 * 5380))
+    assert new.used["strain_rate"].value == pytest.approx(190 / 0.6 * 1e6 / (2 * 5380))
     # the new record: the material's series values carried, the trace's own values, a derived spall strength and rate
     assert new.label == "PaperX_fig4: 500 m/s"
     assert {"material", "initial_density", "bulk_sound_speed", "spall_pullback_velocity", "impact_velocity",
@@ -145,3 +150,77 @@ def test_readings_by_eye_in_the_stage_a_shape():
 
 def test_the_by_eye_requests_do_not_state_a_claim_or_direction():
     assert DIRECTION.findall(BE.TRACES_ASK + BE.PLOT_ASK) == []
+
+
+def test_a_label_printing_an_id_and_a_quantity_matches_only_the_one_record_both_identify():
+    every = [(0, {"impact_velocity": 610.0}, "VA0-610"), (1, {"impact_velocity": 610.0}, "VA0.6-610"),
+             (2, {"impact_velocity": 470.0}, "VA0-470"), (3, {"impact_velocity": 610.0}, "VA5.5-610")]
+    assert FP2.label_parts("VA0 - 610 m/s", every, RULES) == (0, "label_parts")
+    assert FP2.label_parts("VA0.6 - 610 m/s", every, RULES) == (1, "label_parts")
+    assert FP2.label_parts("610 m/s", every, RULES) is None                 # three records: never by guess
+    assert FP2.label_parts("VA0", every, RULES) is None                     # two records
+    assert FP2.label_parts("Ref. 8 - 644 m/s", every, RULES) is None        # none
+    assert FP2.label_parts("0% pre-strain", every, RULES) is None           # prints neither
+    # through the trace rules: Stage A's two steps first, then this one
+    assert FP2.trace_record("VA5.5 - 610 m/s", "impact velocity, m/s", every, RULES) == (3, "label_parts")
+
+
+def test_a_time_axis_in_nanoseconds_is_read_as_such():
+    assert FP2.time_factor("Time (ns)") == 1e-3 and FP2.time_factor("t, µs") == 1.0 and FP2.time_factor("Time (ms)") == 1e3
+    r = trace_reading(trace("500 m/s", EYE))
+    r["axes"]["x"]["title"] = "Time (ns)"
+    eye_ns = {**EYE, "t_peak": 800.0, "t_minimum": 1400.0}
+    r["traces"][0]["by_eye"] = eye_ns
+    items, _ = FP2.trace_items(r, 3, RECS, PROFILE, RULES)
+    assert items[0].values[0]["measurement"]["unloading_duration"] == pytest.approx(0.6)      # 600 ns
+
+
+def test_the_strain_rate_comes_from_the_trace_even_when_a_stated_pullback_is_used():
+    rows = [(0, "Shot A", BASE[0][2] + [raw("spall_pullback_velocity", "191", "m/s", "x")], [])]
+    recs = V2.assemble_all(rows, PROFILE, LOC)
+    items, _ = FP2.trace_items(trace_reading(trace("391 m/s", EYE, FEATS)), 3, recs, PROFILE, RULES)
+    after = V2.assemble_all(V2.with_figures(rows, items), PROFILE, LOC)[0]
+    assert after.used["spall_pullback_velocity"].tag == "stated"
+    assert any(v.formula == "strain_rate_from_unloading" for v in after.values if v.field == "strain_rate")
+
+
+def test_a_value_derived_from_a_figure_reading_never_outranks_the_paper_s_own_plotted_value():
+    # the paper plots its own strain rate for the shot; code derives another from the trace: the plotted one is used
+    items, _ = FP2.trace_items(trace_reading(trace("500 m/s", EYE)), 3, RECS, PROFILE, RULES)
+    rows = V2.with_figures(BASE, items)
+    i, label, raws, seen = rows[-1]
+    plotted = {"field": "strain_rate", "text": "2.0e5", "unit": "s⁻¹", "tag": "figure", "page": 5,
+               "location": "figure PaperX_fig6", "quote": None, "figure": "PaperX_fig6",
+               "measurement": {"kind": "data_plot"}, "labels": [FP2.POSSIBLE_DUPLICATE]}
+    rec = V2.assemble(i, label, raws + [plotted], PROFILE, LOC, seen)
+    sr = rec.used["strain_rate"]
+    assert sr.tag == "figure" and sr.formula is None and sr.value == pytest.approx(2.0e5)
+    derived = [v for v in rec.values if v.formula == "strain_rate_from_unloading"][0]
+    assert derived.tag == "figure" and V2.ALTERNATE in derived.labels       # ranks with its figure input
+
+
+def test_derived_tags_follow_the_weakest_input():
+    mk = lambda tag: V2.Value2("x", "1", "", tag, None, "", None, None, value=1.0)   # noqa: E731
+    assert V2.derived_tag([mk("stated"), mk("stated")]) == "calculated"
+    assert V2.derived_tag([mk("stated"), mk("figure")]) == "figure"
+    assert V2.derived_tag([mk("figure_by_eye"), mk("stated")]) == "figure_by_eye"
+    assert V2.derived_tag([mk("stated"), mk(V2.REFERENCE_TAG)]) == V2.REFERENCE_TAG
+
+
+def test_formula_pass_values_are_labelled_derived_with_their_method():
+    calc = {"field": "spall_strength", "text": "6.8", "unit": "GPa", "tag": "calculated", "page": None,
+            "location": "formula pass", "quote": None, "figure": None,
+            "measurement": {"calculation": "calc-1", "formula": "spall_acoustic_corrected", "inputs": []}}
+    v = V2.check(calc, PROFILE, LOC)
+    assert {V2.DERIVED, V2.METHOD_CORRECTED} <= set(v.labels) and v.formula == "spall_acoustic_corrected"
+    v = V2.check({**calc, "measurement": {"formula": "spall_acoustic"}}, PROFILE, LOC)
+    assert v.labels == [V2.DERIVED]
+
+
+def test_within_one_tag_the_reported_value_wins_over_the_derived_one():
+    plotted = V2.Value2("strain_rate", "2.0e5", "s⁻¹", "figure", 5, "fig 6", None, "fig6", value=2.0e5,
+                        measurement={"kind": "data_plot"})
+    derived = V2.Value2("strain_rate", "5.5e4", "s⁻¹", "figure", None, "derived", None, None, value=5.5e4,
+                        labels=[V2.DERIVED], formula="strain_rate_from_unloading")
+    assert V2.choose([derived, plotted], PROFILE)["strain_rate"] is plotted
+    assert V2.ALTERNATE in derived.labels and V2.CONFLICT not in plotted.labels

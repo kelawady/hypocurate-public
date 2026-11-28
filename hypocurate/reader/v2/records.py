@@ -33,6 +33,7 @@ REFERENCE_VALUE = "reference value"
 REFERENCE_TAG = "reference"          # not a paper's value: ranked below every source tag, used only for an empty field
 REFERENCE_FIELDS = ("initial_density", "bulk_sound_speed")
 METHOD_CORRECTED, METHOD_TWO_SPEEDS = "method: corrected", "method: two sound speeds"
+FORMULA_METHOD = {"spall_acoustic_corrected": (METHOD_CORRECTED,), "spall_two_sound_speed": (METHOD_TWO_SPEEDS,)}
 # words in a spall strength's quote or location that say its method was not the plain acoustic form
 _CORRECTED = re.compile(r"correct|romanchenko|r\s*&\s*s\b|\bdelta\b|δ", re.IGNORECASE)
 _TWO_SPEEDS = re.compile(r"two[- ]sound|1\s*\+\s*c[_ ]?l\s*/\s*c[_ ]?b|c_?l\s*/\s*c_?[b0]", re.IGNORECASE)
@@ -116,7 +117,13 @@ def check(raw: Mapping, profile: Mapping, located: Q.Located) -> Value2:
         v.value, v.low, v.high, v.printed = c.value.value, c.value.low, c.value.high, c.printed
         if c.value.low is not None and c.value.high is not None and c.value.low != c.value.high:
             labels.add(RANGE_MIDPOINT)
-    labels |= set(_method_labels(v))
+    formula = (raw.get("measurement") or {}).get("formula") if v.tag == "calculated" else None
+    if formula:                                  # computed by a named formula (Stage A's formula pass): derived
+        v.formula = formula
+        labels.add(DERIVED)
+        labels |= set(FORMULA_METHOD.get(formula, ()))
+    else:
+        labels |= set(_method_labels(v))
     v.labels = sorted(labels)
     return v
 
@@ -155,6 +162,16 @@ def _per_shot_first(cands: list, tol: float) -> list:
     return cands
 
 
+def _reported_first(top: list, tol: float) -> list:
+    """Decision 2d within one tag: a value the paper reports (stated, or read from its own plot) over a value code
+    derives, when they disagree."""
+    rep = [c for c in top if DERIVED not in c.labels]
+    der = [c for c in top if DERIVED in c.labels]
+    if rep and der and any(not _agree(a, b, tol) for a in rep for b in der):
+        return rep
+    return top
+
+
 def choose(values: list, profile: Mapping) -> dict:
     """{field: value used}; every other candidate of the field is labelled `alternate` (and `conflict` for case f)."""
     order = list(profile["source_priority"]) + [REFERENCE_TAG]
@@ -167,7 +184,7 @@ def choose(values: list, profile: Mapping) -> dict:
     for name, cands in by_field.items():
         pool = _per_shot_first(cands, tol)
         best = min(order.index(c.tag) for c in pool)
-        top = [c for c in pool if order.index(c.tag) == best]
+        top = _reported_first([c for c in pool if order.index(c.tag) == best], tol)
         if all(_agree(top[0], c, tol) for c in top[1:]):
             chosen, others, conflict = top[0], [], False
         else:
@@ -191,12 +208,22 @@ def _inherit(*inputs: Value2) -> list:
     return sorted(out)
 
 
+RANKS = ("stated", "calculated", "figure", "figure_by_eye", REFERENCE_TAG)
+
+
+def derived_tag(inputs) -> str:
+    """A derived value ranks with its weakest input, and never above "calculated": from stated inputs "calculated",
+    from a figure reading "figure" (or "figure_by_eye"), from a reference value "reference" (owner's rule that a
+    reference value is used only when the paper gives none)."""
+    return RANKS[max([1] + [RANKS.index(i.tag) for i in inputs if i.tag in RANKS])]
+
+
 def _derived(field_name: str, value: float, unit: str, formula: str, inputs: dict, labels: list, location: str) -> Value2:
-    return Value2(field_name, f"{value:.10g}", unit, "calculated", None, location, None, None, "usable", value,
-                  labels=labels, formula=formula, inputs={k: v.value for k, v in inputs.items()})
+    return Value2(field_name, f"{value:.10g}", unit, derived_tag(inputs.values()), None, location, None, None,
+                  "usable", value, labels=labels, formula=formula, inputs={k: v.value for k, v in inputs.items()})
 
 
-def derive(used: Mapping, profile: Mapping) -> list:
+def derive(used: Mapping, profile: Mapping, candidates: list | None = None) -> list:
     """Derived candidates for one record from its used values (owner, fix 4): never replacing a value; the profile's
     source priority and preferences then decide between a derived value and any other."""
     units = {f["name"]: f["unit"] for f in profile["fields"]}
@@ -218,18 +245,19 @@ def derive(used: Mapping, profile: Mapping) -> list:
                             "spall_acoustic (back-calculated)",
                             {"initial_density": rho, "bulk_sound_speed": cb, "spall_strength": sp},
                             _inherit(rho, cb, sp), "derived: acoustic form back-calculated"))
-    m = (du.measurement or {}) if du else {}
-    if ("strain_rate_from_unloading" in allowed and cb and cb.value and m.get("unloading_velocity_drop")
-            and m.get("unloading_duration")):
-        # a strain rate from a trace's unloading (peak to pullback minimum), by the library's named formula
-        val = F.LIBRARY["strain_rate_from_unloading"].compute({
-            "bulk_sound_speed": cb.value, "unloading_velocity_drop": m["unloading_velocity_drop"],
-            "unloading_duration": m["unloading_duration"]})["strain_rate"]
+    trace = next((v for v in ([du] if du else []) + list(candidates or [])
+                  if v is not None and v.field == "spall_pullback_velocity" and v.candidate
+                  and (v.measurement or {}).get("unloading_from")), None)
+    m = (trace.measurement or {}) if trace else {}
+    if "strain_rate_from_unloading" in allowed and cb and cb.value and m.get("unloading_from"):
+        # a strain rate from a trace's unloading, by the library's named formula (either of its two input sets)
+        args = ({"unloading_slope": m["unloading_slope"]} if m.get("unloading_slope") else
+                {"unloading_velocity_drop": m["unloading_velocity_drop"], "unloading_duration": m["unloading_duration"]})
+        val = F.LIBRARY["strain_rate_from_unloading"].compute({"bulk_sound_speed": cb.value, **args})["strain_rate"]
         d = _derived("strain_rate", val, units["strain_rate"], "strain_rate_from_unloading",
-                     {"bulk_sound_speed": cb, "spall_pullback_velocity": du}, _inherit(cb, du),
-                     "derived: unloading of the trace, peak to pullback minimum")
-        d.inputs.update({"unloading_velocity_drop": m["unloading_velocity_drop"],
-                         "unloading_duration": m["unloading_duration"]})
+                     {"bulk_sound_speed": cb, "spall_pullback_velocity": trace}, _inherit(cb, trace),
+                     f"derived: unloading of the trace ({m['unloading_from']})")
+        d.inputs.update(args)
         out.append(d)
     return [d for d in out if math.isfinite(d.value)]
 
@@ -284,7 +312,7 @@ def assemble(index: int, label: str, raw_values: list, profile: Mapping, located
     if refs:
         values += refs
         first = choose(values, profile)
-    derived = derive(first, profile)
+    derived = derive(first, profile, values)
     if derived:
         for v in values:   # the first choice's labels are recomputed with the derived values among the candidates
             v.labels = sorted(set(v.labels) - {ALTERNATE, CONFLICT})

@@ -25,6 +25,7 @@ Everything a figure gives is a candidate; code's source priority and preferences
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping
@@ -95,6 +96,41 @@ def _raw(field_name: str, value: float, unit: str, tag: str, figure: str, page: 
 
 # --- traces --------------------------------------------------------------------------------------------------------
 
+_ID = re.compile(r"^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9.]+$")
+
+
+def _tokens(text: str) -> list:
+    return [t for t in re.split(r"[\s\-_–,;/()]+", text or "") if t]
+
+
+def label_parts(label: str, every: list, rules: Mapping) -> tuple | None:
+    """Version 2's third matching step (owner, fix 5: what the point matches identifies exactly one record): every
+    quantity the label prints with a unit (`label_units`: an impact velocity, a temperature ...) equals the record's
+    value within 1%, and every ID-like token it prints (letters and digits, "VA0") is a token of the record's label.
+    A label that prints neither, or matches several records or none, gives no match."""
+    if not label:
+        return None
+    units = sorted(rules.get("label_units", {}).items(), key=lambda kv: -len(kv[0]))
+    quantities, rest = [], label
+    for u, f_name in units:
+        rx = re.compile(r"([-+]?\d+(?:[.,]\d+)?)\s*" + re.escape(u) + r"(?![A-Za-z])", re.IGNORECASE)
+        for m in rx.finditer(rest):
+            quantities.append((f_name, L.to_field_unit(float(m.group(1).replace(",", ".")), f_name, u, rules)))
+        rest = rx.sub(" ", rest)
+    ids = [t.lower() for t in _tokens(rest) if _ID.match(t)]
+    if not quantities and not ids:
+        return None
+    hits = []
+    for rid, vals, rlabel in ((e[0], e[1], e[2] if len(e) > 2 else "") for e in every):
+        rtoks = {t.lower() for t in _tokens(rlabel)}
+        if not all(t in rtoks for t in ids):
+            continue
+        if not all(vals.get(f) is not None and abs(vals[f] - q) <= 0.01 * abs(vals[f]) for f, q in quantities):
+            continue
+        hits.append(rid)
+    return (hits[0], "label_parts") if len(hits) == 1 else None
+
+
 def trace_record(label: str, label_quantity: str, every: list, rules: Mapping) -> tuple | None:
     """A trace's record by its printed label (Stage A's rules): a sample ID, else the quantity the labels state, equal
     within 1% to exactly one record's value."""
@@ -106,7 +142,7 @@ def trace_record(label: str, label_quantity: str, every: list, rules: Mapping) -
             val = L.to_field_unit(parsed.value, qf, label_quantity, rules)
             cands = [e[0] for e in every if e[1].get(qf) is not None and abs(e[1][qf] - val) <= 0.01 * abs(e[1][qf])]
             m = (cands[0], "label") if len(cands) == 1 else None
-    return m
+    return m if m is not None else label_parts(label, every, rules)
 
 
 def trace_choice(t: Mapping, y_range: float | None, share: float) -> tuple[str, dict | None, list]:
@@ -125,6 +161,31 @@ def trace_choice(t: Mapping, y_range: float | None, share: float) -> tuple[str, 
     if follows and f["recovers_after_minimum"]:
         return "measured", f, []
     return "none", None, []
+
+
+def time_factor(title: str) -> float:
+    """µs per unit of the time axis, by the unit its title prints (Stage A's `to_microseconds` rescales only seconds)."""
+    t = L.fold(title).replace(" ", "")
+    if "ns" in t or "nanosec" in t:
+        return 1e-3
+    if "ms" in t and "µs" not in t and "μs" not in t:
+        return 1e3
+    return 1.0
+
+
+def unloading(t: Mapping, got: Mapping, use: str, labels: list, unit: float, tf: float) -> dict:
+    """The unloading a strain rate is derived from (`strain_rate_from_unloading`): code's measured slope (its steepest
+    fit) when code's measurement follows the trace and agrees with the reading used; else the reading's average from
+    the peak to the pullback minimum. Which one is recorded."""
+    f = t.get("features")
+    follows = f is not None and (t.get("inspection") or {}).get("follows", True)
+    if follows and CROSS_CHECK not in labels and f.get("unloading_slope"):
+        return {"unloading_slope": f["unloading_slope"] * unit / tf, "unloading_from": "pixel measurement, steepest"}
+    drop, dur = got["peak"] - got["minimum"], (got["t_minimum"] - got["t_peak"]) * tf
+    if drop > 0 and dur > 0:
+        return {"unloading_velocity_drop": drop * unit, "unloading_duration": dur,
+                "unloading_from": "reading, peak to pullback minimum (average)"}
+    return {"unloading_from": None}
 
 
 def trace_items(reading: Mapping, page: int, records2: list, profile: Mapping, rules: Mapping,
@@ -154,11 +215,9 @@ def trace_items(reading: Mapping, page: int, records2: list, profile: Mapping, r
             continue
         tag = "figure_by_eye" if by_eye else "figure"
         labels = labels + ([BY_EYE] if by_eye else [])
-        drop, dur = got["peak"] - got["minimum"], got["t_minimum"] - got["t_peak"]
         meas = {"kind": "velocity_trace", "trace": t["label"], "use": use, "by_eye_figure": by_eye,
                 "vision": t.get("by_eye"), "pixel": t.get("features"), "inspection": t.get("inspection"),
-                "unloading_velocity_drop": drop * unit if drop > 0 else None,
-                "unloading_duration": dur if dur and dur > 0 else None}
+                **unloading(t, got, use, labels, unit, time_factor(reading["axes"]["x"]["title"]))}
         m = trace_record(t["label"], reading.get("label_quantity", ""), every, rules)
         vals = [_raw("spall_pullback_velocity", got["pullback"] * unit, "m/s", tag, reading["name"], page, meas,
                      labels + ([FROM_FIGURE] if m else [POSSIBLE_DUPLICATE]))]
@@ -227,6 +286,13 @@ def plot_items(reading: Mapping, page: int, records2: list, profile: Mapping, ru
         lab = next((L.label_field(q["label"], rules) for q in pts if q.get("label")
                     and L.label_field(q["label"], rules)), None)
         matches = L.match_markers(pts, cands, xf, lab, x_range, x_log)
+        taken = {m[0] for m in matches if m is not None}
+        for k, (q, m) in enumerate(zip(pts, matches)):          # the third step, for labelled markers left unmatched
+            if m is None and q.get("label"):
+                lp = label_parts(q["label"], cands, rules)
+                if lp is not None and lp[0] not in taken:
+                    matches[k] = lp
+                    taken.add(lp[0])
         for q, m in zip(pts, matches):
             counts["points"] += 1
             meas = {"kind": "data_plot", "series": s["name"], "marker": q.get("n"), "match": None if m is None else
