@@ -1,9 +1,29 @@
 # Reader version 2: the plan (for the owner's approval; no code before it)
 
-Version 2026-11-28 v1. Branch `reader-v2` from `main` (`838c641`). Principle (owner): collect what a careful human
+Version 2026-11-28 v2: **approved by the owner with five changes** (section 0). Branch `reader-v2` from `main` (`838c641`). Principle (owner): collect what a careful human
 curator collects; **label, don't discard**. Stage A's numbers, plan v1 and its results stay reported as they are.
 Version 2 is reported beside them, never mixed with them, and **its fixes followed the Stage A diagnosis** (gap analysis,
 sections 2-8), which looked at 14 of the 30 papers; this will be said plainly wherever version 2 numbers appear.
+
+## 0. The owner's approval and changes (2026-11-28)
+
+1. **Accuracy by label:** for each label, how many values and how many agree with the human table, on each of the three
+   paper groups.
+2. **Fix 5, figure points:** before a point becomes a new record, it is matched to an existing record by anything the
+   paper prints (shot label, impact velocity, thickness, temperature). A matched point completes that record, labelled
+   `from figure`. Only unmatched points become new records, flagged `possible duplicate`.
+3. **Plan v2 keeps plan v1's loading categories, temperature rule and model unchanged.** Explosive loading stays in the
+   primary set, with the sensitivity set that drops it. Only the label rules and the minimums are open.
+4. **Minimums:** options laid out, but not a power-based one computed from plan v1's results. The report says the
+   minimums were reviewed after plan v1's results were known.
+5. **The test four ways again under plan v2** (reader and human records, each with and without the plan), with plan v1's
+   results beside them.
+
+**Budget:** version 2 runs under the Stage A ledger, within the $150 total ($82.15 left), with a hard stop per run; a
+round that would pass its stop stops and is reported. **Decisions, one at a time, in this order:** the CLAUDE.md rule 2
+wording, the profile v2 conflict preferences, the plausible ranges, the reference table's sources, the plan v2
+minimums. Code that depends on none of them (units, quote search, the Stage A bugs) may start now; no push or merge
+without the owner's go.
 
 ## 1. How version 2 sits beside Stage A
 
@@ -54,11 +74,12 @@ among candidates by the profile's order; labels never decide a value, they trave
 - **Sensitivity sets:** one per label, dropping that label's values in turn (11 sets), plus plan v1's sets that still
   apply (excluding assigned temperatures, dropping explosively driven tests, widening the band, without the most
   influential paper).
-- **Minimums: reviewed, not inherited.** I will lay out the options with their consequences (keep 30 records, 5
-  materials, 10 papers, 10 residual degrees of freedom; or a power-based minimum from plan v1's human-record estimate;
-  or a papers-only minimum), for the owner to choose. Plan v1's minimums stay as they were for plan v1.
-- **Everything else** from plan v1 unless the owner changes it: the model (log10 spall strength against log10 strain
-  rate, baseline per material, clustered by paper), the temperature rule, the loading categories.
+- **Minimums: reviewed, not inherited** (options laid out for the owner; no power-based minimum computed from plan v1's
+  results; the report says they were reviewed after plan v1's results were known). Plan v1's minimums stay as they
+  were for plan v1.
+- **Unchanged from plan v1 (owner):** the model (log10 spall strength against log10 strain rate, baseline per material,
+  clustered by paper), the temperature rule and the loading categories; explosive loading stays in the primary set, with
+  the sensitivity set that drops it. Only the label rules and the minimums are open.
 - Drafted from counts only (the Planner sees no outcome values), reviewed by the owner, locked and pinned before the
   first version 2 reading of any paper.
 
@@ -69,7 +90,9 @@ among candidates by the profile's order; labels never decide a value, they trave
    cost; model calls only for #2, the reader's power-of-ten reading, and figures by eye.
 3. **Freeze** (fingerprints pinned in tests), with the owner's approval of a freeze report.
 4. The **16 held-out papers read once** by the frozen version 2. Failures recorded, not fixed and re-read.
-5. **Report:** version 2 beside Stage A, for the three groups separately (8 development, 6 diagnosed, 16 held-out),
+5. **Report:** accuracy by label (values and agreement with the human table, per group); the test four ways under plan
+   v2 (reader and human records, each with and without the plan) beside plan v1's results; version 2 beside Stage A,
+   for the three groups separately (8 development, 6 diagnosed, 16 held-out),
    scored the same way, with plan v1 and plan v2 results side by side; stated plainly that the fixes followed the
    diagnosis of 14 papers.
 
