@@ -54,7 +54,7 @@ def test_the_schema_asks_for_scope_caveat_and_spalled_and_keeps_stage_a_s_fields
 
 def test_the_prompt_carries_the_version_2_instructions():
     text = RD2.system_prompt(PROFILE, RD.TEXT_ONLY_TAGS)
-    for words in ("give its scope", "caveat", "did not spall", "with a caret", "purity"):
+    for words in ("give its scope", "caveat", "did not spall", "with a caret", "purity", "A rate standing in for the strain rate"):
         assert words in text, words
 
 

@@ -15009,5 +15009,89 @@
     "notes": [
       "Hard stops: text $22 per development round; held-out read $36 (owner)."
     ]
+  },
+  {
+    "key": "v2_narrower_series",
+    "name": "Profile v2.1: a series value stated for the narrower group wins",
+    "state": "in_force",
+    "statement": "Profile v2.1's conflict preferences add 'narrower_series': when series values of one field on one record disagree, the one stated for the narrower group wins (the group being the number of the paper's records carrying the same statement: field, text and quote), and the others are kept as 'alternate'. Profile v2 (locked) does not have it.",
+    "value": {
+      "text": "narrower group's series value used",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which record a figure point completes.",
+    "reason": "Owner, 2026-11-28, decision 3 after round 1 (Paper 13: 'samples about 1 mm thick, where the rate is about 10^6/s' over 'the loading rate varied from about 0.13 to 1.5 × 10^6 s^-1').",
+    "evidence": [
+      "docs/reviews/v2_round1_followup.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.profiles:CONFLICT_KINDS_OPTIONAL"
+        },
+        {
+          "ref": "python:hypocurate.reader.v2.records:narrower_series_enabled"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_v2_records.py::test_profile_v2_1_a_series_value_for_the_narrower_group_wins_paper_13",
+      "tests/test_reader_v2_records.py::test_the_profile_loader_accepts_the_optional_narrower_series_preference_once"
+    ],
+    "history": [],
+    "notes": []
+  },
+  {
+    "key": "v2_caveat_and_rate_instruction",
+    "name": "Reading instructions: the caveat narrowed; a rate standing in for the strain rate recorded",
+    "state": "in_force",
+    "statement": "Profile v2's reading instructions (companion file) say: fill 'caveat' only when the paper itself says the quantity it reports is not the quantity the field asks for, or stands in for it, copying those words; leave it empty for provenance, averaging or assignment, unit or method. When the paper gives no strain rate but gives the rate at which the sample was loaded in tension (a loading, tensile loading, unloading or deceleration rate, or such a rate divided by a sound speed), record it in strain_rate with the paper's words in 'caveat', also when stated once for a group of experiments (scope 'series'), a range as a range.",
+    "value": {
+      "text": "caveat only for the paper's own statement; loading rates recorded as strain rate",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "Which record a figure point completes.",
+    "reason": "Owner, 2026-11-28, decision 3 after round 1: the caveat was on 655 values, justified on 14; Paper 13's loading rates were never recorded.",
+    "evidence": [
+      "docs/reviews/v2_round1_followup.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-28"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:hypocurate/profiles/spall_strength_v2.reading.md:A rate standing in for the strain rate"
+        }
+      ],
+      "note": null
+    },
+    "tests": [
+      "tests/test_reader_v2_read.py::test_the_prompt_carries_the_version_2_instructions"
+    ],
+    "history": [],
+    "notes": []
   }
 ]

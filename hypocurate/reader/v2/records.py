@@ -60,6 +60,7 @@ class Value2:
     formula: str | None = None
     inputs: dict | None = None
     reference: dict | None = None     # Marsh entry, page and how the material matched (exact name or mapped)
+    group_size: int | None = None     # a series value: how many of the paper's records carry the same statement
 
     @property
     def candidate(self) -> bool:
@@ -97,6 +98,7 @@ def check(raw: Mapping, profile: Mapping, located: Q.Located) -> Value2:
         v.status = "tag_not_allowed"
         return v
     labels = set(raw.get("labels", []))
+    v.group_size = raw.get("series_group_size")
     number = f["kind"] == "number"
     if v.tag in ("stated", "calculated") and not raw.get("measurement"):
         qc = Q.check(located, v.quote, v.text, number)
@@ -172,11 +174,28 @@ def _reported_first(top: list, tol: float) -> list:
     return top
 
 
+def _narrower_series_first(pool: list, tol: float) -> list:
+    """Profile v2.1 (owner, 2026-11-28): when series values of one field disagree, the one stated for the narrower
+    group (carried by fewer of the paper's records) wins; the others stay, labelled `alternate`."""
+    series = [c for c in pool if SERIES in c.labels and c.group_size]
+    if len(series) < 2 or all(_agree(series[0], c, tol) for c in series[1:]):
+        return pool
+    m = min(c.group_size for c in series)
+    if all(c.group_size == m for c in series):
+        return pool
+    return [c for c in pool if not (SERIES in c.labels and c.group_size and c.group_size > m)]
+
+
+def narrower_series_enabled(profile: Mapping) -> bool:
+    return any(x.get("kind") == "narrower_series" for x in profile.get("conflict_preferences", []))
+
+
 def choose(values: list, profile: Mapping, admit_outside_range: bool = False) -> dict:
     """{field: value used}; every other candidate of the field is labelled `alternate` (and `conflict` for case f).
     A value outside its plausible range is a candidate only when the caller admits it (plan v2's sensitivity set)."""
     order = list(profile["source_priority"]) + [REFERENCE_TAG]
     tol = profile["scoring"]["tolerance_relative"]
+    narrower = narrower_series_enabled(profile)
     by_field: dict[str, list] = {}
     for v in values:
         if v.candidate or (admit_outside_range and v.status == "usable" and v.value is not None):
@@ -184,6 +203,8 @@ def choose(values: list, profile: Mapping, admit_outside_range: bool = False) ->
     used = {}
     for name, cands in by_field.items():
         pool = _per_shot_first(cands, tol)
+        if narrower:
+            pool = _narrower_series_first(pool, tol)
         best = min(order.index(c.tag) for c in pool)
         top = _reported_first([c for c in pool if order.index(c.tag) == best], tol)
         if all(_agree(top[0], c, tol) for c in top[1:]):
@@ -344,7 +365,21 @@ def base_raws(records: list, extras: list) -> list:
                     raw["v2_status"] = status
             raws.append(raw)
         out.append((r.index, r.label, raws, list(r.seen_only_in_figures)))
+    _series_group_sizes(out)
     return out
+
+
+def _series_group_sizes(rows: list) -> None:
+    """Each series value's group: how many of the paper's records carry the same statement (field, text, quote)."""
+    key = lambda raw: (raw.get("field"), V.normalize(str(raw.get("text", ""))), V.normalize(str(raw.get("quote") or "")))  # noqa: E731
+    count: dict = {}
+    for _, _, raws, _ in rows:
+        for k in {key(x) for x in raws if SERIES in x.get("labels", [])}:
+            count[k] = count.get(k, 0) + 1
+    for _, _, raws, _ in rows:
+        for x in raws:
+            if SERIES in x.get("labels", []):
+                x["series_group_size"] = count[key(x)]
 
 
 def with_figures(base: list, items: list) -> list:

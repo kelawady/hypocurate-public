@@ -196,3 +196,44 @@ def test_a_reference_value_never_outranks_a_paper_s_value():
     ref = V2.Value2("initial_density", "8.924", "g/cm³", V2.REFERENCE_TAG, 57, "Marsh", None, None, value=8.924,
                     labels=[V2.REFERENCE_VALUE])
     assert V2.choose([ref, stated], PROFILE)["initial_density"] is stated
+
+
+P13 = Q.Located(R.PaperText([{"page": 2, "text": "different sample thicknesses were used to evaluate the loading rate, "
+                                                 "which varied from about 0.13–1.5×10^6 s−1. The second set corresponds "
+                                                 "to target thicknesses of about 1 mm, where the rate is about 10^6/s."}]))
+
+
+def test_profile_v2_1_a_series_value_for_the_narrower_group_wins_paper_13():
+    # owner, 2026-11-28 (decision 3 after round 1): "samples about 1 mm thick" over "all samples"
+    import copy as _copy
+    v21 = {**PROFILE, "conflict_preferences": [dict(x) for x in PROFILE["conflict_preferences"]]
+           + [{"kind": "narrower_series", "prefer": "narrower group"}]}
+    general = raw("strain_rate", "0.13–1.5×10^6", "s⁻¹", "the loading rate, which varied from about 0.13–1.5×10^6 s−1")
+    thin = raw("strain_rate", "10^6", "s⁻¹", "where the rate is about 10^6/s")
+    for r in (general, thin):
+        r["labels"] = [V2.SERIES, "not strictly the field"]
+    rows = [(i, f"thick {i}", [dict(general)], []) for i in range(5)] + \
+           [(5 + i, f"thin {i}", [dict(general), dict(thin)], []) for i in range(4)]
+    V2._series_group_sizes(rows)
+    assert rows[0][2][0]["series_group_size"] == 9 and rows[5][2][1]["series_group_size"] == 4
+    recs = V2.assemble_all(rows, v21, P13)
+    thick, thin_rec = recs[0], recs[5]
+    assert thick.used["strain_rate"].value == pytest.approx(0.815e6) and V2.RANGE_MIDPOINT in thick.used["strain_rate"].labels
+    assert thin_rec.used["strain_rate"].value == pytest.approx(1e6)
+    alt = [v for v in thin_rec.values if v.field == "strain_rate" and v is not thin_rec.used["strain_rate"]][0]
+    assert V2.ALTERNATE in alt.labels and V2.CONFLICT not in alt.labels
+    # profile v2 (locked) has no such preference: the two disagree and the first is used, both labelled conflict
+    v2 = V2.assemble_all(rows, PROFILE, P13)[5]
+    assert v2.used["strain_rate"].value == pytest.approx(0.815e6) and V2.CONFLICT in v2.used["strain_rate"].labels
+
+
+def test_the_profile_loader_accepts_the_optional_narrower_series_preference_once():
+    import json
+    raw_p = json.loads((P.HERE / "spall_strength_v2.json").read_text(encoding="utf-8"))
+    by_name = {f["name"]: f for f in raw_p["fields"]}
+    ok = {**raw_p, "conflict_preferences": raw_p["conflict_preferences"] + [{"kind": "narrower_series",
+                                                                             "prefer": "narrower group"}]}
+    P._check_v2(ok, by_name)
+    twice = {**raw_p, "conflict_preferences": ok["conflict_preferences"] + [{"kind": "narrower_series", "prefer": "x"}]}
+    with pytest.raises(P.ProfileError, match="at most one"):
+        P._check_v2(twice, by_name)

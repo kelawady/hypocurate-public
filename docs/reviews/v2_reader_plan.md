@@ -22,6 +22,10 @@ sections 2-8), which looked at 14 of the 30 papers; this will be said plainly wh
 6. **(Owner, 2026-11-28, later.)** In the accuracy-by-label table, `range midpoint` disagreements are shown apart
    from other disagreements, with what the human table used (the lower end of the range, in Papers 22 and 13).
 
+7. **(Owner, 2026-11-28, decision 3 after round 1.)** The report shows Paper 13's strain rates under `range midpoint`
+   and `not strictly the field`, says what the human table used (the lower end for thick samples, 10^6 for thin), and
+   gives Paper 13's share of the slope information.
+
 **Budget:** version 2 runs under the Stage A ledger, within the $150 total ($82.15 left), with a hard stop per run; a
 round that would pass its stop stops and is reported. **Decisions, one at a time, in this order:** the CLAUDE.md rule 2
 wording, the profile v2 conflict preferences, the plausible ranges, the reference table's sources, the plan v2

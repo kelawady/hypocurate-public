@@ -41,9 +41,19 @@ it applies to, and in no other: not in a shot the paper excludes from it. Never 
 shot into another shot's record. When the paper gives a range for a series (for example "8–9×10^4 s^-1"), record the
 range as written.
 
-When the paper says a quantity is not strictly what the field defines (for example a loading rate given where a
-strain rate is asked for), record it in that field and copy into "caveat" the paper's words that say so. Otherwise
-leave "caveat" empty.
+**Caveat.** Fill "caveat" only when the paper itself says that the quantity it reports is not the quantity the field
+asks for, or stands in for it: for example "we report the peak deceleration rate, which provides an estimate of the
+tensile loading rate", "we do not interpret the normalized deceleration as strain rate", or a rate imposed in a model
+rather than measured. Copy those words. Leave "caveat" empty for where a value comes from (a handbook, another paper,
+a calculation by the authors), how it was averaged or assigned, its unit, or the method behind it: those are not
+caveats.
+
+**A rate standing in for the strain rate.** When the paper gives no strain rate for an experiment but gives the rate
+at which the sample was loaded in tension (a loading rate, a tensile loading rate, an unloading or deceleration rate of
+the free surface, or such a rate divided by a sound speed), record it in `strain_rate` with the paper's words in
+"caveat". Do this also when the paper states the rate once for a group of experiments, for example "samples about
+1 mm thick, where the rate is about 10^6/s", or "the loading rate varied from about 0.13 to 1.5 × 10^6 s^-1": record
+it in every experiment of that group, as written, with scope "series". Record a range as a range.
 
 For each record, say whether the paper says this experiment spalled: "yes", "no" (the paper says it did not spall, or
 that no spall signal was seen), or "not stated", with a short quote for "yes" or "no". Never record a spall strength or

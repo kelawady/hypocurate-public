@@ -36,6 +36,8 @@ V2_KEYS = ("labels", "plausible_ranges", "unit_reread_groups", "conflict_prefere
            "trace_cross_check", "reference_table", "label_inheritance")
 CONFLICT_KINDS = ("spall_strength_two_methods", "per_shot_vs_series", "two_places", "stated_vs_derived",
                   "trace_vision_vs_pixel", "same_kind_same_place")
+# Profile v2.1 (owner, 2026-11-28, decision 3 after round 1): a series value stated for the narrower group wins.
+CONFLICT_KINDS_OPTIONAL = ("narrower_series",)
 
 # The coded menus. A profile may use only these names.
 UNITS = MappingProxyType({  # unit: what it measures (conversions live with the code that converts)
@@ -214,8 +216,11 @@ def _check_v2(p: Mapping, by_name: Mapping) -> None:
     flat = [u for g in groups for u in g]
     _need(len(flat) == len(set(flat)), "unit_reread_groups: a unit in one group only")
     prefs = p["conflict_preferences"]
-    _need(isinstance(prefs, list) and sorted(x.get("kind") for x in prefs) == sorted(CONFLICT_KINDS),
-          f"conflict_preferences: exactly one entry for each of {CONFLICT_KINDS}")
+    kinds = [x.get("kind") for x in prefs] if isinstance(prefs, list) else []
+    _need(isinstance(prefs, list) and sorted(k for k in kinds if k not in CONFLICT_KINDS_OPTIONAL)
+          == sorted(CONFLICT_KINDS) and all(kinds.count(k) <= 1 for k in CONFLICT_KINDS_OPTIONAL),
+          f"conflict_preferences: exactly one entry for each of {CONFLICT_KINDS}, and at most one of each of "
+          f"{CONFLICT_KINDS_OPTIONAL}")
     _need(all(isinstance(x.get("prefer"), str) for x in prefs), "conflict_preferences: each names what it prefers")
     dup = p["duplicates"]
     _need(set(dup) == {"tolerance"} and isinstance(dup["tolerance"], float) and 0 < dup["tolerance"] < 1,
