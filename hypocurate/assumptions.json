@@ -16189,5 +16189,60 @@
       "tests/test_web_open_pages.py::test_the_grain_size_csv_is_the_stored_file_equal_to_a_fresh_build_and_is_not_rebuilt",
       "tests/test_web_open_pages.py::test_no_private_value_reaches_an_open_page_link_header_or_export"
     ]
+  },
+  {
+    "key": "example_load_confirmation_and_run_rule",
+    "name": "The example load shows where it writes and what it matches, writes only on 'yes', and uses the earliest matching run",
+    "state": "in_force",
+    "statement": "Before writing, 'hypocurate examples load-bundle' prints the destination (host, port and database name; never the password), the database's schema revision, each example's slug, version, papers, readings, records and values from the bundle (the same lines the build script prints), the version loaded now and the version this load writes, for a site run's example the run it matches with its dataset freeze and stored result and every other completed run with that freeze, how many of the documents it names are found, and whether each slug is public at once when loaded. It then asks the person to type yes; any other answer writes nothing. Inside the load's transaction, after its lock, the same check is taken again, and any difference refuses the load. When several completed runs have the example's dataset freeze, the loader uses the earliest (the lowest run number); the stored CSV and result are that run's. 'hypocurate examples status' lists, read only, every version, its counts, results and stored files. No line these commands print holds the database address or its password.",
+    "value": {
+      "text": "the earliest completed run with that dataset freeze (the lowest run number)",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "Which run the grain-size example is loaded against, and what the owner sees and confirms before the live load.",
+    "reason": "Owner, 2026-11-29: the second-model review of the merge 1 packet, point 5 (the right database and the right run; live runs 11 and 12 have the same freeze). The earliest run is the rule the loader already applied (the lowest id), now named, tested and printed; the example's slug names run 11.",
+    "evidence": [
+      "docs/reviews/stage_b_merge1_packet.md (version 2, sections 6 and 7)"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-29"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.projects.bundle:RUN_RULE",
+          "equals": "the earliest completed run with that dataset freeze (the lowest run number)"
+        },
+        {
+          "ref": "python:hypocurate.projects.cli:CONFIRM_PROMPT",
+          "equals": "Type yes to write this to the database; anything else stops with nothing written: "
+        },
+        {
+          "ref": "python:hypocurate.projects.bundle:match_run"
+        },
+        {
+          "ref": "python:hypocurate.projects.bundle:status"
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_example_load_safety.py::test_with_two_completed_runs_of_the_freeze_the_earliest_is_used_and_named",
+      "tests/test_example_load_safety.py::test_the_load_shows_where_and_what_before_writing_and_writes_only_on_yes",
+      "tests/test_example_load_safety.py::test_the_database_changing_between_the_confirmation_and_the_load_refuses_it",
+      "tests/test_example_load_safety.py::test_status_lists_every_version_with_its_counts_and_files_and_is_read_only",
+      "tests/test_example_load_safety.py::test_no_output_or_log_line_holds_the_address_or_the_password"
+    ]
   }
 ]

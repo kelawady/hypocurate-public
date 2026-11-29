@@ -178,9 +178,7 @@ def main():
     content = B.make(examples, schema)
     Path(a.out).write_bytes(content)
     print(B.sha256(content))
-    for e in examples:
-        n = sum(len(p["reading"]["records"]) for p in e["papers"] if p["reading"])
-        print(f"  {e['slug']} v{e['version']}: {len(e['papers'])} papers, {n} records")
+    print("\n".join(B.contents_lines(examples)))     # the load prints the same lines before it asks to confirm
 
 
 if __name__ == "__main__":

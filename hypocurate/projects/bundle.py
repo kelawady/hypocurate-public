@@ -5,7 +5,8 @@ per example. The loader:
 
 - refuses a bundle whose SHA-256 is not the one the person gives on the command line, or whose files do not match
   their listed hashes;
-- loads every example of the bundle all or nothing, in one transaction, behind one lock (two loads never interleave);
+- loads every example of the bundle all or nothing, in one transaction, behind one lock (two loads never interleave;
+  the second waits, then finds the first one's versions and is refused);
 - loads each example as a version: version 1, or the next version replacing the latest one with a reason. Nothing is
   updated or deleted (migration 0011's tables are append-only);
 - checks everything an example names against this database and this code before writing: the profile's and the
@@ -80,8 +81,73 @@ def read(content: bytes, expected_sha256: str) -> tuple[dict, list[dict]]:
     return manifest, examples
 
 
-def load(engine: Engine, content: bytes, expected_sha256: str, by: str) -> dict:
-    """Load every example of the bundle, all or nothing. Returns a count report; raises BundleRefused otherwise."""
+RUN_RULE = "the earliest completed run with that dataset freeze (the lowest run number)"
+
+
+def match_run(conn: Connection, freeze: str) -> tuple[int | None, list[int]]:
+    """The run a site run's example is loaded against, and every completed run with that freeze. When several match
+    (the live database has runs 11 and 12, both completed with run 11's freeze), the rule is RUN_RULE: deterministic,
+    and the stored CSV and result name that run (owner, 2026-11-29; the review of the merge 1 packet, point 5)."""
+    ids = list(conn.execute(text(
+        "SELECT r.id FROM run r JOIN run_snapshot s ON s.run_id = r.id "
+        "WHERE s.fingerprint = :f AND r.status = 'completed' ORDER BY r.id"), dict(f=freeze)).scalars())
+    return (ids[0] if ids else None), ids
+
+
+def contents(examples: list[Mapping]) -> list[dict]:
+    """What each example of a bundle holds, from the bundle alone: printed before the person confirms a load, to be
+    compared with what the build printed."""
+    out = []
+    for e in examples:
+        readings = [p["reading"] for p in e["papers"] if p.get("reading")]
+        records = [r for rd in readings for r in rd["records"]]
+        out.append({"slug": e["slug"], "version": e["version"], "papers": len(e["papers"]), "readings": len(readings),
+                    "records": len(records), "values": sum(len(r["values"]) for r in records),
+                    "records_from_run": "run_freeze_fingerprint" in e["test"]})
+    return out
+
+
+def contents_lines(examples: list[Mapping]) -> list[str]:
+    """The same lines from the build script and from the load's confirmation, so the two can be compared."""
+    lines = []
+    for c in contents(examples):
+        held = ("its records and result are the run's" if c["records_from_run"] else
+                f"{c['readings']} readings, {c['records']} records, {c['values']} values")
+        lines.append(f"  {c['slug']} version {c['version']}: {c['papers']} papers; {held}")
+    return lines
+
+
+def preview(conn: Connection, manifest: Mapping, examples: list[Mapping]) -> dict:
+    """What a load of this bundle would write here, read only: the database's schema, and for each example the version
+    it would write, the version loaded now, the run it matches (with every other run of that freeze) and how many of
+    the documents it names are found. Nothing is written."""
+    revision = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
+    out = []
+    for e in examples:
+        latest = conn.execute(text("SELECT max(version) FROM project WHERE slug = :s"), dict(s=e["slug"])).scalar()
+        row = {"slug": e["slug"], "version": e["version"], "loaded_now": latest}
+        if "run_freeze_fingerprint" in e["test"]:
+            chosen, ids = match_run(conn, e["test"]["run_freeze_fingerprint"])
+            pooled = run_numbers(conn, chosen)[0]["pooled"] if chosen else None
+            row["run"] = {"freeze": e["test"]["run_freeze_fingerprint"], "used": chosen, "all_completed": ids,
+                          "result": pooled}
+        wanted = [p["pdf_sha256"] for p in e["papers"] if not p.get("data_file")]
+        found = conn.execute(text("SELECT count(DISTINCT pdf_sha256) FROM document WHERE pdf_sha256 = ANY(:h)"),
+                             dict(h=wanted)).scalar() if wanted else 0
+        row["documents"] = {"named": len(wanted), "found": found}
+        out.append(row)
+    return {"schema_revision": revision, "bundle_schema_revision": manifest["schema_revision"], "examples": out}
+
+
+def load(engine: Engine, content: bytes, expected_sha256: str, by: str, confirmed: Mapping | None = None) -> dict:
+    """Load every example of the bundle, all or nothing. Returns a count report; raises BundleRefused otherwise.
+
+    The whole load is one transaction (`run_transaction`: `engine.begin()` to its commit), from the lock below to the
+    stored CSV of the last example: every project, paper, reading, record, value, result and stored file of every
+    example in the bundle, and nothing outside the seven tables of migration 0011. A failure anywhere rolls all of it
+    back. Two loads take the same lock, so the second waits, then finds the first one's versions and is refused.
+    With `confirmed` (the preview the person agreed to), the preview is taken again inside the transaction, after the
+    lock, and a difference refuses the load."""
     manifest, examples = read(content, expected_sha256)
     papers_listed = json.loads(PAPER_MANIFEST.read_text(encoding="utf-8"))["papers"]
 
@@ -90,10 +156,42 @@ def load(engine: Engine, content: bytes, expected_sha256: str, by: str) -> dict:
         revision = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
         if revision != manifest["schema_revision"]:
             raise BundleRefused(f"the database is at schema {revision}, the bundle at {manifest['schema_revision']}")
+        if confirmed is not None and preview(conn, manifest, examples) != confirmed:
+            raise BundleRefused("the database changed between the check you confirmed and the load")
         return {"bundle_sha256": expected_sha256,
                 "examples": [_load_example(conn, e, expected_sha256, by, papers_listed) for e in examples]}
 
     return run_transaction(engine, run)
+
+
+def status(engine: Engine) -> list[dict]:
+    """Every project version this database holds, with its counts, results and stored files: read only (a read-only
+    transaction), for the owner to see what a load left before retrying one."""
+    with engine.begin() as c:
+        c.execute(text("SET TRANSACTION READ ONLY"))
+        rows = c.execute(text(
+            "SELECT p.id, p.slug, p.version, p.kind, p.created_at, p.created_by, p.bundle_sha256, p.run_id, "
+            "(SELECT count(*) FROM project_paper pp WHERE pp.project_id = p.id) AS papers, "
+            "(SELECT count(*) FROM reading r JOIN project_paper pp ON pp.id = r.project_paper_id "
+            " WHERE pp.project_id = p.id) AS readings, "
+            "(SELECT count(*) FROM reader_record rr JOIN reading r ON r.id = rr.reading_id "
+            " JOIN project_paper pp ON pp.id = r.project_paper_id WHERE pp.project_id = p.id) AS records, "
+            "(SELECT count(*) FROM reader_value v JOIN reader_record rr ON rr.id = v.record_id "
+            " JOIN reading r ON r.id = rr.reading_id JOIN project_paper pp ON pp.id = r.project_paper_id "
+            " WHERE pp.project_id = p.id) AS \"values\", "
+            "(SELECT count(*) FROM project_result x WHERE x.project_id = p.id AND x.kind = 'stored') AS stored_results, "
+            "(SELECT count(*) FROM project_result x WHERE x.project_id = p.id AND x.kind = 're_run') AS re_runs "
+            "FROM project p ORDER BY p.slug, p.version")).mappings().all()
+        files = c.execute(text("SELECT project_id, name, octet_length(content) AS bytes, sha256 FROM project_file "
+                               "ORDER BY project_id, name")).mappings().all()
+    out = []
+    for r in rows:
+        d = {k: r[k] for k in r.keys() if k != "id"}
+        d["created_at"] = str(d["created_at"])
+        d["files"] = [{"name": f["name"], "bytes": f["bytes"], "sha256": f["sha256"]} for f in files
+                      if f["project_id"] == r["id"]]
+        out.append(d)
+    return out
 
 
 # --- one example -----------------------------------------------------------------------------------------------------
@@ -114,9 +212,7 @@ def _load_example(conn: Connection, e: Mapping, bundle_sha: str, by: str, papers
     test = e["test"]
     run_id, plan_key, plan_sha = None, None, None
     if "run_freeze_fingerprint" in test:
-        run_id = conn.execute(text(
-            "SELECT min(r.id) FROM run r JOIN run_snapshot s ON s.run_id = r.id "
-            "WHERE s.fingerprint = :f AND r.status = 'completed'"), dict(f=test["run_freeze_fingerprint"])).scalar()
+        run_id, _ = match_run(conn, test["run_freeze_fingerprint"])
         if run_id is None:
             raise BundleRefused(f"{slug}: no completed run has the dataset freeze {test['run_freeze_fingerprint'][:12]}…")
     else:
