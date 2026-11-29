@@ -225,8 +225,32 @@ Still owed:
    - **A strain rate derived from a velocity trace is shown as an estimate wherever it appears:** Records, the side
      panel, the re-read comparison and the CSV export. This is display wording only, chosen from the stored formula.
      No stored value and no frozen code changes.
-2. **The tags on the Records screen** (asked 2026-11-29): how version 2's 18 labels map onto C (calculated), F (from figure) and
-   ! (needs review), including assumed and reference values.
+2. **The tags on the Records screen. Decided (owner, 2026-11-29): four tags.**
+   - **C:** calculated or derived by code.
+   - **F:** read from a figure, including by eye.
+   - **A:** assumed or looked up (assumed room temperature, reference value).
+   - **!:** needs a person's look: unverified, unit unverified, unit reinterpreted, readings disagree, cross-check
+     disagrees, conflict, not strictly the field, outside plausible range, possible duplicate, range midpoint.
+   - **No tag:** a printed value.
+   - A value can carry two tags. Series value, alternate, the method labels and average slope show in the side panel
+     only.
+
+   Conditions:
+   - **Possible duplicates are hidden from the table by default,** with a line saying how many are hidden and a
+     control to show them. When shown, they carry "!". This is not yet on the Stage B list and is added to this
+     plan.
+   - **Series values are not rows in the main table.** A row is one shot or sample. A value the paper states once
+     for a series is shown once, in a line above that paper's table ("Stated once for these shots: …"), and in the
+     side panel of each shot that uses it. Its cell shows the value without a tag, so each row stays complete.
+   - **Counts for the spall example, before the screen is built:**
+     - 435 records shown; 406 possible-duplicate records hidden.
+     - **All fields:** 2,743 values in rows (5,789 series values moved to the line above). No tag 1,852, C 467, A 182,
+       F 89, **! 194 (7%)**.
+     - **The mock-up's columns** (shot, material, spall strength, strain rate, temperature): 842 values in rows (615
+       series values moved to the line above). No tag 631, A 120, F 44, C 14, **! 62 (7%)**.
+     - The "!" share is well under one in five, so the tag marks exceptions. The labels behind "!" are mostly "unit
+       unverified" (71) and "readings disagree" (70).
+     - A value can carry two tags, so the tags add up to more than the values.
 2b. **Showing weaknesses 21 and 25,** which no stored label marks (see decision 1).
 3. **Keeping uploads:** who sees them and for how long (section 3's proposal).
 4. **The per-paper limit:** $2, or $3 until the first rehearsal reads measure a fresh read (section 7).
