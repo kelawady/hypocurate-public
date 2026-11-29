@@ -35,15 +35,19 @@
   </section>
 
 {% elif step in ("papers", "reading") %}
-  {% if r %}<p class="caution">These papers were read in October 2026 by the Sprint 2 pilot's extractor. They cannot be
-    re-read here: grain size has no reader version 2 profile.</p>{% endif %}
+  {% if r %}<p class="caution">They cannot be re-read here: grain size has no reader version 2 profile.</p>{% endif %}
   <section><h2>{{ "Papers in this project" if step == "papers" else "Readings" }}</h2>
-  <table class="list"><thead><tr><th>Paper</th><th>Material</th><th>Pages</th>
+  <table class="list papers"><thead><tr><th>Paper</th>{% if not r %}<th>Material</th>{% endif %}<th>Pages</th>
     {% if step == "papers" %}<th>Values found</th><th>Status</th>{% else %}<th>Read</th><th>Cost</th>{% endif %}</tr></thead><tbody>
-  {% for x in p.papers %}<tr><td>{{ x.label }}</td><td>{{ x.material or "—" }}</td><td>{{ x.pages or "—" }}</td>
-    {% if step == "papers" %}<td>{{ x.values_found if x.read_at else "—" }}</td><td>{{ "Read" if x.read_at else ("Read by the pilot" if r else "Not read") }}</td>
-    {% else %}<td>{{ x.read_at.strftime('%-d %b %Y') if x.read_at else "—" }}</td><td>{{ "$%.2f"|format(x.cost_usd) if x.cost_usd is not none else "—" }}</td>{% endif %}</tr>{% endfor %}
-  </tbody></table></section>
+  {% for x in p.papers %}<tr><td>{% if not r %}<strong>{{ x.label }}</strong><br>{% endif %}{% if x.title %}<span class="paper-title">{{ x.title }}</span>
+      <br><span class="muted small">{% if x.first_author %}First author {{ x.first_author }}{% endif %}{% if x.journal %}; {{ x.journal }}{% endif %}{% if x.year %}, {{ x.year }}{% endif %}{% if x.doi %}.
+      <a href="https://doi.org/{{ x.doi }}" rel="noopener noreferrer">doi:{{ x.doi }}</a>{% endif %}</span>{% else %}{{ x.label }}{% endif %}</td>
+    {% if not r %}<td>{{ x.material or "—" }}</td>{% endif %}<td>{{ x.pages or "—" }}</td>
+    {% if step == "papers" %}<td>{{ "{:,}".format(x.values_found) if x.read_at else "—" }}</td><td>{{ "Read" if x.read_at else ("Read by the pilot" if r else "Not read") }}</td>
+    {% else %}<td>{{ x.read_at.strftime('%-d %b %Y') if x.read_at else ("October 2026, by the pilot" if r else "—") }}</td><td>{{ "$%.2f"|format(x.cost_usd) if x.cost_usd is not none else "—" }}</td>{% endif %}</tr>{% endfor %}
+  </tbody></table>
+  <p class="muted small">Titles, authors, years and journals are from Crossref, found by each paper's DOI.
+    {% if step == "papers" %}Re-reading a paper and adding papers come in a later version of the site; here the papers are shown as they were read.{% endif %}</p></section>
 
 {% elif step == "records" %}
   {% if rec.grain is defined %}

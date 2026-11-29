@@ -178,11 +178,20 @@ nav.pages a[aria-current="page"] { font-weight: 600; text-decoration: none; }
 .result-side details { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 8px 0; }
 .result-plot { display: block; width: 100%; height: auto; }
 .result-plot .grid { stroke: #e6e9ef; } .result-plot .axis { stroke: #555; }
-.result-plot .tick, .result-plot .axis-title, .result-plot .fit-label { font-size: 1.0625rem; fill: var(--fg); }
 .result-plot .used { fill: #3b4252; } .result-plot .faint { fill: #c9ced8; }
-.result-plot .fit { stroke: var(--accent); stroke-width: 2.5; } .result-plot .fit.light { stroke: #9db4e8; stroke-dasharray: 6 4; }
-.result-plot .fit-label.light { fill: var(--muted); }
-.step-nav { display: flex; justify-content: space-between; margin: 2rem 0 1rem; font-weight: 600; }
+.result-plot .fit, .plot-swatch .fit { stroke: var(--accent); stroke-width: 2.5; }
+.result-plot .fit.light, .plot-swatch .fit.light { stroke: #9db4e8; stroke-dasharray: 6 4; }
+/* The plot's text is page text at body size (owner, 2026-11-29); tests/test_project_result.py checks these rules. */
+.result-figure { font-size: 1rem; }
+.plot-grid { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); }
+.plot-y-ticks, .plot-x-ticks { position: relative; font-size: 1rem; }
+.plot-x-ticks { height: 1.75rem; }
+.plot-y-ticks .plot-tick { position: absolute; right: 0.5rem; transform: translateY(-50%); }
+.plot-x-ticks .plot-tick { position: absolute; top: 0.25rem; transform: translateX(-50%); white-space: nowrap; }
+.plot-y-title, .plot-x-title { font-size: 1rem; margin: 0.25rem 0; }
+.plot-x-title { text-align: center; padding-left: 3.5rem; }
+.plot-key { list-style: none; padding: 0 0 0 3.5rem; margin: 0.25rem 0 0; display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; font-size: 1rem; }
+.plot-key li { display: flex; align-items: center; gap: 0.5rem; } .plot-swatch { width: 2rem; height: 0.625rem; }
 .plot-card { padding: 1rem; }
 
 /* Records (Stage B merge 1, step 6): tags are a letter with its word, never colour alone. */
@@ -199,3 +208,5 @@ nav.pages a[aria-current="page"] { font-weight: 600; text-decoration: none; }
 .value-panel { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 table.records a.value { color: var(--fg); text-decoration: underline dotted; }
+
+.list.papers td { vertical-align: top; } .paper-title { font-weight: 500; }

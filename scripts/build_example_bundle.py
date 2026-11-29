@@ -28,6 +28,16 @@ from hypocurate.offline import plan as PL
 from hypocurate.offline import run as R1
 from hypocurate.offline import run_v2 as R2
 from hypocurate.pipeline import statistics as st
+
+PAPER_INFO = Path(__file__).resolve().parent.parent / "data/papers/paper_info.json"
+
+
+def paper_info(key: str) -> dict:
+    """The paper's title, first author, year, journal and DOI from data/papers/paper_info.json (by its file or 'doi:')."""
+    info = json.loads(PAPER_INFO.read_text())["papers"]
+    if key not in info:
+        sys.exit(f"{key}: no entry in {PAPER_INFO.name}")
+    return {k: info[key][k] for k in ("title", "first_author", "year", "journal", "doi")}
 from hypocurate.projects import bundle as B
 from hypocurate.reader.v2 import records as V2
 
@@ -87,6 +97,7 @@ def spall_example():
                                for j, v in enumerate(r["values"])]} for r in d["records"]]
         papers.append({"position": n, "label": f"Paper {n}", "data_file": data_file, "pdf_sha256": pdf_sha,
                        "pages": pages, "material": mats.most_common(1)[0][0][:200] if mats else None,
+                       **paper_info(data_file),
                        "reading": {"reader": "reader version 2", "reader_sha256": V2_FROZEN, "profile": SPALL_PROFILE,
                                    "profile_sha256": P.fingerprint(prof), "read_at": last[pid],
                                    "cost_usd": round(cost[pid], 6),
@@ -138,7 +149,8 @@ def grain_example(engine):
     if len(docs) != 10:
         sys.exit(f"expected the pilot's 10 papers behind snapshot S2, found {len(docs)}")
     papers = [{"position": i, "label": f"doi:{d.doi}", "data_file": None, "pdf_sha256": d.pdf_sha256,
-               "pages": d.pages, "material": None, "reading": None} for i, d in enumerate(docs, start=1)]
+               "pages": d.pages, "material": None, "reading": None, **paper_info(f"doi:{d.doi}")}
+              for i, d in enumerate(docs, start=1)]
     return {"slug": "grain-size-fcc-run-11", "version": 1, "replace_reason": None,
             "title": "Grain size and yield strength in FCC high-entropy alloys",
             "claim": "Yield strength rises as grain size falls.", "profile": GRAIN_PROFILE,

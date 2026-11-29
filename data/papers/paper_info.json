@@ -1,0 +1,326 @@
+{
+ "note": "Each paper's title, first author, year, journal and DOI (Stage B merge 1, step 7; 2026-11-29), shown on the Papers and Reading steps. Taken from Crossref by the DOI printed in each paper (by the PII printed in Paper 16; by title for Paper 22, checked against the journal line it prints); for the grain-size example, by the DOI stored with each document. Year: the print year where Crossref has one. Each title was checked by code against the paper's first pages. Bibliographic details only; the papers' own content is not here.",
+ "papers": {
+  "data/papers/spall/Paper1.pdf": {
+   "title": "Plastic flow in shock-loaded silver at strain rates from 10⁴ s⁻¹ to 10⁷ s⁻¹ and temperatures from 296 K to 1233 K",
+   "first_author": "E. B. Zaretsky",
+   "year": 2011,
+   "journal": "Journal of Applied Physics",
+   "doi": "10.1063/1.3642989",
+   "found_by": "doi in the paper's text",
+   "corrected": "exponents restored: Crossref's title and the paper's extracted text both print 104 and 107 for 10⁴ and 10⁷"
+  },
+  "data/papers/spall/Paper2.pdf": {
+   "title": "Impact response of cobalt over the 300–1400 K temperature range",
+   "first_author": "E. B. Zaretsky",
+   "year": 2010,
+   "journal": "Journal of Applied Physics",
+   "doi": "10.1063/1.3501107",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper3.pdf": {
+   "title": "Spall response of 1100-O aluminum",
+   "first_author": "C. L. Williams",
+   "year": 2012,
+   "journal": "Journal of Applied Physics",
+   "doi": "10.1063/1.4729305",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper4.pdf": {
+   "title": "Shock wave study of precipitation hardening of beryllium copper",
+   "first_author": "G. Hillel",
+   "year": 2022,
+   "journal": "Materials Science and Engineering: A",
+   "doi": "10.1016/j.msea.2022.142599",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper5.pdf": {
+   "title": "Spall strength of niobium and molybdenum",
+   "first_author": "Matthew Cotton",
+   "year": 2012,
+   "journal": "AIP Conference Proceedings",
+   "doi": "10.1063/1.3686454",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper6.pdf": {
+   "title": "Spall response and failure mechanisms associated with a hot-extruded AMX602 Mg alloy",
+   "first_author": "L. Farbaniec",
+   "year": 2017,
+   "journal": "Materials Science and Engineering: A",
+   "doi": "10.1016/j.msea.2017.09.105",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper7.pdf": {
+   "title": "Microstructural effects on the spall properties of ECAE-processed AZ31B magnesium alloy",
+   "first_author": "L. Farbaniec",
+   "year": 2016,
+   "journal": "International Journal of Impact Engineering",
+   "doi": "10.1016/j.ijimpeng.2016.08.001",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper8.pdf": {
+   "title": "Spall and dynamic yield behavior of an annealed aluminum–magnesium alloy",
+   "first_author": "R.L. Whelchel",
+   "year": 2014,
+   "journal": "Scripta Materialia",
+   "doi": "10.1016/j.scriptamat.2014.08.014",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper9.pdf": {
+   "title": "Spall strength dependence on peak stress and deformation history in Lean Duplex Stainless Steel 2101",
+   "first_author": "Ali Ameri",
+   "year": 2022,
+   "journal": "Materials Science and Engineering: A",
+   "doi": "10.1016/j.msea.2021.142158",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper10.pdf": {
+   "title": "Hydrogen induced slowdown of spallation in high entropy alloy under shock loading",
+   "first_author": "Zhou-Can Xie",
+   "year": 2021,
+   "journal": "International Journal of Plasticity",
+   "doi": "10.1016/j.ijplas.2021.102944",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper11.pdf": {
+   "title": "Effects of the phase content on dynamic damage evolution in Fe50Mn30Co10Cr10 high entropy alloy",
+   "first_author": "Yang Yang",
+   "year": 2021,
+   "journal": "Journal of Alloys and Compounds",
+   "doi": "10.1016/j.jallcom.2020.156883",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper12.pdf": {
+   "title": "Impact response of pre-strained pure vanadium",
+   "first_author": "E. B. Zaretsky",
+   "year": 2022,
+   "journal": "Journal of Applied Physics",
+   "doi": "10.1063/5.0092904",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper13.pdf": {
+   "title": "Spall behavior of aluminum with varying microstructures",
+   "first_author": "X. Chen",
+   "year": 2006,
+   "journal": "Journal of Applied Physics",
+   "doi": "10.1063/1.2165409",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper14.pdf": {
+   "title": "Shock compression and spallation of a medium-entropy alloy Fe40Mn20Cr20Ni20",
+   "first_author": "J.C. Cheng",
+   "year": 2022,
+   "journal": "Materials Science and Engineering: A",
+   "doi": "10.1016/j.msea.2022.143311",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper15.pdf": {
+   "title": "Shock compression and spallation damage of high-entropy alloy Al0.1CoCrFeNi",
+   "first_author": "N.B. Zhang",
+   "year": 2022,
+   "journal": "Journal of Materials Science & Technology",
+   "doi": "10.1016/j.jmst.2022.02.056",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper16.pdf": {
+   "title": "Shock response of a heavy tungsten alloy",
+   "first_author": "Dattatraya P. Dandekar",
+   "year": 1999,
+   "journal": "International Journal of Plasticity",
+   "doi": "10.1016/s0749-6419(99)00041-8",
+   "found_by": "PII printed in the paper (S0749-6419(99)00041-8)"
+  },
+  "data/papers/spall/Paper17.pdf": {
+   "title": "Spall failure of additively manufactured two-layered Cu–Ni bimetallic alloys",
+   "first_author": "Andrew K. Boddorff",
+   "year": 2022,
+   "journal": "Journal of Applied Physics",
+   "doi": "10.1063/5.0086445",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper18.pdf": {
+   "title": "Dynamic failure in two-phase materials",
+   "first_author": "S. J. Fensin",
+   "year": 2015,
+   "journal": "Journal of Applied Physics",
+   "doi": "10.1063/1.4938109",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper19.pdf": {
+   "title": "Structure/property (constitutive and spallation response) of additively manufactured 316L stainless steel",
+   "first_author": "G.T. Gray",
+   "year": 2017,
+   "journal": "Acta Materialia",
+   "doi": "10.1016/j.actamat.2017.07.045",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper20.pdf": {
+   "title": "Dynamic properties of FeCrMnNi, a high entropy alloy",
+   "first_author": "M.C. Hawkins",
+   "year": 2022,
+   "journal": "Materials Science and Engineering: A",
+   "doi": "10.1016/j.msea.2022.142906",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper21.pdf": {
+   "title": "Phase transition, twinning, and spall damage of NiTi shape memory alloys under shock loading",
+   "first_author": "Zhenyu Jiao",
+   "year": 2023,
+   "journal": "Materials Science and Engineering: A",
+   "doi": "10.1016/j.msea.2023.144775",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper22.pdf": {
+   "title": "Spall fracture properties of aluminum and magnesium at high temperatures",
+   "first_author": "G. I. Kanel",
+   "year": 1996,
+   "journal": "Journal of Applied Physics",
+   "doi": "10.1063/1.362542",
+   "found_by": "title search"
+  },
+  "data/papers/spall/Paper23.pdf": {
+   "title": "Spall damage of a mild carbon steel: Effects of peak stress, strain rate and pulse duration",
+   "first_author": "C. Li",
+   "year": 2016,
+   "journal": "Materials Science and Engineering: A",
+   "doi": "10.1016/j.msea.2016.02.080",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper24.pdf": {
+   "title": "Spall strength of a mild carbon steel: Effects of tensile stress history and shock-induced microstructure",
+   "first_author": "C. Li",
+   "year": 2019,
+   "journal": "Materials Science and Engineering: A",
+   "doi": "10.1016/j.msea.2019.03.019",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper25.pdf": {
+   "title": "Effects of alloying element segregation bands on impact response of a 304 stainless steel",
+   "first_author": "L. Ma",
+   "year": 2019,
+   "journal": "Materials Characterization",
+   "doi": "10.1016/j.matchar.2019.05.015",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper26.pdf": {
+   "title": "The Behavior of Ni, Ni-60Co, and Ni3Al during One-Dimensional Shock Loading",
+   "first_author": "J.C.F. Millett",
+   "year": 2008,
+   "journal": "Metallurgical and Materials Transactions A",
+   "doi": "10.1007/s11661-007-9427-8",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper27.pdf": {
+   "title": "Shock and Spall in the Low-alloy Steel AF9628",
+   "first_author": "Christopher Neel",
+   "year": 2020,
+   "journal": "Journal of Dynamic Behavior of Materials",
+   "doi": "10.1007/s40870-019-00228-5",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper28.pdf": {
+   "title": "Shock and Spallation Behavior of a Compositionally Complex High-Strength Low-Alloy Steel under Different Impact Stresses",
+   "first_author": "Ye Lu",
+   "year": 2023,
+   "journal": "Applied Sciences",
+   "doi": "10.3390/app13063375",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper29.pdf": {
+   "title": "Plastic deformation behavior of a Cu–10Ta alloy under strong impact loading",
+   "first_author": "Ping Song",
+   "year": 2024,
+   "journal": "Defence Technology",
+   "doi": "10.1016/j.dt.2023.02.018",
+   "found_by": "doi in the paper's text"
+  },
+  "data/papers/spall/Paper30.pdf": {
+   "title": "Dynamic strength properties and alpha-phase shock Hugoniot of iron and steel",
+   "first_author": "S. A. Thomas",
+   "year": 2018,
+   "journal": "Journal of Applied Physics",
+   "doi": "10.1063/1.5019484",
+   "found_by": "doi in the paper's text"
+  },
+  "doi:10.1016/j.actamat.2013.06.018": {
+   "title": "The influences of temperature and microstructure on the tensile properties of a CoCrFeMnNi high-entropy alloy",
+   "first_author": "F. Otto",
+   "year": 2013,
+   "journal": "Acta Materialia",
+   "doi": "10.1016/j.actamat.2013.06.018",
+   "found_by": "doi stored with the document"
+  },
+  "doi:10.1016/j.actamat.2014.08.026": {
+   "title": "Temperature dependence of the mechanical properties of equiatomic solid solution alloys with face-centered cubic crystal structures",
+   "first_author": "Z. Wu",
+   "year": 2014,
+   "journal": "Acta Materialia",
+   "doi": "10.1016/j.actamat.2014.08.026",
+   "found_by": "doi stored with the document"
+  },
+  "doi:10.1016/j.actamat.2015.08.076": {
+   "title": "A precipitation-hardened high-entropy alloy with outstanding tensile properties",
+   "first_author": "J.Y. He",
+   "year": 2016,
+   "journal": "Acta Materialia",
+   "doi": "10.1016/j.actamat.2015.08.076",
+   "found_by": "doi stored with the document"
+  },
+  "doi:10.1016/j.actamat.2018.11.049": {
+   "title": "Outstanding tensile properties of a precipitation-strengthened FeCoNiCrTi0.2 high-entropy alloy at room and cryogenic temperatures",
+   "first_author": "Y. Tong",
+   "year": 2019,
+   "journal": "Acta Materialia",
+   "doi": "10.1016/j.actamat.2018.11.049",
+   "found_by": "doi stored with the document"
+  },
+  "doi:10.1016/j.actamat.2018.12.012": {
+   "title": "Enhancement of strength-ductility trade-off in a high-entropy alloy through a heterogeneous structure",
+   "first_author": "S.W. Wu",
+   "year": 2019,
+   "journal": "Acta Materialia",
+   "doi": "10.1016/j.actamat.2018.12.012",
+   "found_by": "doi stored with the document"
+  },
+  "doi:10.1016/j.actamat.2018.12.015": {
+   "title": "Achieving ultra-high strength and ductility in equiatomic CrCoNi with partially recrystallized microstructures",
+   "first_author": "C.E. Slone",
+   "year": 2019,
+   "journal": "Acta Materialia",
+   "doi": "10.1016/j.actamat.2018.12.015",
+   "found_by": "doi stored with the document"
+  },
+  "doi:10.1016/j.ijplas.2018.10.005": {
+   "title": "Strength and ductility of CrFeCoNiMo alloy with hierarchical microstructures",
+   "first_author": "Kaisheng Ming",
+   "year": 2019,
+   "journal": "International Journal of Plasticity",
+   "doi": "10.1016/j.ijplas.2018.10.005",
+   "found_by": "doi stored with the document"
+  },
+  "doi:10.1016/j.jallcom.2018.11.181": {
+   "title": "Microstructure and mechanical properties of a CoCrFeMnNi high entropy alloy processed by milling and spark plasma sintering",
+   "first_author": "M. Laurent-Brocq",
+   "year": 2019,
+   "journal": "Journal of Alloys and Compounds",
+   "doi": "10.1016/j.jallcom.2018.11.181",
+   "found_by": "doi stored with the document"
+  },
+  "doi:10.1080/21663831.2018.1553803": {
+   "title": "Novel Co-rich high entropy alloys with superior tensile properties",
+   "first_author": "Daixiu Wei",
+   "year": 2019,
+   "journal": "Materials Research Letters",
+   "doi": "10.1080/21663831.2018.1553803",
+   "found_by": "doi stored with the document"
+  },
+  "doi:10.3390/coatings9010016": {
+   "title": "Microstructure and Properties of CoCrFeNi(WC) High-Entropy Alloy Coatings Prepared Using Mechanical Alloying and Hot Pressing Sintering",
+   "first_author": "Juan Xu",
+   "year": 2018,
+   "journal": "Coatings",
+   "doi": "10.3390/coatings9010016",
+   "found_by": "doi stored with the document"
+  }
+ }
+}

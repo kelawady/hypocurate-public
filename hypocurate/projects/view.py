@@ -60,7 +60,8 @@ def project(engine: Engine, slug: str, version: int | None = None) -> dict:
                              "kind = 'stored'"), dict(p=p["id"])).one_or_none()
         p["stored"] = None if res is None else {"numbers": res.numbers, "dataset_sha256": res.dataset_sha256}
         p["papers"] = [dict(r) for r in c.execute(text(
-            "SELECT pp.position, pp.label, pp.data_file, pp.document_id, pp.pages, pp.material, "
+            "SELECT pp.position, pp.label, pp.data_file, pp.document_id, pp.pages, pp.material, pp.title, "
+            "pp.first_author, pp.year, pp.journal, pp.doi, "
             "r.read_at, r.cost_usd, r.reader, "
             "(SELECT count(*) FROM reader_value v JOIN reader_record rr ON rr.id = v.record_id "
             " WHERE rr.reading_id = r.id) AS values_found, "

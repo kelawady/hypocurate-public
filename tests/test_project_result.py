@@ -131,6 +131,9 @@ def test_the_re_run_button_stores_a_re_run_and_says_what_differs(own):
     assert "differs from the stored result:" in shown
 
 
+REPO_STYLE = __import__("pathlib").Path(__file__).resolve().parent.parent / "hypocurate/web/static/style.css"
+
+
 def test_the_baselines_are_removed_so_the_shared_slope_is_the_line():
     from hypocurate.projects import plot as PP
     pts = [("a", 1.0, 10.0), ("a", 2.0, 12.0), ("b", 1.0, 20.0), ("b", 3.0, 24.0)]
@@ -138,15 +141,26 @@ def test_the_baselines_are_removed_so_the_shared_slope_is_the_line():
     assert PP.sup("1/√(grain size), µm^-0.5") == "1/√(grain size), µm⁻⁰·⁵" and PP.sup("MPa·µm^0.5") == "MPa·µm⁰·⁵"
 
 
-def test_the_plot_raises_the_axis_unit_and_keeps_line_labels_inside_its_width():
-    # owner, 2026-11-29 (Result fixes 2 and 3): the plot area fills the card; the unit's exponent is a real superscript
-    from hypocurate.projects import plot as PP
-    t = str(PP.svg_text("1/√(grain size), µm^-0.5"))
-    assert t == '1/√(grain size), µm<tspan baseline-shift="super" font-size="80%">−0.5</tspan>'
-    assert str(PP.svg_text("a <b>")) == "a &lt;b&gt;"
-    out = str(PP.svg([(0.1, 1.0), (0.3, 2.0)], [{"k": 5.0, "x0": 0.2, "y0": 1.5, "label": "Slope 5.0"}],
-                     "x^2", "y"))
+def test_the_plots_text_is_page_text_at_body_size_so_it_cannot_shrink_with_the_drawing():
+    # owner, 2026-11-29: the plot's text was smaller on screen than the body text because text inside an SVG is scaled
+    # with the drawing. Every word and number is now HTML outside the SVG, and the stylesheet sets it to 1rem, the
+    # body size, with nothing scaling it.
     import re
-    xs = [float(v) for v in re.findall(r'<text x="([0-9.]+)"[^>]*class="fit-label', out)]
-    assert xs and all(x < PP.W - PP.RIGHT for x in xs)
-    assert PP.RIGHT < 0.05 * PP.W
+    from hypocurate.projects import plot as PP
+    out = str(PP.svg([(0.1, 1.0), (0.3, 2.0)], [{"k": 5.0, "x0": 0.2, "y0": 1.5, "label": "Slope 5.0"},
+                                               {"k": 4.0, "x0": 0.2, "y0": 1.5, "label": "Without the plan", "light": True}],
+                     "1/√(grain size), µm^-0.5", "Yield strength, MPa"))
+    drawings = re.findall(r"<svg.*?</svg>", out, flags=re.S)
+    assert drawings and not any(re.search(r"<(text|tspan|foreignObject)\b", d) for d in drawings)
+    outside = re.sub(r"<svg.*?</svg>", "", out, flags=re.S)
+    assert "µm<sup>−0.5</sup>" in outside and "Yield strength, MPa" in outside
+    assert "Slope 5.0" in outside and "Without the plan" in outside
+    assert re.findall(r'class="plot-tick"[^>]*>0.1<', outside) or "0.1<" in outside
+    css = (REPO_STYLE).read_text()
+    body = re.search(r"body \{[^}]*font: (1rem)/", css)
+    assert body
+    for rule in (".result-figure {", ".plot-y-ticks, .plot-x-ticks {", ".plot-y-title, .plot-x-title {", ".plot-key {"):
+        block = css[css.index(rule):css.index("}", css.index(rule))]
+        assert "font-size: 1rem" in block, rule
+    plot_rules = [m.group(0) for m in re.finditer(r"\.(?:plot-(?:y|x|tick|key|grid)|result-figure)[^{]*\{[^}]*\}", css)]
+    assert not any(re.search(r"transform:\s*scale|zoom|font-size:(?!\s*1rem\b)", r) for r in plot_rules), plot_rules
