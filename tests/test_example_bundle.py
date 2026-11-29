@@ -195,9 +195,9 @@ def test_an_unreachable_database_is_one_plain_message_without_the_password(monke
     """What the owner sees if Render does not allow the address the load runs from: one line, nothing written, and
     the address's password never printed."""
     from hypocurate import cli
-    monkeypatch.setenv("DATABASE_URL", "postgresql://someone:planted-secret-4471@127.0.0.1:1/none")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://someone:planted-pw-7319@127.0.0.1:1/none")
     assert cli.main(["examples", "check-files"]) == 2
     out = capsys.readouterr()
     text_ = out.out + out.err
-    assert text_.startswith("could not reach the database, nothing written: ") and "planted-secret-4471" not in text_
+    assert text_.startswith("could not reach the database, nothing written: ") and "planted-pw-7319" not in text_
     assert "Traceback" not in text_

@@ -18,11 +18,12 @@ from hypocurate.db import engine as _engine_module
 from hypocurate.db import migrate
 from hypocurate.db.engine import database_reachable, make_engine
 
-# Stage B item 27 (owner, 2026-11-28): pooled connections left open at the suite's end. Many tests make an engine on
-# their own scratch database and never dispose of it; when the database is dropped its connections are terminated, and
-# at the interpreter's exit SQLAlchemy finalises them and prints AdminShutdown tracebacks. Every engine the code makes
+# Stage B item 27 (owner, 2026-11-28): pooled connections left open at the suite's end print AdminShutdown tracebacks.
+# Many tests make an engine on their own scratch database and never dispose of it. Every engine the code makes
 # (make_engine calls this module's create_engine) is tracked here, and _drop disposes of the ones on the database it is
-# about to drop. Test-side only: the code's own engines are unchanged (the command line disposes of its own).
+# about to drop, which closes their idle pooled connections. It does NOT end the tracebacks: the whole suite on the
+# merge's final commit still printed 12, from connections still checked out at the end and closed only as the program
+# exits (SQLAlchemy's _finalize_fairy). Item 27 stays open. Test-side only.
 _LIVE_ENGINES: "weakref.WeakSet" = weakref.WeakSet()
 _real_create_engine = _engine_module.create_engine
 
