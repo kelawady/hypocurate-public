@@ -1,6 +1,6 @@
 # Stage B, merge 1: the plan (for the owner's approval)
 
-Version 2026-11-29 v1. Branch `stage-b-estimate`. **No build work starts until the owner approves this plan.**
+Version 2026-11-29 v2: approved by the owner (2026-11-29) with the changes in sections 5 and 6. Branch `stage-b-estimate`. **No build work starts until the owner approves this plan.**
 - **Merge 1 delivers:** both finished examples (grain size, run 11; spall, 30 papers with reader version 2) as
   eight-step projects that anyone can view without signing in, with "Re-run the test" for signed-in visitors.
 - **The decisions behind it:** `stage_b_estimate.md` section 4.
@@ -19,9 +19,9 @@ Version 2026-11-29 v1. Branch `stage-b-estimate`. **No build work starts until t
 | 8 | Claim, Plan, Dataset and Export: step bar, headline, detail folded; Help's links | 9 | All eight steps in the new style |
 | 9 | Read-only access without sign-in, with a test over every address that writes or spends | 8 | Both examples open without signing in (**stop 3**, a safeguard change) |
 | 10 | Today's web tests updated, register entries, Stage B item 27 (pooled connections at the suite's end) | 10 | The suite green |
-| 11 | The rehearsal: a scratch database built like the live one, the bundle loaded with the owner's command, every screen checked | 3 | The rehearsal record (**stop 4**) |
+| 11 | The rehearsal: a scratch database built like the live one, the bundle loaded with the owner's command, then a deliberately corrected bundle loaded over it as version 2, every screen checked | 4 | The rehearsal record (**stop 4**) |
 | 12 | The whole suite, the review packet, the second-model review | 8 | The packet (**stop 5**) |
-| | **Total** | **115** | The estimate said about 104; the known-issues list (+4), item 27 (+2) and a separate rehearsal step (+3) add 9, and Records gained 2 hours for the hidden duplicates and the series line |
+| | **Total** | **116**, and about 128 with the Result addition (section 6) | The estimate said about 104; the known-issues list (+4), item 27 (+2) and a separate rehearsal step (+3) add 9, and Records gained 2 hours for the hidden duplicates and the series line |
 
 ## 2. Where I stop for the owner's approval, in order
 
@@ -75,6 +75,90 @@ The public push stays the owner's, after the merge.
    built from development data. The loader finds it by its dataset fingerprint, not its id, and refuses if it is
    missing.
 
+## 5. Changes after the owner's approval (2026-11-29)
+
+**Point 2, stated on the screens:** the grain-size example's Papers and Reading screens say plainly that its papers
+were read in October by the pilot's extractor, and that they cannot be re-read because grain size has no version 2
+reader profile.
+
+**Correcting a bad load, without any update or delete** (migration change 1):
+- **Every example is loaded as a version.** `project` gains:
+  - `version` (1, 2, …);
+  - `replaces_version` (the version before; a database rule allows only version − 1, of the same example);
+  - `replace_reason` (required from version 2 on);
+  - `bundle_sha256` (the bundle the loader checked).
+- **Slugs:** the slug is unique per version, not alone.
+- **The other five tables are unchanged:** a new version has its own papers, readings, values and results; the old
+  version's rows stay as they were.
+- **Which version the site shows:** the latest version of each example. An older version is "replaced" because a
+  newer one exists; nothing on it is marked by an update. Its pages stay readable at their own address, with a line:
+  "Replaced by version N on <date>: <reason>".
+- **The loader:**
+  - It loads a version all or nothing, in one transaction, so a failed load leaves nothing behind and can simply be
+    run again.
+  - It refuses a bundle whose hashes do not match its manifest.
+  - It refuses a version that does not follow the latest one, and a correction without a reason.
+- **The rehearsal (step 11)** loads a first bundle, then a deliberately corrected one over it, and checks that:
+  - version 1 is kept and shown as replaced;
+  - version 2 is what Home and the steps show;
+  - a re-run attaches to the version it was run on.
+- **One more hour,** in step 11.
+
+**The paper folder** (migration change 2): `ck_project_paper_data_file` accepts a PDF in any one folder under
+`data/papers/`, so a second property's papers need no migration. The repository checks stay as decided: they allow
+PDFs under `data/papers/spall/` only.
+
+## 6. The Result addition: the same data without the plan
+
+**What the owner asked for:**
+1. One line under the three numbers: "Without the plan's rules, the same data give a slope of X ± Y from N records".
+   The numbers come from code.
+2. Both fitted lines on the plot, the no-plan line lighter, each labelled on the plot.
+3. In the folded detail, a short table of what each rule changes on its own.
+
+**How it is computed:**
+- the same model and code (`statistics.descriptive_fit`);
+- all records in the frozen pool, with the plan's eligibility rules switched off;
+- only what the model needs to run stays on: both values present, and at least two distinct grain sizes per alloy.
+
+It is a comparison, not a test, with no verdict, and the screen says so. It is stored with the result, reproduced by
+"Re-run the test", and registered as an assumption.
+
+**Grain size, with the site's own code** (run 12's records, as in Stage A's C3; run 12 reproduced run 11):
+
+| | The site's code | The owner's figure (2 November) |
+|---|---|---|
+| Under the plan | 419.7 ± 62.3, 77 records, 13 alloys, 20 papers | 419.7 ± 62.3, 77, 13 |
+| No plan | **194.7 ± 45.0**, 153 of 212 records, 27 alloys, 40 papers | 194.7 ± 45.0, 153 of 212, 27, 40 |
+| Phase rule alone (FCC) | 417.7 ± 61.6 (80 records) | 417.7 ± 61.6 |
+| Test-type rule alone (tension) | 227.0 ± 58.4 (138 records) | 227.0 ± 58.4 |
+| Temperature rule alone (room temperature) | **195.8 ± 45.6** (146 records) | 196.7 ± 45.8 |
+
+**The one difference: the temperature rule.**
+- The owner's 196.7 ± 45.8 is reproduced exactly (149 records) by also counting three extracted records whose band
+  says "room temperature" with no number.
+- The site's eligibility rule treats a band with no number as "scope not confirmed" (rule 6) and leaves them out,
+  which gives 195.8 ± 45.6.
+- The screen will show the site's rule: 195.8.
+
+**Spall: can be computed; for the owner to judge before it is shown.**
+- Computed with all of version 2's usable records and plan v2.1's rules switched off (its own no-plan comparison,
+  `offline/run_v2.descriptive`): **0.014 ± 0.056** from 276 records (297 with both values) and 23 papers. Under the
+  plan: −0.037 ± 0.122 from 178 records and 17 papers.
+- **Is it worth showing?** It is honest, but it does not show curation giving a better answer: both are near zero,
+  and neither supports the claim. It also includes the compressive and model rates the plan's rules do not remove.
+- Recommendation: store it (it costs nothing) but show it on the spall Result only if the owner wants the contrast
+  "the rules did not change the answer here".
+
+**Hours: about 12 more for step 5** (18 → 30), merge 1 to about 128:
+
+| Work | Hours |
+|---|---|
+| The no-plan fit stored and re-run | 3 |
+| The second line and its labels on the plot | 2 |
+| The per-rule table, built as plan variants with one rule each, with no change to the eligibility code | 4 |
+| The register entry, tests and mutation checks | 3 |
+
 ## Appendix A. Migration 0011, full text (for approval)
 
 **What it holds:**
@@ -96,7 +180,8 @@ stored records can never be changed, and a re-run only adds a row. The downgrade
 ```python
 """Stage B merge 1: projects, imported readings and their values, project results (owner, 2026-11-29).
 
-Merge 1 only (decision 7): example projects; readings imported from reader version 2's offline reads; the stored
+Merge 1 only (decision 7): example projects, each loaded as a version (a corrected load is a new version that
+replaces the one before; nothing is updated or deleted); readings imported from reader version 2's offline reads; the stored
 result and its re-runs. Live readings, uploads, the caps' history and model_call's link to a reading are migration
 0012 (merge 2). All six tables are append-only (hc_append_only, migration 0001).
 
@@ -145,6 +230,10 @@ def upgrade() -> None:
     op.create_table('project',
         sa.Column('id', sa.BigInteger(), sa.Identity(always=False), nullable=False),
         sa.Column('slug', sa.Text(), nullable=False),
+        sa.Column('version', sa.Integer(), nullable=False),            # 1, then 2 for a corrected load, ...
+        sa.Column('replaces_version', sa.Integer(), nullable=True),     # the version this one replaces (version - 1)
+        sa.Column('replace_reason', sa.Text(), nullable=True),         # why the earlier version was replaced
+        sa.Column('bundle_sha256', sa.Text(), nullable=False),         # the loaded bundle, as checked by the loader
         sa.Column('kind', sa.Text(), nullable=False),
         sa.Column('title', sa.Text(), nullable=False),
         sa.Column('claim', sa.Text(), nullable=False),
@@ -158,8 +247,16 @@ def upgrade() -> None:
         sa.Column('created_by', sa.Text(), nullable=False),
         sa.ForeignKeyConstraint(['run_id'], ['run.id'], name=op.f('fk_project_run_id')),
         sa.PrimaryKeyConstraint('id', name=op.f('pk_project')),
-        sa.UniqueConstraint('slug', name=op.f('uq_project_slug')),
+        sa.UniqueConstraint('slug', 'version', name=op.f('uq_project_slug_version')),
+        sa.ForeignKeyConstraint(['slug', 'replaces_version'], ['project.slug', 'project.version'],
+                                name=op.f('fk_project_replaces')),
         sa.CheckConstraint("slug ~ '^[a-z0-9][a-z0-9-]{2,59}$'", name=ck('ck_project_slug')),
+        sa.CheckConstraint("version >= 1", name=ck('ck_project_version')),
+        sa.CheckConstraint("(version = 1 AND replaces_version IS NULL AND replace_reason IS NULL) "
+                           "OR (version > 1 AND replaces_version = version - 1 AND replace_reason IS NOT NULL)",
+                           name=ck('ck_project_replaces')),
+        sa.CheckConstraint(_named('replace_reason', nullable=True, most=500), name=ck('ck_project_replace_reason')),
+        sa.CheckConstraint(f"bundle_sha256 {SHA256}", name=ck('ck_project_bundle_sha256')),
         sa.CheckConstraint(_in('kind', PROJECT_KINDS), name=ck('ck_project_kind')),
         sa.CheckConstraint(_named('title'), name=ck('ck_project_title')),
         sa.CheckConstraint(_named('claim', most=500), name=ck('ck_project_claim')),
@@ -176,7 +273,7 @@ def upgrade() -> None:
         sa.Column('project_id', sa.BigInteger(), nullable=False),
         sa.Column('position', sa.Integer(), nullable=False),
         sa.Column('label', sa.Text(), nullable=False),                 # "Paper 12"
-        sa.Column('data_file', sa.Text(), nullable=True),              # data/papers/spall/Paper12.pdf
+        sa.Column('data_file', sa.Text(), nullable=True),              # data/papers/<one folder>/Paper12.pdf
         sa.Column('document_id', sa.BigInteger(), nullable=True),      # or a stored document (run 11's papers)
         sa.Column('pdf_sha256', sa.Text(), nullable=False),
         sa.Column('pages', sa.Integer(), nullable=True),
@@ -188,7 +285,7 @@ def upgrade() -> None:
         sa.UniqueConstraint('project_id', 'label', name=op.f('uq_project_paper_label')),
         sa.CheckConstraint("position >= 1", name=ck('ck_project_paper_position')),
         sa.CheckConstraint(_named('label'), name=ck('ck_project_paper_label')),
-        sa.CheckConstraint("data_file IS NULL OR data_file ~ '^data/papers/spall/[^/]+[.]pdf$'",
+        sa.CheckConstraint("data_file IS NULL OR data_file ~ '^data/papers/[a-z0-9_-]+/[^/]+[.]pdf$'",
                            name=ck('ck_project_paper_data_file')),
         sa.CheckConstraint("(data_file IS NULL) <> (document_id IS NULL)", name=ck('ck_project_paper_one_source')),
         sa.CheckConstraint(f"pdf_sha256 {SHA256}", name=ck('ck_project_paper_pdf_sha256')),
