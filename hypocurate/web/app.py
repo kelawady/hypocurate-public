@@ -165,7 +165,9 @@ def create_app(
         return RedirectResponse(f"/projects/{slug}/result#rerun", status_code=303)
 
     @app.get("/projects/{slug}/{step}", response_class=HTMLResponse)
-    def project_step(request: Request, slug: str, step: str, version: int | None = Query(None)):
+    def project_step(request: Request, slug: str, step: str, version: int | None = Query(None),
+                     paper: int | None = Query(None), value: int | None = Query(None),
+                     duplicates: int = Query(0)):
         from hypocurate.projects import view as pv
         if step not in pv.STEP_KEYS:
             raise HTTPException(status_code=404, detail=f"no step {step}")
@@ -177,6 +179,18 @@ def create_app(
         if step == "result":
             from hypocurate.projects import results as pr
             extra["res"] = pr.result_screen(engine, p)
+        if step == "records":
+            from hypocurate.projects import records as rc
+            if p["run"] is not None:
+                extra["rec"] = {"grain": rc.grain_records(engine, p["run_id"])}
+            else:
+                papers = rc.spall_papers(engine, p["id"])
+                chosen = paper or (papers[0]["position"] if papers else None)
+                extra["rec"] = {"papers": papers, "chosen": chosen, "duplicates": bool(duplicates),
+                                "table": rc.spall_paper(engine, p["id"], chosen, bool(duplicates)) if chosen else None,
+                                "value": rc.spall_value(engine, p["id"], value) if value else None,
+                                "fields": rc.TABLE_FIELDS, "tag_words": rc.TAG_WORDS,
+                                "estimate_words": rc.ESTIMATE_WORDS, "shown_as": rc.known_issues()["shown_as"]}
         back, forward = pv.neighbours(step)
         return page(request, "project_step.html", {
             "p": p, "step": step, "step_name": dict(pv.STEPS)[step], "steps": pv.STEPS, "back": back,

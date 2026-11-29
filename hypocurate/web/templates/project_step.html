@@ -46,13 +46,52 @@
   </tbody></table></section>
 
 {% elif step == "records" %}
-  <section><h2>Records</h2>
-  {% if r %}<p>Every record of the run, with its source and the plan's decision: <a href="/runs/{{ r.run }}/records.csv">records (CSV)</a> ·
-      <a href="/runs/{{ r.run }}">the run page</a>.</p>
-  {% else %}<table class="list"><thead><tr><th>Paper</th><th>Records</th><th>Values</th></tr></thead><tbody>
-    {% for x in p.papers %}<tr><td>{{ x.label }}</td><td>{{ x.records }}</td><td>{{ x.values_found }}</td></tr>{% endfor %}</tbody></table>
-    <p class="muted small">The full Records screen, with each value's source, comes in a later step of this work.</p>{% endif %}
-  </section>
+  {% if rec.grain is defined %}
+  <section><h2>The {{ rec.grain|length }} records the test used, with their sources</h2>
+  <table class="list records"><thead><tr><th>Alloy</th><th>Grain size (µm)</th><th>Yield strength (MPa)</th><th>Test</th><th>Temp. (°C)</th><th>Source</th></tr></thead><tbody>
+  {% for x in rec.grain %}<tr><td>{{ x.alloy }}</td><td>{{ x.grain_size }}</td><td>{{ x.yield_strength }}</td><td>{{ x.test_type }}</td><td>{{ x.temperature or "—" }}</td>
+    <td>{% if x.source == "mpea" %}MPEA dataset{% else %}Paper read by the pilot's extractor{% endif %}{% if x.doi %}, <a href="https://doi.org/{{ x.doi }}">doi:{{ x.doi }}</a>{% endif %}
+      {% if x.provenance %}<details><summary>Where in the paper</summary><p class="small">{{ x.provenance }}</p><p class="muted small">{{ x.extraction }}</p></details>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  <p class="muted small">Values from the MPEA dataset are as the dataset gives them, cited to their papers; the pilot's extracted values carry their quote. The full list of every record, including those left out, is in the export.</p></section>
+  {% else %}
+  <p class="legend">No tag: printed in the paper. {% for k, w in rec.tag_words.items() %}<span class="tag tag-{{ 'review' if k == '!' else k|lower }}" aria-hidden="true">{{ k }}</span> {{ w|capitalize }}. {% endfor %}</p>
+  <div class="records-grid">
+    <nav class="paper-list" aria-label="Papers"><h2 class="small muted">Papers</h2><ul>
+    {% for x in rec.papers %}<li><a href="?paper={{ x.position }}"{% if x.position == rec.chosen %} aria-current="true"{% endif %}>{{ x.label }}</a>
+      <span class="muted small">{{ x.to_look }} to look at</span></li>{% endfor %}</ul></nav>
+    <section class="paper-table">{% set t = rec.table %}
+      <h2>{{ t.paper.label }}{% if t.paper.material %}: {{ t.paper.material }}{% endif %}, {{ t.records|length }} records</h2>
+      {% if t.series %}<p class="series-line">Stated once for these shots: {% for s in t.series %}{{ s.field|lower }} {{ s.text|units }} {{ s.unit|units }}{% if s.shots > 1 %} ({{ s.shots }} shots){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+      <table class="list records"><thead><tr><th>Shot</th>{% for f, name in rec.fields %}<th>{{ name }}</th>{% endfor %}</tr></thead><tbody>
+      {% for r in t.records %}<tr><td>{{ r.label }}</td>{% for f, name in rec.fields %}{% set c = r.cells.get(f) %}<td>{% if c %}
+        <a href="?paper={{ rec.chosen }}&value={{ c.id }}{% if rec.duplicates %}&duplicates=1{% endif %}" class="value">{{ c.text|units }}</a>
+        {% for g in c.tags %}<span class="tag tag-{{ 'review' if g == '!' else g|lower }}" title="{{ rec.tag_words[g] }}"><span class="visually-hidden">{{ rec.tag_words[g] }}: </span>{{ g }}</span>{% endfor %}
+        {% if c.estimate %}<span class="estimate">estimate</span>{% endif %}{% if c.issues %}<span class="issue-mark" title="see the note below the table">†</span>{% endif %}
+      {% else %}—{% endif %}</td>{% endfor %}</tr>{% endfor %}
+      </tbody></table>
+      {% for e in t.notes %}<p class="small">† {{ e.note }} <span class="muted">({{ rec.shown_as|lower }}.)</span></p>{% endfor %}
+      <p class="muted small">{% if t.hidden %}{{ t.hidden }} possible duplicates (figure points that may repeat a shot already listed) are hidden.
+        <a href="?paper={{ rec.chosen }}&duplicates=1">Show them</a>{% elif rec.duplicates %}Possible duplicates are shown, each marked !.
+        <a href="?paper={{ rec.chosen }}">Hide them</a>{% endif %}</p>
+    </section>
+    <aside class="value-panel">{% set v = rec.value %}
+      {% if v %}<p class="muted small">Where this value came from</p><h2>{{ v.record }}, {{ v.raw.field|replace("_", " ") }} {{ v.raw.text|units }} {{ (v.raw.unit or "")|units }}</h2>
+        {% if v.estimate %}<p class="caution">This strain rate is {{ rec.estimate_words }}.</p>{% endif %}
+        {% for e in v.issues %}<p class="caution">{{ e.note }}<br><span class="small">{{ rec.shown_as }}{% if e.quote %}: “{{ e.quote }}”{% if e.page %} (p. {{ e.page }}){% endif %}{% endif %}.</span></p>{% endfor %}
+        {% if v.raw.quote %}<p>The paper says{% if v.raw.page %} (p. {{ v.raw.page }}){% endif %}: <q>{{ v.raw.quote }}</q></p>{% endif %}
+        {% if v.raw.figure %}<p>Read from {{ v.raw.figure|replace("_", " ") }}{% if v.raw.location %} ({{ v.raw.location }}){% endif %}. The figure crop with the points the reader used is shown once the reader is part of the site (the next merge).</p>
+        {% elif v.raw.location and not v.raw.quote %}<p>{{ v.raw.location }}</p>{% endif %}
+        {% if v.raw.formula %}<p>Calculated by code with the formula <span class="mono">{{ v.raw.formula }}</span>{% if v.inputs %}, from:{% endif %}</p>
+          {% if v.inputs %}<dl class="rows">{% for k, x in v.inputs.items() %}<dt>{{ k|replace("_", " ") }}</dt><dd>{{ x }}</dd>{% endfor %}</dl>{% endif %}{% endif %}
+        {% if v.raw.labels %}<p class="small">Labels: {{ v.raw.labels|join(", ") }}.</p>{% endif %}
+        {% if v.others %}<h3>Other readings of this field on this record</h3><ul>{% for o in v.others %}<li>{{ o.raw.text|units }} {{ (o.raw.unit or "")|units }}
+          {% for g in o.tags %}<span class="tag tag-{{ 'review' if g == '!' else g|lower }}">{{ g }}</span>{% endfor %} <span class="muted small">({{ o.raw.status }}{% if o.raw.location %}; {{ o.raw.location }}{% endif %})</span></li>{% endfor %}</ul>{% endif %}
+        <p class="muted small">Read-only here: accepting, correcting or rejecting values is not part of this version of the site.</p>
+      {% else %}<p class="muted">Select a value to see where it came from.</p>{% endif %}
+    </aside>
+  </div>
+  {% endif %}
 
 {% elif step == "dataset" %}
   <section><h2>The frozen dataset</h2>

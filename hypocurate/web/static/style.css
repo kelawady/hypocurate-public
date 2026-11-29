@@ -183,3 +183,18 @@ nav.pages a[aria-current="page"] { font-weight: 600; text-decoration: none; }
 .result-plot .fit-label.light { fill: var(--muted); }
 .step-nav { display: flex; justify-content: space-between; margin: 2rem 0 1rem; font-weight: 600; }
 .plot-card { padding: 1rem; }
+
+/* Records (Stage B merge 1, step 6): tags are a letter with its word, never colour alone. */
+.records-grid { display: grid; grid-template-columns: 12rem minmax(0, 1fr) 20rem; gap: 20px; align-items: start; }
+@media (max-width: 64rem) { .records-grid { grid-template-columns: 1fr; } }
+.paper-list ul { list-style: none; margin: 0; padding: 0; } .paper-list li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
+.paper-list a[aria-current="true"] { font-weight: 700; text-decoration: none; border-left: 3px solid var(--accent); padding-left: 6px; }
+.tag { display: inline-block; min-width: 1.25rem; margin-left: 4px; padding: 0 4px; border-radius: 4px; border: 1px solid; font-size: 0.75rem; font-weight: 700; text-align: center; }
+.tag-c { background: #e6eefc; border-color: #9db4e8; color: #1b3f8f; } .tag-f { background: #f1e9fb; border-color: #c7a9ee; color: #5a2a96; }
+.tag-a { background: #e9f5f2; border-color: #9fd3c5; color: #1d6b59; } .tag-review { background: #fdf0d8; border-color: #e6b766; color: #7a4b00; }
+.estimate { margin-left: 4px; font-size: 0.75rem; font-style: italic; color: var(--muted); }
+.issue-mark { margin-left: 2px; font-weight: 700; color: var(--bad); }
+.series-line { background: #fff; border: 1px dashed var(--line); border-radius: 6px; padding: 6px 10px; }
+.value-panel { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+table.records a.value { color: var(--fg); text-decoration: underline dotted; }
