@@ -123,8 +123,9 @@ def extracted(w):
 
 # --- the migration ---------------------------------------------------------------------------------------------------
 
-def test_0010_is_the_head_and_follows_0009():
-    assert migrate.head_revision() == "0010" and m("0010").down_revision == "0009"
+def test_0010_follows_0009_and_0011_follows_0010():
+    # Stage B merge 1: 0011 is now the head (tests/test_migrations_step0011.py), as 0010 replaced 0009 in step 10b.
+    assert m("0010").down_revision == "0009" and m("0011").down_revision == "0010"
 
 
 def test_0010_replaces_only_the_two_named_functions_and_keeps_0005s_text_for_the_downgrade():
@@ -196,7 +197,9 @@ def test_the_downgrade_refuses_while_0010_holds_data(db, what):
     before = snapshot(db)
     with pytest.raises(Exception, match="0010 is in use"):
         migrate.downgrade(db, "0009")
-    assert snapshot(db) == before and migrate.current_revision(db) == "0010"
+    # Stage B merge 1: the database stays at the head, now 0011 (0011's own downgrade is undone with the refused
+    # transaction), as step 10b's note in test_migrations_step9b.py did for 0009.
+    assert snapshot(db) == before and migrate.current_revision(db) == migrate.head_revision()
 
 
 # --- the document scope and the pilot roles (the approved safeguard change) ------------------------------------------
@@ -276,7 +279,7 @@ def test_no_column_is_added_to_an_existing_table(engine):
     q = "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public'"
     with engine.connect() as conn:
         before = set(conn.execute(text(q)).all())
-    migrate.upgrade(engine)
+    migrate.upgrade(engine, "0010")   # Stage B merge 1: 0010 alone, now that 0011 is the head
     with engine.connect() as conn:
         after = set(conn.execute(text(q)).all())
     assert {t for t, _ in after - before} == set(m("0010").NEW_TABLES)

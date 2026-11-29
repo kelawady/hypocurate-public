@@ -54,10 +54,17 @@ def world(admin, database_url, template_database):
 
 def test_the_home_page_names_no_build_step_and_keeps_its_links(world):
     engine, url, _ = world
-    page = signed_in(engine, url).get("/").text
+    c = signed_in(engine, url)
+    page = c.get("/").text
     assert "step 10" not in plain(page).lower()
-    for link in ('href="/queries"', 'href="/runs"', 'href="/help"', 'href="/assumptions"'):
+    # Stage B merge 1 (owner, 2026-11-29): the menu is Projects, Assumptions and Help; the earlier pages keep their
+    # addresses and are linked from the projects list and from Help, so none is out of reach.
+    for link in ('href="/projects"', 'href="/help"', 'href="/assumptions"'):
         assert link in page
+    for where in ("/projects", "/help"):
+        listed = c.get(where).text
+        for link in ('href="/queries"', 'href="/runs"'):
+            assert link in listed, (where, link)
 
 
 def test_the_run_page_header_shows_no_agent_mode(world):
