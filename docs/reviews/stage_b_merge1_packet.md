@@ -1,6 +1,6 @@
 # Review packet: Stage B, merge 1 (the example projects) to main
 
-Version 1, 2026-11-29. Branch `stage-b-estimate`, final commit `@@COMMIT@@` (not pushed). For the owner's go (stop 5)
+Version 1, 2026-11-29. Branch `stage-b-estimate`, final code commit `b09c2d4` (not pushed; the commit that adds this packet changes documents only). For the owner's go (stop 5)
 and the second-model review. Plan: `docs/sprint2/stage_b_merge1_plan.md` (12 steps, approved 2026-11-29).
 
 ## 0. What this packet covers
@@ -16,8 +16,12 @@ in this merge.
 
 ## 1. The results, stated plainly
 
-- **The final whole suite on `@@COMMIT@@`:** @@SUITE@@
-- **The AdminShutdown tracebacks at the suite's end** (Stage B item 27): @@ADMIN@@
+- **The final whole suite on `b09c2d4`:** **3,302 passed, 0 failed** (1 warning), in 55:02, run locally in a separate
+  copy of the branch (`git worktree`) with the development database server. The run before it, on 9e3f205, had one
+  failure: a test of mine used a fake database address whose planted password the secrets check does not allow. It
+  was fixed in b09c2d4, and that is the only change between the two.
+- **The AdminShutdown tracebacks at the suite's end** (Stage B item 27): **not gone.** The final run printed 12, the same as before the fix. Item 27 stays open;
+  see section 9.
 - **The rehearsal (stop 4):** 15 checks, all passed (`docs/reviews/stage_b_step11_rehearsal.md`). It loaded a bundle
   with the owner's command on a scratch database built like the live one, then a corrected bundle over it as version 2.
 - **The second-model review of the open pages (stop 3)** returned "do not approve" on version 3 of its note. It found
@@ -115,13 +119,14 @@ Help):
 - `test_controlled_duplicates.py`: the scan of `data/` for answer material reads every byte of the PDFs (undecodable
   bytes replaced, none skipped).
 - `test_no_private_material.py` and `test_publish_scan.py`: the folder rule (section 3.3).
-- `tests/conftest.py`: item 27. Before a test database is dropped, every engine still on it is disposed of.
+- `tests/conftest.py`: item 27. Before a test database is dropped, every engine still on it is disposed of, which
+  closes its idle pooled connections. It does not end the tracebacks (section 9).
 
 ## 5. The image
 
-Built from `@@COMMIT@@` with `docker build .`, as Render does:
-- **Digest:** `sha256:9b2596611114a781bbc2002065d9fb1179050b888c14c42e0303570449ac902d` (local tag
-  `hypocurate:stageb-0301df9`, 1.29 GB). Render builds its own; this one is the proof's.
+Built from `b09c2d4` with `docker build .`, as Render does:
+- **Digest:** `sha256:1d2db6c0314c61f670dc61fc21760ea9994b5c45bdf962f97883318fe769ca26` (local tag
+  `hypocurate:stageb-b09c2d4`, 1.29 GB). Render builds its own; this one is the proof's.
 - **Contents:** `/app` holds `hypocurate/`, `data/` and `requirements.lock` only. There is no `tests/` and no `docs/`,
   so no answer material. `data/papers/spall/` holds the 30 PDFs (98 MB in `data/papers`).
 - **Run against the rehearsal database:** the image's own code ran
@@ -219,7 +224,18 @@ The grain-size example also needs the pilot's 10 documents, by their PDF SHA-256
 
 - **For the owner after this review:** caching of the open pages, and opening the grain-size workbook (10.4 to 12.7 s
   per build; it stays sign-in only).
-- **Item 27:** after the fix, the diagnostic found one connection still open, in `test_no_live_calls` (an engine the
-  suite's tracking does not see). @@ADMINNOTE@@
+- **Item 27 is not fixed.**
+  - *The first diagnosis:* a diagnostic (outside the repository) listed, before each test database was dropped, the
+    connections still open to it: 59 tests in 20 files.
+  - *The two changes made:* the command line now disposes of its engine (in the product), and the suite disposes of
+    every engine on a database before dropping it.
+  - *The result:* the whole suite still prints the same AdminShutdown tracebacks at its end (12 before, 12
+    after). They come from connections still checked out when the suite ends, which are closed only as the program
+    exits (SQLAlchemy's `_finalize_fairy`). Disposing of an engine does not close those, so the diagnosis was wrong.
+  - *Still true:* they are not failures, and the run's result is unaffected.
+  - *Kept:* both changes. The command line's change is plain hygiene; the suite's change is harmless, and its comment
+    now says what it does and does not do.
+  - *For the owner:* keep them or take them out. Finding which tests hold connections checked out at the end is a
+    next step, not in this merge.
 - **The preview** is on a forwarded Codespace port, private to the owner.
 - **Merge 2:** uploads, live reading, migration 0012, and the reading caps.
