@@ -639,7 +639,7 @@ def test_no_private_value_reaches_an_open_page_link_header_or_export(own, monkey
             assert leaks(c.get(path, follow_redirects=True)) == [], path
     # the re-run is listed to everyone, without the name of the person who ran it
     text_ = plain(c.get(f"/projects/{SLUG}/result").text)
-    assert "Re-run on " in text_ and PLANTED_NAME not in text_
+    assert "Latest re-run, " in text_ and PLANTED_NAME not in text_
 
 
 def test_no_review_note_or_other_query_reaches_the_grain_size_examples_open_pages(grain):
@@ -657,3 +657,22 @@ def test_no_review_note_or_other_query_reaches_the_grain_size_examples_open_page
         resp = c.get(path, follow_redirects=True)
         body = resp.content.decode("utf-8", "replace") + str(resp.headers)
         assert note not in body and reviewer not in body and "planted other query" not in body, path
+
+
+def test_the_grain_size_re_run_shows_its_result_box_under_the_button(grain):
+    """Owner, 2026-11-29 (stop 4, fix 1): the same box on the grain-size Result: a re-run of a finished run matches,
+    with every stored analysis compared, and its numbers side by side with the stored ones."""
+    import re as re_
+    from test_web_runs import token
+    engine, url, _ = grain
+    c = signed_in(engine, url)
+    r = c.post(f"/projects/{GRAIN}/rerun", data={"csrf_token": token(c)})
+    assert r.status_code == 303 and r.headers["location"] == f"/projects/{GRAIN}/result#rerun-result"
+    page = c.get(f"/projects/{GRAIN}/result").text
+    box = page[page.index('id="rerun-result"') - 60:]
+    box = box[:box.index("</div>")]
+    assert 'class="rerun-result match"' in box
+    assert re_.search(r"Re-run finished: the same numbers as stored \(every one of the run.s \d+ stored analyses\)",
+                      plain(box).replace("&#39;", "'"))
+    cells = re_.findall(r"<td>([^<]*)</td>", box)
+    assert cells[0] == "Slope" and cells[1] == cells[2] and cells[4] == cells[5] and cells[7] == cells[8]

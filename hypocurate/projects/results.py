@@ -237,7 +237,8 @@ def result_screen(engine: Engine, project: Mapping) -> dict:
     r = project["result"]
     out = {"words": slope_words(project), "verdict_sentences": plain_verdict(r["label"], project["plan_after_data"]),
            "cautions": cautions(engine, project), "comparison": None, "plot": None, "plot_note": None,
-           "reruns": reruns(engine, project["id"])}
+           "reruns": [{**x, "side_by_side": rerun_numbers(project, x)} for x in reruns(engine, project["id"])],
+           "rerun_count": rerun_count(engine, project["id"])}
     if project["run_id"] is not None:
         from hypocurate.pipeline import plot as run_plot
         comp = grain_comparison(engine, project["run_id"])
@@ -281,11 +282,42 @@ def result_screen(engine: Engine, project: Mapping) -> dict:
     return out
 
 
+RERUNS_SHOWN = 20          # the newest re-run in its box, the earlier ones folded (owner, 2026-11-29)
+
+
+def rerun_numbers(project: Mapping, x: Mapping) -> list[dict]:
+    """The stored result and a re-run side by side (owner, 2026-11-29): the slope, its uncertainty and the records."""
+    n = x.get("numbers") or {}
+    again = n.get("pooled") if project["run_id"] is not None else n.get("primary")
+    again = again or {}
+    if project["run_id"] is not None:
+        got = (again.get("estimate"), again.get("std_error"), again.get("n_records"))
+        fmt = "{:.1f}"
+    else:
+        got = (again.get("k"), again.get("se"), again.get("eligible"))
+        fmt = "{:+.3f}"
+    r = project["result"]
+    stored = (r["k"], r["se"], r["records"])
+    def show(v, f):
+        return "—" if v is None else f.format(v)
+    return [{"what": "Slope", "stored": show(stored[0], fmt), "again": show(got[0], fmt)},
+            {"what": "Uncertainty (one standard error)", "stored": show(stored[1], fmt.replace("+", "")),
+             "again": show(got[1], fmt.replace("+", ""))},
+            {"what": "Records", "stored": show(stored[2], "{:,}"), "again": show(got[2], "{:,}")}]
+
+
+def rerun_count(engine: Engine, project_id: int) -> int:
+    with engine.connect() as c:
+        return c.execute(text("SELECT count(*) FROM project_result WHERE project_id = :p AND kind = 're_run'"),
+                         dict(p=project_id)).scalar_one()
+
+
 def reruns(engine: Engine, project_id: int) -> list[dict]:
     with engine.connect() as c:
         return [dict(r) for r in c.execute(text(
             "SELECT computed_at, computed_by, matches_stored, numbers FROM project_result WHERE project_id = :p "
-            "AND kind = 're_run' ORDER BY computed_at DESC LIMIT 5"), dict(p=project_id)).mappings().all()]
+            "AND kind = 're_run' ORDER BY computed_at DESC, id DESC LIMIT :n"), dict(p=project_id, n=RERUNS_SHOWN)
+        ).mappings().all()]
 
 
 # --- grain size: re-run the test from the run's stored records (owner, 2026-11-29: option 2) ------------------------

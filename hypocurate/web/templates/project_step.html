@@ -29,8 +29,8 @@
 
 {% elif step == "plan" %}
   <section><h2>The plan's rules</h2>
-  {% if not r and p.plan_after_data %}<p class="caution">This plan was written after some of the data had been seen:
-    {{ plan.written_after }}</p>{% endif %}
+  {% if not r and p.plan_after_data %}<p class="caution">{{ plan.after_data_words }}</p>
+    {% if plan.written_after %}<details><summary>How the plan came to be written</summary><p>{{ plan.written_after }}</p></details>{% endif %}{% endif %}
   {% set rows = r.plan_rows if r else plan.rows %}
   <table class="list plan-rules"><thead><tr><th>Part of the plan</th><th>Setting</th></tr></thead><tbody>
     {% for row in rows %}<tr><td>{{ row.part }}</td><td>{{ row.setting|units }}</td></tr>{% endfor %}</tbody></table>
@@ -190,12 +190,22 @@
     <dt>Dataset fingerprint</dt><dd class="mono">{{ p.stored.dataset_sha256 }}</dd></dl></details>
   <details><summary>Assumptions applied</summary><p>Every default and assumption is on the <a href="/assumptions">Assumptions</a> page.</p></details>
   <div class="rerun" id="rerun">
-    {% if signed_in %}<form method="post" action="/projects/{{ p.slug }}/rerun"><input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
-      <button type="submit" class="secondary">Re-run the test</button></form>
+    {% if signed_in %}<form method="post" action="/projects/{{ p.slug }}/rerun" class="rerun-form"><input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+      <button type="submit" class="secondary" data-working="Re-running… (a few seconds)">Re-run the test</button></form>
     {% else %}<p class="muted"><a href="/login">Sign in</a> to re-run the test.</p>{% endif %}
+    {% set latest = res.reruns[0] if res.reruns else none %}
+    {% if latest %}<div class="rerun-result {{ 'match' if latest.matches_stored else 'differs' }}" id="rerun-result" role="status">
+      <p class="rerun-head">{% if rerun_finished %}Re-run finished{% else %}Latest re-run, {{ latest.computed_at.strftime('%-d %b %Y, %H:%M UTC') }}{% endif %}:
+        {% if latest.matches_stored %}the same numbers as stored{% if r %} (every one of the run's {{ latest.numbers.compared }} stored analyses){% endif %}.{% else %}differs from the stored result.{% endif %}</p>
+      <table class="list rerun-numbers"><thead><tr><th></th><th>Stored</th><th>Re-run</th></tr></thead><tbody>
+        {% for row in latest.side_by_side %}<tr><td>{{ row.what }}</td><td>{{ row.stored }}</td><td>{{ row.again }}</td></tr>{% endfor %}</tbody></table>
+      {% if not latest.matches_stored %}<p>What differs: {{ latest.numbers.differences|join("; ") }}.</p>{% endif %}
+      {% if signed_in %}<p class="muted small">Run by {{ latest.computed_by }}.</p>{% endif %}
+    </div>{% endif %}
     <p class="muted small">The same records and the same locked plan, the statistics again: a few seconds, no model call. It never changes the stored result.</p>
-    {% for x in res.reruns %}<p class="{{ 'ok' if x.matches_stored else 'error' }}">Re-run on {{ x.computed_at.strftime('%-d %b %Y, %H:%M UTC') }}{% if signed_in %} by {{ x.computed_by }}{% endif %}:
-      {% if x.matches_stored %}the same numbers as stored{% if r %} (every one of the run's {{ x.numbers.compared }} stored analyses){% endif %}.{% else %}differs from the stored result: {{ x.numbers.differences|join("; ") }}.{% endif %}</p>{% endfor %}
+    {% if res.reruns|length > 1 %}<details class="earlier-reruns"><summary>Earlier re-runs: {{ res.rerun_count - 1 }}{% if res.rerun_count > res.reruns|length %} (the newest {{ res.reruns|length - 1 }} listed){% endif %}</summary><ul>
+      {% for x in res.reruns[1:] %}<li class="{{ 'ok' if x.matches_stored else 'error' }}">{{ x.computed_at.strftime('%-d %b %Y, %H:%M UTC') }}{% if signed_in %}, by {{ x.computed_by }}{% endif %}:
+        {% if x.matches_stored %}the same numbers as stored{% else %}differs: {{ x.numbers.differences|join("; ") }}{% endif %}.</li>{% endfor %}</ul></details>{% endif %}
     {% if r %}<p class="muted small">The re-run rebuilds the run's frozen records from the stored rows and checks every stored analysis. The
       dataset fingerprint is the one stored when the dataset was frozen; it is not recomputed.</p>{% endif %}
   </div>

@@ -6,6 +6,7 @@ from __future__ import annotations
 import copy
 import csv
 import io
+import json
 
 from hypocurate import profiles as P
 from hypocurate.offline import plan as PL
@@ -105,3 +106,26 @@ def test_help_links_the_projects_and_the_pages_that_left_the_menu(own):
     page = signed_in(engine, url).get("/help").text
     for href in ("/projects", "/queries", "/runs", "/review", "/sources", "/agents", "/pilot/h2"):
         assert f'href="{href}"' in page, href
+
+
+def test_the_plan_caution_is_in_plain_words_with_the_plans_own_account_folded(own):
+    """Owner, 2026-11-29 (stop 4, fix 3): the caution a newcomer can follow, chosen by code from plan_after_data; the
+    plan's own account stays in the folded part. The numbers agree with the locked plan's own text."""
+    from hypocurate import profiles as P
+    from hypocurate.offline import plan as PL
+    from hypocurate.projects import steps as ps
+    words = ps.AFTER_DATA_WORDS["spall_strength_v2_1"]
+    assert words == ("This plan was written after the reader's results on 14 of the 30 papers were known, and before "
+                     "the other 16 were read. So this test is not blind.")
+    plan = PL.load("spall_strength_v2_1", P.load("spall_strength_v2_1"))
+    account = plan["drafted"]["written_after"]
+    assert "14 development and diagnosed papers" in account and "before any held-out paper was read" in account
+    raw = (PL.PLANS / "spall_strength_v2_1.json").read_text() if hasattr(PL, "PLANS") else json.dumps(plan)
+    assert "The 16 held-out papers" in raw and "all 30 papers" in raw
+    engine, url = own
+    load(engine, stored())
+    page = signed_in(engine, url).get("/projects/spall-test/plan").text
+    caution = plain(page[page.index('class="caution"'):][:page[page.index('class="caution"'):].index("</p>")])
+    assert words in caution.replace("&#39;", "'") and "development round" not in caution and "held-out" not in caution
+    assert "<summary>How the plan came to be written</summary>" in page and account in plain(page).replace("&#39;", "'")
+    assert ps.after_data_words(None) == ps.AFTER_DATA_GENERAL

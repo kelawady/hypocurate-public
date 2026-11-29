@@ -213,3 +213,12 @@ table.records a.value { color: var(--fg); text-decoration: underline dotted; }
 .list.counts td.num, .list.counts th.num { text-align: right; } .list.counts tr.total td { font-weight: 600; }
 .claim-text { font-size: 1.125rem; }
 .list.plan-rules td:first-child { width: 14rem; font-weight: 500; vertical-align: top; }
+
+/* Back at the left, Next at the right (restored; owner, 2026-11-29). */
+.step-nav { display: flex; justify-content: space-between; margin: 2rem 0 1rem; font-weight: 600; }
+/* The re-run's result, beside the button (owner, 2026-11-29): a match and a difference look different. */
+.rerun-result { margin: .75rem 0; padding: .6rem .9rem; border-radius: 6px; border: 2px solid; }
+.rerun-result.match { border-color: var(--good); background: #eef8f0; }
+.rerun-result.differs { border-color: var(--bad); background: #fbeeee; }
+.rerun-result .rerun-head { font-weight: 600; margin: 0 0 .4rem; }
+.rerun-form button[disabled] { opacity: .7; cursor: progress; }

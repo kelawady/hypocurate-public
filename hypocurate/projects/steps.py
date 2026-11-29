@@ -100,6 +100,20 @@ def spall_plan_rows(plan: Mapping) -> list[dict]:
     return [{"part": a, "setting": b} for a, b in rows]
 
 
+# The Plan step's caution when a plan was written after some data were seen (owner, 2026-11-29: plain words a newcomer
+# can follow; the plan's own account stays in the folded detail). Shown only when the project's plan_after_data is
+# true; a plan not listed here gets the general sentence.
+AFTER_DATA_WORDS = {
+    "spall_strength_v2_1": ("This plan was written after the reader's results on 14 of the 30 papers were known, and "
+                            "before the other 16 were read. So this test is not blind."),
+}
+AFTER_DATA_GENERAL = "This plan was written after some of the data had been seen. So this test is not blind."
+
+
+def after_data_words(plan_key: str | None) -> str:
+    return AFTER_DATA_WORDS.get(plan_key or "", AFTER_DATA_GENERAL)
+
+
 def spall_sets(plan: Mapping) -> list[dict]:
     return [{"name": _field(s["name"]), "description": s["description"]} for s in plan.get("sensitivity") or []]
 

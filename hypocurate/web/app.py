@@ -216,7 +216,8 @@ def create_app(
         except pv.NoSuchProject as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
         pr.rerun(engine, p, by=name)
-        return RedirectResponse(f"/projects/{slug}/result#rerun", status_code=303)
+        request.session["rerun_finished"] = slug          # the next Result page says "Re-run finished" (owner)
+        return RedirectResponse(f"/projects/{slug}/result#rerun-result", status_code=303)
 
     @app.get("/projects/{slug}/export/records.csv")
     def project_records_csv(request: Request, slug: str):
@@ -258,6 +259,7 @@ def create_app(
         if step == "result":
             from hypocurate.projects import results as pr
             extra["res"] = pr.result_screen(engine, p)
+            extra["rerun_finished"] = request.session.pop("rerun_finished", None) == slug
         if step == "records":
             from hypocurate.projects import records as rc
             if p["run"] is not None:
@@ -281,6 +283,7 @@ def create_app(
                 plan = PL.load(p["plan_key"], P.load(p["profile"]))
                 extra["plan"] = {"rows": ps.spall_plan_rows(plan), "sets": ps.spall_sets(plan),
                                  "written_after": (plan.get("drafted") or {}).get("written_after"),
+                                 "after_data_words": ps.after_data_words(p["plan_key"]),
                                  "record_rules": plan.get("record_rules") or {}}
         back, forward = pv.neighbours(step)
         return page(request, "project_step.html", {

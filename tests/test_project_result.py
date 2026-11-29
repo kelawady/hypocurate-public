@@ -128,7 +128,48 @@ def test_the_re_run_button_stores_a_re_run_and_says_what_differs(own):
         kinds = conn.execute(text("SELECT kind, matches_stored FROM project_result ORDER BY id")).all()
     assert [k.kind for k in kinds] == ["stored", "re_run"] and kinds[1].matches_stored is False
     shown = plain(c.get("/projects/spall-test/result").text)
-    assert "differs from the stored result:" in shown
+    # owner, 2026-11-29 (stop 4): the newest re-run is a box beside the button, saying what differs
+    assert "Re-run finished: differs from the stored result." in shown and "What differs: " in shown
+
+
+def test_the_re_run_result_box_sits_under_the_button_side_by_side_and_earlier_ones_are_folded(own):
+    """Owner, 2026-11-29 (stop 4, fix 1): after a re-run the page opens at a result box directly under the button,
+    "Re-run finished", with the stored and re-run slope, uncertainty and records side by side, styled for a match or
+    a difference; the button says it is working and cannot be clicked twice; earlier re-runs are folded, newest first."""
+    import re as re_
+    from test_web_runs import token
+    engine, url = own
+    load(engine, stored())
+    c = signed_in(engine, url)
+    for _ in range(3):
+        r = c.post("/projects/spall-test/rerun", data={"csrf_token": token(c)})
+        assert r.status_code == 303 and r.headers["location"] == "/projects/spall-test/result#rerun-result"
+    page = c.get("/projects/spall-test/result").text
+    box = page[page.index('id="rerun-result"') - 60:]
+    box = box[:box.index("</div>")]
+    assert 'class="rerun-result differs"' in box and "Re-run finished" in box
+    assert page.index("Re-run the test</button>") < page.index('id="rerun-result"')      # directly under the button
+    cells = re_.findall(r"<td>([^<]*)</td>", box)
+    assert cells[:3] == ["Slope", "-0.037", cells[2]] and cells[3] == "Uncertainty (one standard error)"
+    assert cells[6] == "Records" and cells[7] == "178"
+    assert 'data-working="Re-running… (a few seconds)"' in page and 'class="rerun-form"' in page
+    assert '<script src="/static/rerun.js" defer></script>' in page
+    assert "Earlier re-runs: 2" in plain(page)
+    # the flag is shown once: a later visit says "Latest re-run", not "Re-run finished"
+    again = plain(c.get("/projects/spall-test/result").text)
+    assert "Latest re-run, " in again and "Re-run finished" not in again
+
+
+def test_the_re_run_script_disables_the_button_while_it_works():
+    from pathlib import Path
+    js = (Path(__file__).resolve().parent.parent / "hypocurate/web/static/rerun.js").read_text()
+    assert "button.disabled = true" in js and "data-working" in js and "event.preventDefault()" in js
+
+
+def test_back_is_at_the_left_and_next_at_the_right():
+    """Owner, 2026-11-29 (stop 4, fix 2): restored after step 7's style change removed it."""
+    css = REPO_STYLE.read_text()
+    assert re.search(r"\.step-nav\s*\{[^}]*display:\s*flex[^}]*justify-content:\s*space-between", css)
 
 
 REPO_STYLE = __import__("pathlib").Path(__file__).resolve().parent.parent / "hypocurate/web/static/style.css"
