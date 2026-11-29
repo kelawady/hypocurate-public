@@ -207,9 +207,27 @@ Dropped since version 1:
 
 Still owed:
 
-1. **Which reader goes on the site:** version 2 as frozen, or a version 3 with some known weaknesses fixed first.
-2. **The tags on the Records screen:** how version 2's 18 labels map onto C (calculated), F (from figure) and
+1. **Which reader goes on the site. Decided (owner, 2026-11-29): version 2 as frozen; no version 3 now.** Two
+   conditions:
+   - **Each known weakness (Stage B items 21 to 26) is named in plain words on the screen where it shows, chosen by
+     code from the value's stored labels and fields, not written by hand.** What the stored values allow:
+
+     | Item | Weakness | Can code choose it from the stored value? |
+     |---|---|---|
+     | 22 | The "steepest" slope is a middle-60% fit | **Yes**, from the stored location text "pixel measurement, steepest" |
+     | 23 | A bulk speed printed in km/s left unconverted | **Yes**, from the labels "unit unverified" and "outside plausible range" |
+     | 24 | A strain rate derived from a trace is an estimate | **Yes**, from the stored formula `strain_rate_from_unloading` (all 143 such values) |
+     | 25 | Figure points not matched to their shots | **Partly.** An unmatched point carries "possible duplicate". A point matched to the wrong panel or inset (Paper 3 Fig. 6, Paper 18 Fig. 4c, Paper 8's inset) carries nothing that marks it |
+     | 21 | A compressive or model strain rate taken as the strain rate | **No.** Version 2 stores no label for the kind of rate; the classification exists only in the post-hoc analysis |
+     | 26 | The profile loader's two loose checks | **Not shown on any screen:** no value carries it |
+
+     How to show items 21 and 25 is a decision still owed (decision 2b).
+   - **A strain rate derived from a velocity trace is shown as an estimate wherever it appears:** Records, the side
+     panel, the re-read comparison and the CSV export. This is display wording only, chosen from the stored formula.
+     No stored value and no frozen code changes.
+2. **The tags on the Records screen** (asked 2026-11-29): how version 2's 18 labels map onto C (calculated), F (from figure) and
    ! (needs review), including assumed and reference values.
+2b. **Showing weaknesses 21 and 25,** which no stored label marks (see decision 1).
 3. **Keeping uploads:** who sees them and for how long (section 3's proposal).
 4. **The per-paper limit:** $2, or $3 until the first rehearsal reads measure a fresh read (section 7).
 5. **The caps and the register:** how Render-set values sit with rule 11's history (section 7).
