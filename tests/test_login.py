@@ -19,6 +19,9 @@ PASSWORD = "test-password-not-a-secret"
 NAME = "Test Person"
 SECRET = "s" * 40
 UNREACHABLE_DB = "postgresql://nobody:planted-pw-7319@127.0.0.1:1/none"
+# A page that needs sign-in and reads no database. Home did until Stage B merge 1 (owner, 2026-11-29), when it began
+# listing the example projects from the database; these tests check sign-in and sessions, not Home.
+SIGNED_IN_PAGE = "/assumptions"
 # Paths that only look like the public ones (review finding 3).
 LOOKALIKES = ["/loginx", "/login-admin", "/login/admin", "/healthz", "/health-private",
               "/health/export", "/staticx", "/static"]
@@ -96,7 +99,7 @@ def test_wrong_password_is_refused_and_gives_no_session():
     r = sign_in(c, "wrong-password")
     assert r.status_code == 401
     assert SESSION_COOKIE not in r.cookies
-    assert c.get("/").status_code == 303
+    assert c.get(SIGNED_IN_PAGE).status_code == 303
 
 
 def test_empty_password_is_refused():
@@ -108,7 +111,7 @@ def test_right_password_gives_a_session():
     c = client()
     r = sign_in(c)
     assert r.status_code == 303 and r.headers["location"] == "/"
-    assert c.get("/").status_code == 200
+    assert c.get(SIGNED_IN_PAGE).status_code == 200
 
 
 def test_logout_ends_the_session():
@@ -116,7 +119,7 @@ def test_logout_ends_the_session():
     sign_in(c)
     r = c.post("/logout")
     assert r.status_code == 303 and r.headers["location"] == "/login"
-    assert c.get("/").status_code == 303
+    assert c.get(SIGNED_IN_PAGE).status_code == 303
 
 
 # --- the cookie ---------------------------------------------------------------------
@@ -137,7 +140,7 @@ def test_tampered_cookie_is_rejected():
     value = c.cookies[SESSION_COOKIE]
     c.cookies.clear()
     c.cookies.set(SESSION_COOKIE, value[:-2] + ("AA" if value[-2:] != "AA" else "BB"))
-    assert c.get("/").status_code == 303
+    assert c.get(SIGNED_IN_PAGE).status_code == 303
 
 
 def test_forged_payload_with_old_signature_is_rejected():
@@ -147,7 +150,7 @@ def test_forged_payload_with_old_signature_is_rejected():
     forged = base64.b64encode(json.dumps({"signed_in": True, "role": "admin"}).encode()).decode()
     c.cookies.clear()
     c.cookies.set(SESSION_COOKIE, f"{forged}.{ts}.{sig}")
-    assert c.get("/").status_code == 303
+    assert c.get(SIGNED_IN_PAGE).status_code == 303
 
 
 def test_cookie_signed_with_another_secret_is_rejected():
@@ -155,7 +158,7 @@ def test_cookie_signed_with_another_secret_is_rejected():
     sign_in(forger)
     c = client()
     c.cookies.set(SESSION_COOKIE, forger.cookies[SESSION_COOKIE])
-    assert c.get("/").status_code == 303
+    assert c.get(SIGNED_IN_PAGE).status_code == 303
 
 
 def test_production_cookie_is_secure_httponly_lax_with_max_age():
@@ -170,7 +173,7 @@ def test_production_cookie_is_secure_httponly_lax_with_max_age():
 def test_password_is_not_in_pages():
     c = client()
     sign_in(c)
-    assert PASSWORD not in c.get("/").text
+    assert PASSWORD not in c.get(SIGNED_IN_PAGE).text
     assert PASSWORD not in c.get("/login").text
 
 
@@ -183,7 +186,7 @@ def test_rotating_the_secret_and_password_ends_existing_sessions():
     cookie = old.cookies[SESSION_COOKIE]
     rotated = client(app=make_app(password="a-new-password-after-rotation", secret="n" * 40))
     rotated.cookies.set(SESSION_COOKIE, cookie)
-    assert rotated.get("/").status_code == 303
+    assert rotated.get(SIGNED_IN_PAGE).status_code == 303
     assert sign_in(rotated, PASSWORD).status_code == 401
     assert sign_in(rotated, "a-new-password-after-rotation").status_code == 303
 
@@ -194,7 +197,7 @@ def test_changing_only_the_password_does_not_end_sessions():
     sign_in(old)
     new = client(app=make_app(password="a-new-password-after-rotation"))
     new.cookies.set(SESSION_COOKIE, old.cookies[SESSION_COOKIE])
-    assert new.get("/").status_code == 200
+    assert new.get(SIGNED_IN_PAGE).status_code == 200
 
 
 def test_session_expires_after_max_age(monkeypatch):
@@ -203,9 +206,9 @@ def test_session_expires_after_max_age(monkeypatch):
     c = client()
     sign_in(c)
     now["t"] += SESSION_MAX_AGE - 60
-    assert c.get("/").status_code == 200
+    assert c.get(SIGNED_IN_PAGE).status_code == 200
     now["t"] += 61
-    assert c.get("/").status_code == 303
+    assert c.get(SIGNED_IN_PAGE).status_code == 303
 
 
 def test_ordinary_requests_do_not_renew_the_session(monkeypatch):
@@ -217,10 +220,10 @@ def test_ordinary_requests_do_not_renew_the_session(monkeypatch):
     assert "set-cookie" in sign_in(c).headers
     for _ in range(3):
         now["t"] += SESSION_MAX_AGE // 4
-        r = c.get("/")
+        r = c.get(SIGNED_IN_PAGE)
         assert r.status_code == 200 and "set-cookie" not in r.headers
     now["t"] += SESSION_MAX_AGE // 4 + 1  # 12 hours and 1 second after sign-in
-    assert c.get("/").status_code == 303
+    assert c.get(SIGNED_IN_PAGE).status_code == 303
 
 
 def test_copied_cookie_still_works_after_logout():
@@ -232,8 +235,8 @@ def test_copied_cookie_still_works_after_logout():
     copy = client()
     copy.cookies.set(SESSION_COOKIE, original.cookies[SESSION_COOKIE])
     original.post("/logout")
-    assert original.get("/").status_code == 303
-    assert copy.get("/").status_code == 200
+    assert original.get(SIGNED_IN_PAGE).status_code == 303
+    assert copy.get(SIGNED_IN_PAGE).status_code == 200
 
 
 # --- throttling of failed logins (review finding 2) --------------------------------------
@@ -250,7 +253,7 @@ def test_correct_password_is_accepted_while_throttled():
         sign_in(c, "wrong-password")
     r = sign_in(c)
     assert r.status_code == 303
-    assert c.get("/").status_code == 200
+    assert c.get(SIGNED_IN_PAGE).status_code == 200
 
 
 def test_concurrent_wrong_attempts_respect_the_bound():
@@ -274,7 +277,7 @@ def test_concurrent_wrong_attempts_respect_the_bound():
         codes = Counter(f.result() for f in futures)
     assert codes == {401: MAX_FAILURES, 429: 50 - MAX_FAILURES}
     assert right_code == 303
-    assert right.get("/").status_code == 200
+    assert right.get(SIGNED_IN_PAGE).status_code == 200
 
 
 # --- settings -----------------------------------------------------------------------

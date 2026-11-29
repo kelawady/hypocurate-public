@@ -283,13 +283,17 @@ def test_the_queries_list_uses_short_source_names_and_the_query_page_full_ones(o
 
 
 def test_every_menu_item_is_reachable_on_a_phone(own):
-    """The phone menu wraps (no item is pushed off the screen) and lists every page, Assumptions included."""
+    """The phone menu wraps (no item is pushed off the screen) and lists every menu page. Stage B merge 1 (owner,
+    2026-11-29): the menu is Projects, Assumptions and Help; the earlier pages keep their addresses."""
     import pathlib
     engine, url = own
     page = signed_in(engine, url, NAME).get("/queries").text
     nav = re.search(r'<nav class="menu".*?</nav>', page, re.S).group(0)
-    for label in ("Home", "Queries", "New query", "Review and dispatch", "Runs", "Assumptions"):
+    for label in ("Projects", "Assumptions", "Help"):
         assert f">{label}</a>" in nav, label
+    for address in ("/queries", "/queries/new", "/review", "/runs", "/agents", "/sources"):
+        shown = signed_in(engine, url, NAME).get(address, follow_redirects=True)
+        assert shown.status_code == 200 and shown.url.path != "/login", address
     css = (pathlib.Path(query_view.__file__).resolve().parents[1] / "web" / "static" / "style.css").read_text()
     assert ".menu ul { flex-wrap: wrap; }" in css
 

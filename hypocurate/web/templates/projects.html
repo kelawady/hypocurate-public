@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% set active = "projects" %}
+{% block main_attrs %} class="wide"{% endblock %}
+{% block content %}
+<h1>Projects</h1>
+<p class="lead">{{ projects|length }} projects. A project moves through eight steps, from the claim to the export.</p>
+{% for x in projects %}
+<article class="card example">
+  <div class="card-top"><div><h3><a href="/projects/{{ x.p.slug }}">{{ x.p.title }}</a></h3>
+    <p class="muted">Claim: {{ x.p.claim }} Sources: {{ x.sources }}.</p></div>
+    {% if x.p.result.label %}<p class="result-label {{ 'yes' if x.p.result.label == 'Supported' else 'no' }}">Result: claim {{ x.p.result.label|lower }}</p>{% endif %}</div>
+</article>
+{% endfor %}
+<p class="muted small">The earlier lists stay at their addresses: <a href="/queries">queries</a>, <a href="/runs">runs</a>,
+  <a href="/review">review and dispatch</a>, <a href="/agents">agents</a>, <a href="/sources">data sources</a>.</p>
+{% endblock %}

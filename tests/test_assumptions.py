@@ -590,7 +590,9 @@ def test_the_service_does_not_start_with_an_invalid_register():
 
 
 def test_the_home_page_links_to_the_register():
-    assert 'href="/assumptions"' in signed_in().get("/").text
+    """Every signed-in page's menu links to the register (Stage B merge 1, owner 2026-11-29: the menu is Projects,
+    Assumptions and Help). Home reads the database since then, so the check is made on Help, which does not."""
+    assert 'href="/assumptions"' in signed_in().get("/help").text
 
 
 def test_the_pilot_step_is_accepted_beside_build_steps_5_to_12():

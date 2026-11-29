@@ -1,0 +1,8 @@
+{# The step bar (Stage B merge 1): eight steps, the current one marked by aria-current and a heavier style, never
+   by colour alone. A finished example's steps are all open. #}
+<ol class="stepbar" aria-label="Steps">
+{% for key, name in steps %}
+  <li><a href="/projects/{{ p.slug }}/{{ key }}{% if p.version != latest_version %}?version={{ p.version }}{% endif %}"
+         {% if key == current %} aria-current="step"{% endif %}>{{ loop.index }} {{ name }}</a></li>
+{% endfor %}
+</ol>

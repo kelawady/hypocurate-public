@@ -118,9 +118,49 @@ def create_app(
             "csrf_field": security.CSRF_FIELD, "spending": run_view.spending(engine) if spending else None},
             status_code=status_code)
 
+    def project_cards() -> list[dict]:
+        """Home's and the projects list's cards: each project's latest version, with its sources in words."""
+        from hypocurate.projects import view as pv
+        cards = []
+        for row in pv.latest(engine):
+            p = pv.project(engine, row["slug"])
+            n = len(p["papers"])
+            sources = f"the MPEA dataset and {n} papers" if p["run"] is not None else f"{n} papers"
+            cards.append({"p": p, "sources": sources})
+        return cards
+
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request):
-        return page(request, "home.html", {}, spending=False)
+        # Stage B merge 1 (owner, 2026-11-29): the two finished examples first.
+        from hypocurate.projects import view as pv
+        return page(request, "home.html", {"examples": project_cards(), "steps": pv.STEPS}, spending=False)
+
+    @app.get("/projects", response_class=HTMLResponse)
+    def projects_page(request: Request):
+        return page(request, "projects.html", {"projects": project_cards()})
+
+    @app.get("/projects/{slug}")
+    def project_start(slug: str):
+        from hypocurate.projects import view as pv
+        try:
+            p = pv.project(engine, slug)
+        except pv.NoSuchProject as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        # A finished example opens on its result; any other project on its first step.
+        return RedirectResponse(f"/projects/{slug}/{'result' if p['stored'] else 'claim'}", status_code=303)
+
+    @app.get("/projects/{slug}/{step}", response_class=HTMLResponse)
+    def project_step(request: Request, slug: str, step: str, version: int | None = Query(None)):
+        from hypocurate.projects import view as pv
+        if step not in pv.STEP_KEYS:
+            raise HTTPException(status_code=404, detail=f"no step {step}")
+        try:
+            p = pv.project(engine, slug, version)
+        except pv.NoSuchProject as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        return page(request, "project_step.html", {
+            "p": p, "step": step, "step_name": dict(pv.STEPS)[step], "steps": pv.STEPS,
+            "latest_version": max(p["versions"]), "headline": pv.headline(p, step)})
 
     @app.get("/login", response_class=HTMLResponse)
     def login_form(request: Request):

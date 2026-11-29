@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% set active = "projects" %}
+{% block title %}{{ p.title }}: {{ step_name }} · HypoCurate{% endblock %}
+{% block project_head %}
+<div class="project-head">
+  <p class="project-title">{{ p.title }}{% if p.versions|length > 1 %} <span class="muted small">version {{ p.version }}</span>{% endif %}</p>
+  {% with current = step %}{% include "_stepbar.html" %}{% endwith %}
+</div>
+{% endblock %}
+{% block main_attrs %} class="wide"{% endblock %}
+{% block content %}
+{% if p.replaced_by %}
+<p class="notice">Replaced by version {{ p.replaced_by.version }} on {{ p.replaced_by.at.strftime('%-d %B %Y') }}: {{ p.replaced_by.reason }}
+  <a href="/projects/{{ p.slug }}/{{ step }}">See the current version</a>.</p>
+{% endif %}
+<h1 class="headline">{{ headline }}</h1>
+{% set r = p.run %}
+
+{% if step == "claim" %}
+  <section><h2>Claim</h2><p>{{ p.claim }}</p>
+  {% if r %}<p class="muted">As the query was written: {{ r.claim }}</p>
+    <details><summary>The query and its runs</summary><p><a href="/queries/{{ r.query }}">Query {{ r.query }}</a> ·
+      <a href="/runs/{{ r.run }}">run {{ r.run }}</a></p></details>
+  {% else %}<p class="muted">Property: spall strength against strain rate (profile {{ p.profile }}).</p>{% endif %}
+  </section>
+
+{% elif step == "plan" %}
+  <section><h2>The plan</h2>
+  {% if r %}
+    <details open><summary>The plan's rules</summary><dl class="rows">{% for row in r.plan_rows %}<dt>{{ row.part }}</dt><dd>{{ row.setting|units }}</dd>{% endfor %}</dl></details>
+  {% else %}
+    <p>Locked plan {{ p.plan_key }} (fingerprint <span class="mono">{{ p.plan_sha256[:12] }}…</span>).</p>
+    {% if p.plan_after_data %}<p class="caution">This plan was written after the results of a first round on 14 of the 30 papers were known.</p>{% endif %}
+  {% endif %}
+  </section>
+
+{% elif step in ("papers", "reading") %}
+  {% if r %}<p class="caution">These papers were read in October 2026 by the Sprint 2 pilot's extractor. They cannot be
+    re-read here: grain size has no reader version 2 profile.</p>{% endif %}
+  <section><h2>{{ "Papers in this project" if step == "papers" else "Readings" }}</h2>
+  <table class="list"><thead><tr><th>Paper</th><th>Material</th><th>Pages</th>
+    {% if step == "papers" %}<th>Values found</th><th>Status</th>{% else %}<th>Read</th><th>Cost</th>{% endif %}</tr></thead><tbody>
+  {% for x in p.papers %}<tr><td>{{ x.label }}</td><td>{{ x.material or "—" }}</td><td>{{ x.pages or "—" }}</td>
+    {% if step == "papers" %}<td>{{ x.values_found if x.read_at else "—" }}</td><td>{{ "Read" if x.read_at else ("Read by the pilot" if r else "Not read") }}</td>
+    {% else %}<td>{{ x.read_at.strftime('%-d %b %Y') if x.read_at else "—" }}</td><td>{{ "$%.2f"|format(x.cost_usd) if x.cost_usd is not none else "—" }}</td>{% endif %}</tr>{% endfor %}
+  </tbody></table></section>
+
+{% elif step == "records" %}
+  <section><h2>Records</h2>
+  {% if r %}<p>Every record of the run, with its source and the plan's decision: <a href="/runs/{{ r.run }}/records.csv">records (CSV)</a> ·
+      <a href="/runs/{{ r.run }}">the run page</a>.</p>
+  {% else %}<table class="list"><thead><tr><th>Paper</th><th>Records</th><th>Values</th></tr></thead><tbody>
+    {% for x in p.papers %}<tr><td>{{ x.label }}</td><td>{{ x.records }}</td><td>{{ x.values_found }}</td></tr>{% endfor %}</tbody></table>
+    <p class="muted small">The full Records screen, with each value's source, comes in a later step of this work.</p>{% endif %}
+  </section>
+
+{% elif step == "dataset" %}
+  <section><h2>The frozen dataset</h2>
+  <p>Dataset fingerprint <span class="mono">{{ p.stored.dataset_sha256[:12] }}…</span>: {{ p.result.records }} records entered the test.</p>
+  {% if not r %}<details><summary>Records left out, with the reason</summary><dl class="rows">
+    {% for reason, n in p.stored.numbers.primary.reasons.items() %}<dt>{{ reason|replace("_", " ") }}</dt><dd>{{ n }}</dd>{% endfor %}</dl></details>
+  {% else %}<details><summary>The run's evidence and checkpoints</summary><p><a href="/runs/{{ r.run }}">The run page</a> holds the records used and left out, with reasons.</p></details>{% endif %}
+  </section>
+
+{% elif step == "result" %}
+  {% set x = p.result %}
+  <section class="verdict-card {{ 'yes' if x.label == 'Supported' else 'no' }}"><p class="muted">Claim: {{ p.claim }}</p>
+    <p class="verdict-word">{{ x.label or "No verdict" }}</p><p>{{ x.verdict }}.</p></section>
+  <div class="numbers">
+    <div class="number"><span class="muted">Slope</span><strong>{{ "%.3f"|format(x.k) if x.k is not none and x.k|abs < 10 else ("%.1f"|format(x.k) if x.k is not none else "—") }} ± {{ "%.3f"|format(x.se) if x.se is not none and x.k|abs < 10 else ("%.1f"|format(x.se) if x.se is not none else "—") }}</strong></div>
+    <div class="number"><span class="muted">Records used</span><strong>{{ x.records }}</strong><span class="muted">after the plan's rules</span></div>
+    <div class="number"><span class="muted">{{ x.materials_word|capitalize }}</span><strong>{{ x.materials }}</strong><span class="muted">in {{ x.groups }} {{ x.groups_word }}</span></div>
+  </div>
+  <p class="muted small">The full Result screen (the plot, the cautions, the comparison without the plan and "Re-run the test")
+    comes in the next step of this work.{% if r %} Until then: <a href="/runs/{{ r.run }}">the run page</a>.{% endif %}</p>
+
+{% elif step == "export" %}
+  <section><h2>Export</h2>
+  {% if r %}<p><a href="/runs/{{ r.run }}/records.csv">Records (CSV)</a> · <a href="/runs/{{ r.run }}/workbook">Workbook</a></p>
+  {% else %}<p class="muted">The spall example's export comes in a later step of this work.</p>{% endif %}
+  </section>
+{% endif %}
+{% endblock %}
