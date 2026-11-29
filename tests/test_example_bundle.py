@@ -170,3 +170,34 @@ def test_the_stored_records_csv_equals_a_fresh_build_and_a_change_is_found(db):
         conn.execute(text("ALTER TABLE reader_record DISABLE TRIGGER hc_reader_record_append_only"))
         conn.execute(text("UPDATE reader_record SET label = 'changed'"))
     assert [r["equal"] for r in B.check_stored_files(db)] == [False]
+
+
+def test_the_examples_commands_ask_for_the_database_address_at_a_hidden_prompt(migrated_database, monkeypatch, capsys):
+    """Owner, 2026-11-29 (the live load): with DATABASE_URL not set, `hypocurate examples ...` asks for the address with
+    getpass (nothing echoed) and keeps it out of the environment; with DATABASE_URL set, it does not ask."""
+    import getpass
+    import os
+    from hypocurate import cli
+    asked = []
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setattr(getpass, "getpass", lambda prompt="": asked.append(prompt) or migrated_database)
+    assert cli.main(["examples", "check-files"]) == 1          # an empty database: no stored files, so not all equal
+    assert asked == [cli.DATABASE_PROMPT] and "DATABASE_URL" not in os.environ
+    out = capsys.readouterr()
+    assert migrated_database not in out.out + out.err
+    monkeypatch.setenv("DATABASE_URL", migrated_database)
+    asked.clear()
+    cli.main(["examples", "check-files"])
+    assert asked == []
+
+
+def test_an_unreachable_database_is_one_plain_message_without_the_password(monkeypatch, capsys):
+    """What the owner sees if Render does not allow the address the load runs from: one line, nothing written, and
+    the address's password never printed."""
+    from hypocurate import cli
+    monkeypatch.setenv("DATABASE_URL", "postgresql://someone:planted-secret-4471@127.0.0.1:1/none")
+    assert cli.main(["examples", "check-files"]) == 2
+    out = capsys.readouterr()
+    text_ = out.out + out.err
+    assert text_.startswith("could not reach the database, nothing written: ") and "planted-secret-4471" not in text_
+    assert "Traceback" not in text_

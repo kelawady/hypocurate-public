@@ -7,10 +7,22 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 
 from hypocurate.config import load_settings
 from hypocurate.db.engine import database_reachable, make_engine
+
+
+DATABASE_PROMPT = "Database address (hidden; it is not shown, stored or kept in the history): "
+
+
+def ask_database_address() -> str:
+    """Owner, 2026-11-29: the live load and its check ask for the database address at a hidden prompt when DATABASE_URL
+    is not set for them, so the address (which holds the password) is never in a command, a file or the history. It is
+    passed to this command's settings only, not put in the environment."""
+    import getpass
+    return getpass.getpass(DATABASE_PROMPT).strip()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -84,7 +96,10 @@ def main(argv: list[str] | None = None) -> int:
     add_examples(sub)
     args = parser.parse_args(argv)
 
-    settings = load_settings(web=False)
+    environ = None
+    if args.command == "examples" and not os.environ.get("DATABASE_URL"):
+        environ = {**os.environ, "DATABASE_URL": ask_database_address()}
+    settings = load_settings(web=False, environ=environ)
     if args.command == "version":
         print(settings.version)
         return 0

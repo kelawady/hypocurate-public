@@ -21,6 +21,18 @@ def add_parser(sub) -> None:
 
 
 def command(args, engine: Engine) -> int:
+    """Runs an examples command. A database that cannot be reached (Render refuses an address it does not allow) is
+    one plain message: nothing was written."""
+    from sqlalchemy.exc import OperationalError
+    try:
+        return _command(args, engine)
+    except OperationalError as e:
+        first = str(e.orig if getattr(e, "orig", None) is not None else e).strip().splitlines()[0]
+        print(f"could not reach the database, nothing written: {first}")
+        return 2
+
+
+def _command(args, engine: Engine) -> int:
     from hypocurate.projects.bundle import BundleRefused, check_stored_files, load
 
     if args.examples_command == "check-files":
