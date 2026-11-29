@@ -95,3 +95,9 @@ Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
     `AdminShutdown` ("terminating connection due to administrator command") tracebacks: 12 and 8 in two local runs of
     the merge's suite, 1 on GitHub (run 46196987512). Not failures. Find which test module leaves pooled connections
     open at shutdown and dispose of them (`engine.dispose()`).
+    **Still open after Stage B merge 1** (owner, 2026-11-29). What merge 1 learned: the tracebacks come from
+    connections still checked out when the suite ends, and disposing of engines does not close those (a dispose
+    closes only connections back in the pool). Merge 1 added two changes, kept by the owner's decision: the command
+    line disposes of its engine when a command ends (`hypocurate/cli.py`), and `tests/conftest.py` tracks the engines
+    tests create and disposes of them when a test database is dropped. The final suite on b09c2d4 still printed 12.
+    The next step is to find the tests that leave a connection checked out (not closed or not returned) at the end.
