@@ -28,6 +28,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from sqlalchemy import Engine
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
 from hypocurate import assumptions
@@ -47,8 +48,14 @@ PUBLIC_PATHS = frozenset({"/login", "/health"})  # exact matches only
 # reads. tests/test_web_open_pages.py walks every route of the app and checks that no other address is open.
 OPEN_READ_METHODS = frozenset({"GET", "HEAD"})
 OPEN_READ_PATHS = frozenset({"/", "/projects", "/help", "/assumptions"})
-OPEN_PROJECT_PATH = re.compile(r"^/projects/[a-z0-9-]+(?:/(?:claim|plan|papers|reading|records|dataset|result|export)"
-                               r"|/export/records\.csv)?$")
+OPEN_PROJECT_PATH = re.compile(r"^/projects/(?P<slug>[a-z0-9-]+)(?:/(?:claim|plan|papers|reading|records|dataset|"
+                               r"result|export)|/export/records\.csv)?$")
+# Owner, 2026-11-29 (the change required with the approval of stop 3): the open rule depends on the project, not only
+# on the address. Without signing in, a project's pages and CSV open only when every version of the slug is of one of
+# these kinds; any other kind, and a slug that does not exist, send the visitor to sign in, the same answer for both,
+# so it does not reveal which projects exist. Home and the projects list show only these kinds without signing in.
+# Merge 2's uploaded papers are another kind, and so are signed-in only.
+OPEN_PROJECT_KINDS = frozenset({"example"})
 STATIC_PREFIX = "/static/"
 # What the run page says after an action: fixed words, chosen by a fixed key (never text from the address).
 DONE = {"confirmed": "Confirmed under your name. The run waits for a worker to take it up; this page updates by itself.",
@@ -102,10 +109,15 @@ def create_app(
     @app.middleware("http")
     async def require_login(request: Request, call_next):
         path = request.url.path
-        public = path in PUBLIC_PATHS or path.startswith(STATIC_PREFIX) or (
-            request.method in OPEN_READ_METHODS and (path in OPEN_READ_PATHS or OPEN_PROJECT_PATH.match(path) is not None))
-        if not public and not request.session.get("signed_in"):
-            return RedirectResponse("/login", status_code=303)
+        if not request.session.get("signed_in"):
+            project_path = OPEN_PROJECT_PATH.match(path) if request.method in OPEN_READ_METHODS else None
+            public = path in PUBLIC_PATHS or path.startswith(STATIC_PREFIX) or (
+                request.method in OPEN_READ_METHODS and path in OPEN_READ_PATHS)
+            if not public and project_path is not None:
+                from hypocurate.projects import view as pv
+                public = await run_in_threadpool(pv.open_to_all, engine, project_path["slug"], OPEN_PROJECT_KINDS)
+            if not public:
+                return RedirectResponse("/login", status_code=303)
         return await call_next(request)
 
     # Added after require_login so that it runs first and the session is available.
@@ -130,11 +142,15 @@ def create_app(
             "spending": run_view.spending(engine) if spending and request.session.get("signed_in") else None},
             status_code=status_code)
 
-    def project_cards() -> list[dict]:
-        """Home's and the projects list's cards: each project's latest version, with its sources in words."""
+    def project_cards(request: Request) -> list[dict]:
+        """Home's and the projects list's cards: each project's latest version, with its sources in words. Without
+        signing in, only the projects whose every version is of an open kind (OPEN_PROJECT_KINDS)."""
         from hypocurate.projects import view as pv
         cards = []
-        for row in pv.latest(engine):
+        rows = pv.latest(engine)
+        if not request.session.get("signed_in"):
+            rows = [r for r in rows if set(r["kinds"]) <= OPEN_PROJECT_KINDS]
+        for row in rows:
             p = pv.project(engine, row["slug"])
             n = len(p["papers"])
             sources = f"the MPEA dataset and {n} papers" if p["run"] is not None else f"{n} papers"
@@ -145,11 +161,11 @@ def create_app(
     def home(request: Request):
         # Stage B merge 1 (owner, 2026-11-29): the two finished examples first.
         from hypocurate.projects import view as pv
-        return page(request, "home.html", {"examples": project_cards(), "steps": pv.STEPS}, spending=False)
+        return page(request, "home.html", {"examples": project_cards(request), "steps": pv.STEPS}, spending=False)
 
     @app.get("/projects", response_class=HTMLResponse)
     def projects_page(request: Request):
-        return page(request, "projects.html", {"projects": project_cards()})
+        return page(request, "projects.html", {"projects": project_cards(request)})
 
     @app.get("/projects/{slug}")
     def project_start(slug: str):

@@ -1,6 +1,6 @@
 # Stage B, merge 1, step 9: reading the examples without signing in (stop 3)
 
-Version 1, 2026-11-29. Branch `stage-b-estimate`, commit aa580a9 (not pushed). For the owner's approval and a
+Version 2, 2026-11-29 (version 1 was commit aa580a9; section 8 is new). Branch `stage-b-estimate`, not pushed. For the owner's approval and a
 second-model review: this is a change to a safeguard (who can reach which page).
 
 ## 1. What the owner decided
@@ -96,3 +96,37 @@ run. I have left them closed. Opening them is a small change if you want it.
 ## 7. Still to do in merge 1
 
 The register entry for the open pages goes in with step 10's register entries, in the same merge (rule 11).
+
+## 8. Change required with the owner's approval (version 2)
+
+The owner approved step 9 (option A), including the four changed tests in section 4, with one change before the merge.
+In version 1 the open rule matched the address pattern for any slug. In merge 2 an uploaded paper becomes a project, and
+uploads are for signed-in visitors only, so the rule now depends on the project, not only on the address.
+
+- **The rule.** Without sign-in, a project's pages and CSV open only when every version of its slug is of a kind in
+  `OPEN_PROJECT_KINDS` (`hypocurate/web/app.py`), which holds only `example`. The middleware asks the database
+  (`hypocurate.projects.view.open_to_all`) only for a visitor not signed in, and only for an address that matches the
+  pattern. One version of another kind closes the whole slug, earlier versions included.
+- **Same answer for missing and closed.** A slug that does not exist and a slug that needs sign-in both send the
+  visitor to sign in, with the same status, location, headers and body, so the answer does not show which projects
+  exist. Signed in, a missing slug still answers "not found", as before.
+- **The lists.** Without sign-in, Home and the projects list show only projects whose every version is an example.
+  Signed in, they show every project.
+
+**Tests (16 more, in `tests/test_web_open_pages.py`).** Each test's own database does what merge 2 will: the kind
+rule is removed and one loaded project is changed to the kind `uploaded`.
+- Every one of that project's ten addresses (the project, its eight steps and its CSV) sends a visitor who has not
+  signed in to sign in, with GET and with HEAD. Signed in, each one reads as before, so the kind alone turns the
+  visitor away.
+- An example beside it stays open at all ten addresses.
+- A missing slug and the uploaded project answer identically, at the project, a step and the CSV.
+- Neither Home nor the projects list shows the uploaded project without sign-in. Signed in, the projects list does.
+- A slug whose first version is uploaded and whose second is an example is closed at every address, including
+  `?version=2`, and absent from both lists.
+
+**Mutation checks:**
+- If every kind opens, 14 tests fail.
+- If a missing slug opens, 3 tests fail (it answers "not found", not sign-in).
+- If the lists are not filtered, 3 tests fail.
+
+The register entry for the open pages names `OPEN_PROJECT_KINDS` too (step 10, same merge).

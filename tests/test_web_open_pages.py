@@ -109,3 +109,82 @@ def test_the_open_project_pattern_matches_only_the_steps_and_the_csv():
     for bad in ("/projects/a/rerun", "/projects/a/export/workbook", "/projects/a/records/x", "/projects/A/result",
                 "/projects/a/result/", "/projects/a/export/records.csv/x", "/projects/../runs", "/projects/a%2Fb/result"):
         assert not m(bad), bad
+
+
+# --- the open rule depends on the project's kind (owner, 2026-11-29, required with the approval of stop 3) ----------
+
+UPLOAD = "upload-test"
+NOT_THERE = "no-such-project"
+
+
+def addresses(slug: str) -> list[str]:
+    return [f"/projects/{slug}", f"/projects/{slug}/export/records.csv"] + [f"/projects/{slug}/{s}" for s in STEPS]
+
+
+def make_kind(engine, slug: str, kind: str, version: int | None = None) -> None:
+    """Merge 2 adds kinds other than 'example' (the uploaded paper). Done here first, in this test's own database:
+    the kind rule is removed and the append-only trigger lifted for this one change of an already loaded project."""
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE project DROP CONSTRAINT IF EXISTS ck_project_kind"))
+        conn.execute(text("ALTER TABLE project DISABLE TRIGGER hc_project_append_only"))
+        conn.execute(text("UPDATE project SET kind = :k WHERE slug = :s AND (CAST(:v AS int) IS NULL OR version = :v)"),
+                     dict(k=kind, s=slug, v=version))
+        conn.execute(text("ALTER TABLE project ENABLE TRIGGER hc_project_append_only"))
+
+
+@pytest.fixture
+def with_upload(own):
+    engine, url = own
+    load(engine, stored(), {**stored(), "slug": UPLOAD})
+    make_kind(engine, UPLOAD, "uploaded")
+    return engine, url
+
+
+@pytest.mark.parametrize("path", addresses(UPLOAD))
+def test_a_project_that_is_not_an_example_needs_sign_in_at_every_address(with_upload, path):
+    engine, url = with_upload
+    resp = make_client(engine, url).get(path)
+    assert resp.status_code == 303 and resp.headers["location"] == "/login"
+    assert make_client(engine, url).head(path).status_code == 303
+    # signed in, the same address is read as before: the visitor is turned away by the project's kind alone
+    assert signed_in(engine, url).get(path, follow_redirects=True).status_code == 200
+
+
+def test_an_example_stays_open_beside_a_project_that_is_not_one(with_upload):
+    engine, url = with_upload
+    c = make_client(engine, url)
+    for path in addresses(SLUG):
+        assert c.get(path, follow_redirects=True).status_code == 200, path
+
+
+@pytest.mark.parametrize("step", ["", "/records", "/export/records.csv"])
+def test_a_slug_that_does_not_exist_answers_exactly_like_one_that_needs_sign_in(with_upload, step):
+    engine, url = with_upload
+    c = make_client(engine, url)
+    hidden, missing = c.get(f"/projects/{UPLOAD}{step}"), c.get(f"/projects/{NOT_THERE}{step}")
+    assert (hidden.status_code, hidden.headers.get("location"), hidden.content) == \
+           (missing.status_code, missing.headers.get("location"), missing.content)
+    assert {k for k in hidden.headers if k != "date"} == {k for k in missing.headers if k != "date"}
+    assert hidden.status_code == 303 and hidden.headers["location"] == "/login"
+
+
+@pytest.mark.parametrize("where", ["/", "/projects"])
+def test_home_and_the_projects_list_show_only_examples_without_signing_in(with_upload, where):
+    engine, url = with_upload
+    page = make_client(engine, url).get(where).text
+    assert f"/projects/{SLUG}" in page and UPLOAD not in page
+    assert UPLOAD in signed_in(engine, url).get("/projects").text      # signed in, every project is listed
+
+
+def test_a_project_with_any_version_that_is_not_an_example_is_closed(own):
+    """A slug opens only when every one of its versions is an example: a later version of another kind closes the
+    earlier ones too, and an earlier one of another kind closes the latest."""
+    engine, url = own
+    load(engine, stored(), {**stored(), "slug": "mixed-test"})
+    load(engine, {**stored(), "slug": "mixed-test", "version": 2, "replace_reason": "corrected load"})
+    make_kind(engine, "mixed-test", "uploaded", version=1)
+    c = make_client(engine, url)
+    for path in addresses("mixed-test") + ["/projects/mixed-test/result?version=2"]:
+        assert c.get(path).headers.get("location") == "/login", path
+    assert "mixed-test" not in c.get("/projects").text and "mixed-test" not in c.get("/").text
+    assert "mixed-test" in signed_in(engine, url).get("/projects").text

@@ -36,11 +36,20 @@ def _verdict_label(verdict: str | None) -> str | None:
 def latest(engine: Engine) -> list[dict]:
     """The latest version of every project, examples in Home's order."""
     with engine.connect() as c:
-        rows = c.execute(text(
-            "SELECT DISTINCT ON (slug) id, slug, version, title, claim, profile, run_id, plan_key, plan_after_data "
-            "FROM project ORDER BY slug, version DESC")).mappings().all()
+        rows = (c.execute(text(
+            "SELECT DISTINCT ON (slug) id, slug, version, title, claim, profile, run_id, plan_key, plan_after_data, "
+            "array_agg(kind) OVER (PARTITION BY slug) AS kinds FROM project ORDER BY slug, version DESC"))
+            .mappings().all())
     order = {s: i for i, s in enumerate(EXAMPLE_ORDER)}
     return sorted((dict(r) for r in rows), key=lambda r: (order.get(r["slug"], len(order)), r["slug"]))
+
+
+def open_to_all(engine: Engine, slug: str, kinds: frozenset[str]) -> bool:
+    """True only when the slug exists and every one of its versions is of one of `kinds` (the web app's open rule,
+    OPEN_PROJECT_KINDS). A slug that does not exist is not open: the same answer as one that needs sign-in."""
+    with engine.connect() as c:
+        found = c.execute(text("SELECT array_agg(DISTINCT kind) FROM project WHERE slug = :s"), dict(s=slug)).scalar()
+    return bool(found) and set(found) <= kinds
 
 
 def project(engine: Engine, slug: str, version: int | None = None) -> dict:
