@@ -454,3 +454,129 @@ def pv_id(engine, slug, version=1):
     with engine.connect() as conn:
         return conn.execute(text("SELECT id FROM project WHERE slug = :s AND version = :v"),
                             dict(s=slug, v=version)).scalar_one()
+
+
+# --- finding 4: open pages change nothing, at every address, parameter and method ---------------------------------
+
+# Every query parameter the open handlers read (hypocurate/web/app.py): the register's `review`, Help's `q`, and a
+# project step's `version`, `paper`, `value` and `duplicates`. Each is exercised below with a good and a bad value.
+OPEN_PARAMETERS = {"/assumptions": ["review"], "/help": ["q"], "/projects/{slug}/{step}": ["version", "paper", "value",
+                                                                                         "duplicates"]}
+
+
+def read_only_engine(url):
+    """An engine whose every transaction is read-only: the database refuses any write an open page might make."""
+    from sqlalchemy import event
+    from hypocurate.db.engine import make_engine
+    e = make_engine(url)
+
+    @event.listens_for(e, "connect")
+    def _read_only(dbapi_connection, _record):
+        with dbapi_connection.cursor() as cur:
+            cur.execute("SET default_transaction_read_only = on")
+        dbapi_connection.commit()
+    return e
+
+
+@pytest.fixture
+def nothing_may_be_called(monkeypatch):
+    """The model, billing and job clients replaced by ones that fail the test if an open page calls them."""
+    import litellm
+    from hypocurate.pipeline import orchestrator, queries
+    from hypocurate.pipeline.agents import spend
+    from hypocurate.projects import results
+    called = []
+    def fail(name):
+        def _f(*a, **k):
+            called.append(name)
+            raise AssertionError(f"an open page called {name}")
+        return _f
+    for mod, name in ((litellm, "completion"), (litellm, "acompletion"), (queries, "dispatch"),
+                      (orchestrator, "run"), (results, "rerun"), (spend, "reserve")):
+        if hasattr(mod, name):
+            monkeypatch.setattr(mod, name, fail(f"{mod.__name__}.{name}"))
+    return called
+
+
+def value_id(engine, slug=SLUG):
+    with engine.connect() as conn:
+        return conn.execute(text("SELECT v.id FROM reader_value v JOIN reader_record rr ON rr.id = v.record_id "
+                                 "JOIN reading r ON r.id = rr.reading_id JOIN project_paper pp ON pp.id = "
+                                 "r.project_paper_id JOIN project p ON p.id = pp.project_id WHERE p.slug = :s "
+                                 "AND v.used LIMIT 1"), dict(s=slug)).scalar_one()
+
+
+def test_the_read_only_engine_refuses_a_write(own):
+    engine, url = own
+    ro = read_only_engine(url)
+    try:
+        from sqlalchemy.exc import DBAPIError
+        with pytest.raises(DBAPIError, match="read-only transaction"):
+            with ro.begin() as conn:
+                conn.execute(text("CREATE TABLE should_not_exist (x int)"))
+    finally:
+        ro.dispose()
+
+
+def test_every_open_address_and_parameter_reads_with_the_database_refusing_writes(own, nothing_may_be_called):
+    engine, url = own
+    load(engine, stored())
+    vid = value_id(engine)
+    ro = read_only_engine(url)
+    try:
+        c = make_client(ro, url)
+        cases = list(OPEN) + [
+            "/assumptions?review=not_reviewed", "/assumptions?review=nonsense", "/help?q=yield", "/help?q=%3Cscript%3E",
+            f"/projects/{SLUG}/result?version=1", f"/projects/{SLUG}/result?version=99",
+            f"/projects/{SLUG}/result?version=abc", f"/projects/{SLUG}/records?paper=1",
+            f"/projects/{SLUG}/records?paper=999", f"/projects/{SLUG}/records?paper=1&value={vid}",
+            f"/projects/{SLUG}/records?paper=1&value=999999", f"/projects/{SLUG}/records?paper=1&duplicates=1",
+            f"/projects/{SLUG}/records?duplicates=abc"]
+        for path in cases:
+            resp = c.get(path)
+            assert resp.status_code in (200, 303, 404, 422), (path, resp.status_code)
+            if resp.status_code == 303:
+                assert resp.headers["location"].startswith(f"/projects/{SLUG}/"), path
+            head = c.head(path)               # FastAPI's GET routes answer HEAD 405: no body, no handler run
+            assert head.status_code in (200, 303, 404, 405, 422) and head.content == b"", (path, head.status_code)
+        assert nothing_may_be_called == []
+    finally:
+        ro.dispose()
+
+
+@pytest.mark.parametrize("method", ["OPTIONS", "PATCH", "POST", "PUT", "DELETE", "TRACE"])
+def test_every_other_method_on_an_open_example_needs_sign_in(own, method):
+    engine, url = own
+    load(engine, stored())
+    c = make_client(engine, url)
+    for path in OPEN + [p + "/" for p in OPEN if p != "/"]:
+        resp = c.request(method, path, follow_redirects=False)
+        assert resp.status_code == 303 and resp.headers["location"] == "/login", (method, path)
+
+
+def test_head_reads_an_open_example_and_trailing_slashes_need_sign_in(own):
+    engine, url = own
+    load(engine, stored())
+    c = make_client(engine, url)
+    for path in OPEN:                         # read as GET (200, or 303 to its first step) or refused (405); no body
+        resp = c.head(path, follow_redirects=False)
+        assert resp.status_code in (200, 303, 405) and resp.content == b"", path
+    for path in [p + "/" for p in OPEN if p != "/"]:
+        for method in ("GET", "HEAD"):
+            resp = c.request(method, path, follow_redirects=False)
+            assert resp.status_code == 303 and resp.headers["location"] == "/login", (method, path)
+
+
+def test_the_listed_parameters_are_every_parameter_the_open_handlers_take():
+    """A parameter added to an open handler fails here until it is listed above and exercised."""
+    import inspect
+    src = inspect.getsource(A)
+    for route, handler in (("/assumptions", "assumptions_page"), ("/help", "help_page"),
+                           ("/projects/{slug}/{step}", "project_step"), ("/", "home"), ("/projects", "projects_page"),
+                           ("/projects/{slug}", "project_start"), ("/projects/{slug}/export/records.csv",
+                                                                   "project_records_csv")):
+        m = re.search(rf"def {handler}\((.*?)\):", src, re.S)
+        args = [a.split(":")[0].strip() for a in m.group(1).split(",") if a.strip()]
+        args = [a for a in args if a not in ("request", "slug", "step")]
+        assert sorted(args) == sorted(OPEN_PARAMETERS.get(route, [])), (route, args)
+    assert "query_params" not in src.split("def project_step", 1)[1].split("@app.", 1)[0]

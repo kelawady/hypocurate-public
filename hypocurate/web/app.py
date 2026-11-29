@@ -265,6 +265,8 @@ def create_app(
             else:
                 papers = rc.spall_papers(engine, p["id"])
                 chosen = paper or (papers[0]["position"] if papers else None)
+                if paper is not None and all(x["position"] != paper for x in papers):
+                    raise HTTPException(status_code=404, detail=f"no paper {paper}")
                 extra["rec"] = {"papers": papers, "chosen": chosen, "duplicates": bool(duplicates),
                                 "table": rc.spall_paper(engine, p["id"], chosen, bool(duplicates)) if chosen else None,
                                 "value": rc.spall_value(engine, p["id"], value) if value else None,
