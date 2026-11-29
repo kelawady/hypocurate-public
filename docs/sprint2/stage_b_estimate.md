@@ -251,8 +251,19 @@ Still owed:
      - The "!" share is well under one in five, so the tag marks exceptions. The labels behind "!" are mostly "unit
        unverified" (71) and "readings disagree" (70).
      - A value can carry two tags, so the tags add up to more than the values.
-2b. **Showing weaknesses 21 and 25,** which no stored label marks (see decision 1).
-3. **Keeping uploads:** who sees them and for how long (section 3's proposal).
+2b. **Showing weaknesses 21 and 25. Decided (owner, 2026-11-29): option A.**
+   - **What it is:** a short, reviewed list of known affected values, kept as data. Each entry gives the paper, record,
+     field, source, plain-words note and quote.
+   - **How it shows:** code matches entries to stored values and shows the note on Records and in the side panel,
+     marked "found after the read, in a later analysis". About 3–4 hours, in merge 1.
+   - **Conditions:**
+     - The owner sees the list (each entry's paper, record, field, note and quote) and approves the wording before it
+       is merged.
+     - The list covers only the 30 example papers.
+     - An uploaded paper's Records screen shows one fixed line, chosen by code because the project is an upload: this
+       reader does not check whether a strain rate is tensile, compressive or a model rate, and does not check that a
+       figure point belongs to the right panel or inset.
+3. **Keeping uploads** (asked 2026-11-29): who sees them and for how long (section 3's proposal).
 4. **The per-paper limit:** $2, or $3 until the first rehearsal reads measure a fresh read (section 7).
 5. **The caps and the register:** how Render-set values sit with rule 11's history (section 7).
 6. **The PDF check changes** (section 5), when they are made.
