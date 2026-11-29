@@ -1,6 +1,6 @@
 # Stage B estimate: the site redesigned around projects
 
-Version 2026-11-29 v1. Branch `stage-b-estimate` from `main` (`9a27acf`, live). **An estimate only: no code, no live
+Version 2026-11-29 v2 (the owner's answers of 2026-11-29 recorded in sections 7 and 8). Branch `stage-b-estimate` from `main` (`9a27acf`, live). **An estimate only: no code, no live
 site and no live database were changed.** The five agreed screens are saved beside this file in
 `docs/sprint2/mockups/` (Home, Papers, Reading, Records, Result). The numbers in the Papers, Reading and Records images
 are placeholders; the numbers in the Result image are run 11's.
@@ -289,7 +289,9 @@ The JHU reference table stays out: the reference-table names stay in `PRIVATE_NA
 
 ## 7. Where the images and the written description disagree
 
-The written description wins in each case.
+The written description wins in each case. **Owner, 2026-11-29: all accepted.** Cautions are chosen by code from
+the run's flags (the image's third caution is dropped); the Result plot is drawn from run 11's 77 records; the
+re-read cost text comes from measured costs and the per-paper limit; the tag mapping is decision 5.
 
 1. **Result, the third caution** ("The papers read by the agent added no usable records; the result rests on the MPEA
    dataset") is **wrong for run 11**. The extracted papers added one record: 77 against 76. The Analyst made exactly
@@ -309,10 +311,11 @@ The written description wins in each case.
 
 ## 8. Decisions needed before or during the work (to be asked one at a time)
 
-1. **A grader opening the site cold.** The site needs the shared password today. Options: a read-only view of the
-   example projects without signing in (a safeguard change), or giving graders the password. This decides whether
-   "open it cold" works.
-2. **Which reader goes on the site.** Version 2 as frozen, with its known weaknesses (items 21 to 26), or a version 3
+1. **A grader opening the site cold. Decided (owner, 2026-11-29): option A.** Anyone may view the two example
+   projects read-only without signing in. Everything that writes or spends still needs the password: "Re-run the
+   test", "Re-read a paper", uploads, review decisions and all settings (graders are given the password for those).
+   A safeguard change, with its own approval and second-model review when it is reached. Belongs to merge 1.
+2. **Which reader goes on the site** (the owner is deciding the scope first; not asked yet). Version 2 as frozen, with its known weaknesses (items 21 to 26), or a version 3
    that fixes some of them first, with its own freeze and held-out check.
 3. **Who may change the caps.** Today anyone signed in acts under one shared password. Options: only a named owner's
    session, or a separate owner password.
