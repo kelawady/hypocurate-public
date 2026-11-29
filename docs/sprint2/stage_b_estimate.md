@@ -1,350 +1,337 @@
 # Stage B estimate: the site redesigned around projects
 
-Version 2026-11-29 v2 (the owner's answers of 2026-11-29 recorded in sections 7 and 8). Branch `stage-b-estimate` from `main` (`9a27acf`, live). **An estimate only: no code, no live
-site and no live database were changed.** The five agreed screens are saved beside this file in
-`docs/sprint2/mockups/` (Home, Papers, Reading, Records, Result). The numbers in the Papers, Reading and Records images
-are placeholders; the numbers in the Result image are run 11's.
+Version 2026-11-29 v3: the scope and the three changes the owner set on 2026-11-29. (Version 1 was the first
+estimate; version 2 recorded only decision 1; this version replaces both.) Branch `stage-b-estimate` from `main`
+(`9a27acf`, live). **An estimate only: no code, no live site and no live database were changed.** The five agreed
+screens are in `docs/sprint2/mockups/` (Home, Papers, Reading, Records, Result). The numbers in the Papers, Reading and
+Records images are placeholders; the numbers in the Result image are run 11's.
 
 ## 0. In one paragraph
 
-Turning the site into eight-step projects, mounting reader version 2 behind it, and adding re-reads, review and the
-two ways in is about **270 hours** (range 230 to 320). Most of that is not drawing screens: it is putting the reader
-on the live site safely (spending caps, model-call records, the access layer, a worker that can run it), storing
-reader values for a second property, and the review and test machinery behind the screens. **A good demo can be had
-for about 110 hours**: both examples as finished projects, all eight screens for them, "Re-run the test", and the
-records with their sources, but no live re-reads, no uploads and no review buttons. **Adding live re-reads** (the agent
-visibly at work, with the three caps) is about **65 hours more**. **Letting visitors start their own projects**
-(upload, review, test a claim) is about **95 hours more**, of which "Build a dataset" on its own is **about 14 hours**.
+**The scope is merges 1 and 2:**
+- **Merge 1:** both finished examples as eight-step projects that anyone can view without signing in, with "Re-run
+  the test".
+- **Merge 2:** live re-reads, and a light upload: a signed-in visitor reads one paper of their own, sees its labelled
+  records and exports them.
 
-The hours include what every merge here carries: tests written first, mutation checks, register entries, a review
-packet, the second-model review, the whole suite before each push (about 47 minutes locally) and a rehearsal on a
+**Merge 3 is not approved:** review buttons, "Test a claim" for a new project, "Build a dataset" as its own way in.
+Merges 1 and 2 are designed so that it can be added later, but nothing is built for it.
+
+**With the owner's three changes,** merges 1 and 2 come to **about 180 hours** (range 155 to 215): **about 104 for
+merge 1 and 76 for merge 2.** The same work under the first estimate, item by item, was about 194 hours.
+- **The changes save about 30 hours:** fewer new screens, the caps as Render settings, a smaller menu.
+- **The light upload and the read-only access add about 14:** the upload is new, and the read-only access now has a
+  firm design.
+- **The first estimate's "about 175 for merges 1 and 2" was a loose split of its own items.** Itemised, the same work
+  is 194.
+
+The hours include the full process on every merge: tests written first, mutation checks, register entries, a review
+packet, the second-model review, the whole suite before each push (about 47 minutes locally), and a rehearsal on a
 scratch database before anything touches the live site. They do not include waiting for decisions.
 
-## 1. Estimates by item
+## 1. Old and new hours, item by item (merges 1 and 2 only)
 
-Each line: hours, what it reuses, the main risk.
+"Old" is the first estimate's work inside merges 1 and 2. "New" applies the scope and the three changes.
 
-### a. Projects as the unit, the step bar and the new menu: **16 h**
-
-- **Reuses:** `base.html` (the layout and menu), the existing query and run records (a "Test a claim" project wraps one
-  claim and its runs), the session and sign-in code.
-- **New:** a project record (kind, title, property, which step it is on, whether it is an example), a step-bar
-  component on every project page, the reduced menu, redirects from the old addresses so existing links keep working.
-- **Risk:** fitting the 15 existing development runs and the live runs into projects without changing any stored
-  record. Old addresses must keep answering (tests and the register refer to them).
-
-### b. The eight step screens
-
-| Step | Hours | Reuses | Main risk |
+| Item | Old | New | What changed |
 |---|---|---|---|
-| 1 Claim | 5 | `query_form.html`, `query.html` (the claim, its domain confirmation, the property) | Low: mostly re-layout |
-| 2 Plan | 8 | `review.html` and its dispatch, the rules-lock confirmation, the run page's plan panel | Two plan formats (the grain-size Planner's plans and the locked spall plans) must read the same way on one screen |
-| 3 Papers | 8 | The `document` table and its parse status (Sprint 2 pilot) | Paper names, material and page counts are not all stored today; the upload logic itself is in item e |
-| 4 Reading | 8 | The run page's live state panel (`_state.html`, polled by HTMX) | Showing progress honestly: the five stages must come from real events, not timers |
-| 5 Records | 14 | None directly; the record table pattern of `run.html` | The side panel needs a figure crop with the reader's points drawn on it, made on demand from the PDF |
-| 6 Dataset | 6 | The run's analysis set, records used and left out with reasons, the freeze fingerprint | Low |
-| 7 Result | 10 | The run page's decision, statistics and wording; `dial.py` | The cautions box: at most three cautions, chosen by code from the run's flags, never written by a model (rule 1). See section 7: the mock-up's third caution is wrong |
-| 8 Export | 5 | `/runs/{id}/records.csv`, the workbook export | What "report" means (an HTML page to save, or a PDF) is to be decided; HTML is assumed |
+| **a.** Projects, the step bar, the menu | 16 | 14 | Menu is Projects, Assumptions, Help; no Properties or Spending |
+| **b.** Home | 6 | 6 | Not helped |
+| Step 1 Claim | 5 | 2 | Step bar and headline on today's content, detail folded |
+| Step 2 Plan | 8 | 3 | The same |
+| Step 3 Papers | 8 | 8 | Not helped: one of the five full screens. Now also holds the upload card |
+| Step 4 Reading | 8 | 8 | Not helped |
+| Step 5 Records | 10 | 10 | Not helped (read-only in both estimates; the side panel and the figure crop are most of it) |
+| Step 6 Dataset | 6 | 2 | Step bar and headline on today's content |
+| Step 7 Result | 10 | 10 | Not helped |
+| Step 8 Export | 5 | 3 | Today's exports with a headline, plus the upload's CSV |
+| Properties page | 3 | 0 | Dropped |
+| Spending page | 4 | 0 | Dropped; the caps and what is left show on the Papers screen |
+| Help | 3 | 1 | Links only |
+| **e.** Reader version 2 in the site (the worker job, model-call records, the per-paper limit, stop, the access roles, storing values for any property) | 32 | 32 | Not helped |
+| **Light upload** (new) | — | 10 | Upload one PDF, a small project of its own, records read-only, CSV export, the keeping and clean-up rule |
+| **g.** "Re-run the test" | 8 | 8 | Not helped |
+| **h.** "Re-read a paper", the comparison, the three caps | 16 | 11 | Caps read from Render settings: no settings table, no settings screen |
+| **i.** Pre-loading the two examples | 18 | 18 | Not helped |
+| **Read-only access without sign-in** (decision 1) | 2 | 8 | A firm design now: every writing or spending action checked to need sign-in, with tests; a safeguard review |
+| **Shared:** updating today's web tests | 8 | 8 | Not helped |
+| **Shared:** packets, reviews, rehearsals (two merges) | 12 | 12 | Not helped |
+| **Shared:** register entries | 4 | 4 | Not helped |
+| **Shared:** the PDF check changes | 2 | 2 | Not helped |
+| **Total** | **194** | **180** | |
 
-Also needed, outside the step bar: **Home** 6 h (both examples, two start cards), **Properties** 3 h (the two
-profiles in plain words), **Spending** 4 h (model spending by month and by project, the caps), **Help** 3 h (rewritten
-for the new path). Screens subtotal: **80 h**.
+Out of scope now, with their first-estimate hours: c. "Test a claim" for a new project (20), d. "Build a dataset"
+(14), f. review buttons (16), and the full upload of merge 3 (about 10).
 
-### c. The "Test a claim" way in: **20 h**
+**Items the changes did not help:** Home, Papers, Reading, Records and Result (the five full screens), mounting the
+reader (e), "Re-run the test" (g), pre-loading the examples (i), and the shared process work. These are most of the
+hours. The changes trimmed screens and settings, not the reader or the data behind the screens.
 
-- **Reuses:** the query, Planner, rules lock, dataset freeze, statistics and verdict code; the profile-driven
-  statistics and eligibility built in Stage A (A1); the offline spall plan runner (`offline/run_v2.py`).
-- **New:** the eight steps wired end to end for both properties, with the plan locked before any paper is read.
-- **Risk:** the site's test path is still wired to grain size in several places: the stored grain-size names and the
-  access layer's grain-size vocabularies (Stage B items 12 and 13). Both are safeguard changes.
+### Each item: what it reuses, the main risk
 
-### d. The "Build a dataset" way in, on its own: **14 h**
+- **a. Projects, step bar, menu (14 h).**
+  - **Reuses:** `base.html`; the existing claim and run records (an example project wraps run 11's claim and run).
+  - **Risk:** fitting existing runs into projects without changing any stored record. Old addresses must keep
+    answering, because tests and the register name them.
+- **Home (6 h).** Two example cards with the step bar, "Re-run" and "Open project", and below them a card for
+  uploading a paper (merge 2). The two "Start your own" cards of the image wait for merge 3. Until then one card says
+  what a signed-in visitor can do: read a paper of their own.
+- **Claim, Plan, Dataset, Export (2, 3, 2, 3 h).**
+  - **Reuses:** `query.html`, `review.html`, the run page's plan, dataset and record sections, and `records.csv`.
+  - **New:** the step bar, one headline sentence, and long detail folded.
+  - **Risk:** low.
+- **Papers (8 h).** The table of papers, the re-read card (cost from measured costs and the per-paper limit; re-reads
+  left; the total left), and the upload card (merge 2), which names the properties that have a reader profile (today
+  spall strength).
+- **Reading (8 h).**
+  - **Reuses:** the run page's live state panel, polled by HTMX.
+  - **Risk:** the five stages must show real progress events from the worker, not timers.
+- **Records (10 h).** Read-only. The side panel shows the quote, or the figure crop with the reader's points (made on
+  demand from the PDF), the two readings and any assumed constants. No Accept, Correct or Reject buttons. The tags
+  follow decision 2 (section 4).
+- **Result (10 h).**
+  - **Contents:** the verdict card, three numbers, one plot drawn from the run's records, the folded detail and the
+    cautions box.
+  - **Risk:** the cautions box. Code chooses at most three cautions from the run's flags (rule 1), never a model or a
+    hand-written text.
+- **e. Reader version 2 in the site (32 h).**
+  - **Reuses:** `hypocurate/reader/v2/` as frozen, Stage A's formula pass and figure tool, the `document` table, the
+    worker, `model_call`, the site's spending code.
+  - **Risk, safeguards:** the access roles `reader` and `figure_reader`, and the spending path, are safeguard changes.
+  - **Risk, the runtime image:** pymupdf, Pillow and the Anthropic SDK must enter the site's image. pymupdf is AGPL;
+    the public copy publishes the code, which I believe meets it (UNVERIFIED; not legal advice).
+  - **Risk, Render:** the worker (2 GB, 1 CPU) has never run the figure tool.
+  - **Risk, the version:** which version goes on the site is decision 1 in section 4.
+- **Light upload (10 h).**
+  - **Reuses:** the reading job of e, the `document` table (already stores PDFs with size, type and hash checks), the
+    Records screen, the CSV export.
+  - **Risk:** keeping other people's papers. Section 3 proposes how long uploads are kept and who sees them.
+- **g. "Re-run the test" (8 h).**
+  - **Reuses:** the frozen dataset, the locked plan, the statistics module; run 12's exact reproduction of run 11.
+  - **What it does:** no model call; shows "the same numbers as stored" or exactly what differs.
+  - **Risk:** the spall example's re-run depends on i.
+- **h. Re-read, comparison, caps (11 h).**
+  - **New:** a re-read is stored as its own reading and never changes the stored records. The comparison shows how
+    many values agree within 2% and how many differ, side by side.
+  - **The caps:** read from three Render settings. Spending is counted from `model_call`, so the total survives
+    restarts. The buttons turn off with the reason when a cap is reached.
+  - **Risk:** see section 7 on the register and `render.yaml`.
+- **i. Pre-loading the examples (18 h).**
+  - **Run 11:** already live; wrapped as a project, with no record changes.
+  - **Spall example:** the 30 PDFs stored with the site (section 5); version 2's records imported as one reading per
+    paper, marked as imported, with their offline dates and costs (not as live model calls); plan v2.1 as the locked
+    plan; the dataset frozen; the result stored.
+  - **Not loaded:** the JHU reference table.
+  - **How:** a loader tested on a scratch database first; the live load on approval.
+  - **Risk:** keeping an imported reading's date and cost distinct from live ones (as Stage B item 2 for the pilot).
+- **Read-only access (8 h).**
+  - **What it does:** the two example projects open without signing in. Every action that writes or spends asks for
+    sign-in: "Re-run the test", "Re-read a paper", uploads and anything later added.
+  - **The tests:** a test lists every route and fails if a writing or spending one answers without sign-in.
+  - **Uploads:** never visible without sign-in.
+  - **Process:** a safeguard change, with its own approval and second-model review.
 
-- **Reuses:** items a, e and f (papers, reading, records, export) without the claim and plan steps.
-- **New:** the four-step project; "Test a claim on this dataset" later, which writes a plan after the data were seen;
-  the Result screen and the export saying so plainly ("the plan was written after the data were seen"), carried as a
-  stored flag, never as free text.
-- **Risk:** the same records in two projects. A dataset's records must stay unchanged when a claim is later tested on
-  them (a new dataset freeze, never a change to the stored records).
-- **If only one way in is built,** building "Test a claim" alone saves these 14 hours.
+## 2. The build order
 
-### e. Mounting reader version 2 in the site (upload, reading with progress, records): **42 h**
+**Merge 1, about 104 hours: the two finished examples.**
+1. On approval: the PDF check changes (section 5) and migration 0011 (section 6).
+2. Projects, the menu, the step bar, Home.
+3. Pre-loading both examples: a scratch database first, the live load on approval.
+4. Result and "Re-run the test"; Records and Papers, read-only.
+5. Claim, Plan, Dataset and Export, with the step bar and headlines.
+6. Read-only access without sign-in, as its own safeguard review.
 
-- **Reuses:** `hypocurate/reader/v2/` as frozen, Stage A's formula pass and figure tool, the `document` and
-  `document_parse` tables, the worker, `model_call`, the spending caps code.
-- **New:**
-  - the upload (PDF only, a size limit, the rights checkbox, stored in `document`);
-  - a worker job that runs the five stages in order and records progress;
-  - every model request written as a `model_call` row with its cost (rule 12; until now the reader wrote to its own
-    offline ledger);
-  - the per-paper limit reserved before each request, as the offline ledger does;
-  - "Stop this reading" checked between requests;
-  - the access roles `reader` and `figure_reader` (the reader is told no claim, plan or other paper's values; rule 2);
-  - reader values stored for any property (today's value table accepts grain-size fields only).
-- **Risks:**
-  - **Safeguards:** the access roles and the spending path are safeguard changes, each needing approval and a
-    second-model review.
-  - **The runtime image:** the reader needs pymupdf, Pillow and the Anthropic SDK in the site's image. Today they are
-    only in development tools. pymupdf's licence is AGPL; the code is public through the public copy, which I believe
-    meets it (UNVERIFIED; not legal advice).
-  - **Render:** the worker has 2 GB of memory and 1 CPU; figure reading is image work and has never been timed there.
-    The live database has 1 GB of disk.
-  - **Version:** mounting version 2 as frozen keeps the known weaknesses (Stage B items 21 to 26). Fixing them first
-    means a version 3 with its own freeze (section 8, decision 2).
+**Merge 2, about 76 hours: the agent reading live.**
+1. Reader version 2 in the worker: model-call records, the per-paper limit, stop, the access roles. Each is a
+   safeguard review.
+2. Reading with progress.
+3. "Re-read a paper" and the comparison.
+4. The caps from Render settings.
+5. The light upload, with its keeping rule, and its CSV export.
 
-### f. Review of labelled values (accept, correct, reject): **16 h**
-
-- **Reuses:** the pilot's `value_correction`, `curator_decision` and `evidence_state_event` patterns (append-only
-  decisions with who and when).
-- **New:** one decision per value, append-only; "Correct" keeps the reader's value and stores the person's beside it;
-  "Accept all printed values" per paper; the dataset freeze takes the reviewed state.
-- **Risk:** how a person's decision enters the test without breaking "code decides" (rule 1) and the checkpoints
-  (rule 3). A review decision is made by a named person before the dataset freeze, and code applies it; it must never
-  change the stored reader value. Whether unreviewed values may enter a dataset is a decision (section 8, decision 4).
-
-### g. "Re-run the test": **8 h**
-
-- **Reuses:** the frozen dataset, the locked plan, the statistics module; the run 12 reproduction of run 11
-  (Sprint 2), which showed the numbers can be reproduced exactly.
-- **New:** a button that recomputes the statistics from the stored dataset and plan, with no model call, and shows
-  "the same numbers as stored" or exactly what differs. Nothing is written except the re-run's own record.
-- **Risk:** low for run 11. For the spall example it depends on item i: its dataset must first be loaded on the site.
-
-### h. "Re-read a paper", the comparison, and the three caps as settings: **16 h**
-
-- **Reuses:** item e's reading job; the combine step's 2% agreement test.
-- **New:**
-  - a re-read stored as its own reading, never changing the stored records;
-  - the comparison (agree within 2%, differ, side by side);
-  - the three caps (per visit, total, per paper) as settings the owner changes on the site, each change kept with
-    who and when;
-  - the button turned off, with the reason, when a cap is reached.
-- **Risks:**
-  - **Who may change the caps:** the site has one shared password, so anyone signed in could change them today. Only
-    the owner should (section 8, decision 3).
-  - **What "a visit" is:** one sign-in session is assumed.
-
-### i. Pre-loading the two examples: **18 h**
-
-- **MPEA example (run 11):** already in the live database. Wrap it as a finished project; no record changes.
-- **Spall example:**
-  - the 30 PDFs stored with the site;
-  - version 2's records loaded as one reading per paper, with their stored provenance (offline, 2026-11-28; costs from
-    the ledger, marked as imported, not as live model calls);
-  - plan v2.1 as the locked plan, the dataset frozen, the result stored.
-- **Not loaded:** the JHU reference table (its rule is unchanged).
-- **How:** a loader script, tested on a scratch database first; the live load needs approval.
-- **Risk:** importing offline readings without blurring when they were made: the same problem as Stage B item 2 for the
-  pilot bundle. Their spending was recorded in the Stage A ledger, not in `model_call`.
-
-### Shared work: **37 h**
-
-| | Hours |
-|---|---|
-| Updating the existing web tests for the new menu and addresses (nine test files test the pages today) | 10 |
-| Review packets, second-model reviews and rehearsals for about three merges | 18 |
-| Register entries (caps, the project kinds, the cautions rule, the storage of the PDFs, the tags) | 5 |
-| The PDF rule changes in the repository's checks (section 6) | 2 |
-| The grader's access to the site (section 8, decision 1) | 2 |
-
-### Total
-
-| | Hours |
-|---|---|
-| a. Projects, step bar, menu | 16 |
-| b. Eight screens plus Home, Properties, Spending, Help | 80 |
-| c. Test a claim | 20 |
-| d. Build a dataset | 14 |
-| e. Reader version 2 in the site | 42 |
-| f. Review | 16 |
-| g. Re-run the test | 8 |
-| h. Re-read and caps | 16 |
-| i. Pre-loading the examples | 18 |
-| Shared | 37 |
-| **Total** | **267** (range 230 to 320) |
-
-The range is wide because the safeguard reviews can each add a round, and the reader has never run on Render's
-worker.
-
-## 2. Map from today's pages to the new steps
-
-| Today | Becomes | |
+| Merge | Work | Hours |
 |---|---|---|
-| Home `/` | Home | Rewritten: examples, then the two start cards |
-| Queries `/queries` | Projects list | Absorbed |
-| New query `/queries/new`, edit | Step 1 Claim | Moved |
-| A query `/queries/{n}` | Steps 1 and 2 | Split: the claim, then its plan |
-| Review and dispatch `/review`, `/review/{n}` | Step 2 Plan (lock the plan) | Moved |
-| Run confirmation `/runs/{id}/confirm` | Step 2 Plan (the rules lock) | Moved |
-| Runs `/runs` | Projects list | Absorbed |
-| A run `/runs/{id}` (long page) | Steps 6 Dataset and 7 Result | Split; detail folded |
-| `/runs/{id}/records.csv`, `/workbook` | Step 8 Export | Moved |
-| Agents `/agents`, `/agents/{role}` | Step 4 Reading (what the agent is doing) and Help (what each agent may see) | Absorbed |
-| Data sources `/sources` | Step 3 Papers (a source is listed beside the papers) and Properties | Absorbed |
-| `/pilot/h2` and its workbook | Kept at its address, off the menu | Not linked from the new path |
-| Assumptions, Help, Login, Health | Unchanged in place (Help rewritten) | |
-| **New** | Properties, Spending, Papers with upload, Reading, Records with review, the re-read comparison, the caps settings | |
+| 1 | a | 14 |
+| | Home, Claim, Plan, Papers (read-only part), Records, Dataset, Result, Export, Help | 6 + 2 + 3 + 5 + 10 + 2 + 10 + 2 + 1 |
+| | g, i, read-only access | 8 + 18 + 8 |
+| | Shared work | about 15 |
+| | **Merge 1 total** | **about 104** |
+| 2 | e, light upload, h, Reading | 32 + 10 + 11 + 8 |
+| | The rest of Papers and Export | 3 + 1 |
+| | Shared work | about 11 |
+| | **Merge 2 total** | **about 76** |
 
-**Dropped:** nothing is deleted. Old addresses redirect to the matching step, so the register's and the tests'
-references keep working.
+Merge 1 alone already makes a good demo: a grader opens either example without signing in and walks the eight steps.
+Merge 2 adds the agent visibly at work, and a first use on a paper of the visitor's own.
 
-## 3. What the database needs (each migration needs the owner's approval before it is written)
+**Not making merge 3 harder:**
+- The project record has a "kind" field that can later take "build a dataset".
+- Reader values are stored for any property.
+- Readings are their own records.
+- A review decision can later be added as its own append-only table without changing any of these.
 
-Two migrations are proposed, 0011 and 0012. None is written.
+## 3. The light upload: what it does, and how long uploads are kept
 
-| | Migration 0011: projects and readings | Migration 0012: review and settings |
+**What a signed-in visitor can do:**
+1. Upload one PDF.
+2. Choose a property from those with a reader profile. Today that is spall strength only, and the screen says so.
+3. Tick the rights checkbox, then watch the Reading screen.
+4. See the labelled records on the Records screen (read-only, with sources), and export them as a CSV.
+
+There is no review, claim, plan or test. The upload uses the same reading job as a re-read and counts against the same
+three caps.
+
+**It is kept as a small project** ("Paper: <file name>", kind: uploaded paper), so the person can come back to it.
+
+**Proposed keeping rule** (for the owner's decision, section 4):
+- **Who sees uploads:** signed-in visitors only, never without sign-in.
+  - Because the site has one shared password, every signed-in visitor sees every upload. The screen says so ("Papers
+    uploaded here are visible to everyone with the site's password").
+  - A per-person view would need personal accounts; that is not in scope.
+- **How long:** 30 days.
+  - After that a clean-up job deletes the PDF and its records. The project stays as a stub saying it was removed, and
+    when.
+  - The model calls stay in `model_call` (spending records are never deleted).
+- **Limits:** a 20 MB size limit per file (the `document` table allows 50 MB; the live database has 1 GB of disk).
+- **Never copied out:** uploads are never put in the repository or the public copy.
+
+## 4. The decisions still owed, in the order they will be asked
+
+Dropped since version 1:
+
+| | Why it was dropped |
+|---|---|
+| Who may change the caps | Change 2: they are Render settings |
+| Whether unreviewed values may enter a dataset | No review and no new datasets in merges 1 and 2 |
+| Migration 0012 (review decisions and a settings table) | Not needed |
+
+Still owed:
+
+1. **Which reader goes on the site:** version 2 as frozen, or a version 3 with some known weaknesses fixed first.
+2. **The tags on the Records screen:** how version 2's 18 labels map onto C (calculated), F (from figure) and
+   ! (needs review), including assumed and reference values.
+3. **Keeping uploads:** who sees them and for how long (section 3's proposal).
+4. **The per-paper limit:** $2, or $3 until the first rehearsal reads measure a fresh read (section 7).
+5. **The caps and the register:** how Render-set values sit with rule 11's history (section 7).
+6. **The PDF check changes** (section 5), when they are made.
+7. **Migration 0011** (section 6), when it is written.
+
+## 5. The 30 spall PDFs: storage, and what blocks them today
+
+**Simplest storage:** the 30 PDFs under `data/papers/spall/`, with their SHA-256 in `data/manifest.json`.
+- **How they reach the site:** the deployed image already carries `data/` (the MPEA and Texas A&M files, checked by
+  hash), so the site can re-read a paper from its own image. Nothing goes into the 1 GB database.
+- **Size:** 97 MB in all, the largest 11 MB, under GitHub's 100 MB limit per file.
+
+**What blocks them today** (each change on the owner's approval):
+
+| File | What blocks the PDFs | The change |
 |---|---|---|
-| New tables | **project** (kind: test a claim or build a dataset; property; title; current step; example or not; link to its claim and runs; "plan written after the data were seen") | **review_decision** (append-only: the value, accept, correct or reject, the corrected value, who, when) |
-| | **project_paper** (which documents belong to a project) | **site_setting** (the three caps and any later setting; every change kept with who and when, as the register keeps history) |
-| | **reading** (one per reading of one paper: first read, re-read or imported; the five stages and their status; spending and limit; who stopped it and why) | |
-| | **reader_record** and **reader_value** (values for any property: field, text, value, unit, source tag, labels, quote, page, figure, measurement, which one is used) | |
-| Changed tables | `document`: new allowed values for an uploaded paper and an example paper | — |
-| | `model_call`: a link to the reading, so each request's cost is counted against its paper | — |
+| `tests/test_no_private_material.py` | Its rule "No paper of the kind the final phase reads (PaperN.pdf) … anywhere in the folder", the pattern `PRIVATE_NAMES` (which refuses any `PaperN.pdf`), and its reviewed-documents list | Take `PaperN.pdf` out of the pattern and the wording, keeping the reference-table names; list the 30 paths |
+| `scripts/publish/scan.py` | `KNOWN_DOCUMENTS` reports any unlisted document; the scan also checks each PDF's text against the outside forbidden list | Add the 30 paths. A forbidden literal in a paper's text, if any, would need the owner's decision |
+| `scripts/check_runtime_image.py` | Not a block | The 30 files added to the manifest |
+| `CLAUDE.md` | Nothing blocks the PDFs | — |
+| `hypocurate/reader/__init__.py` | Its docstring says papers live outside the repository (text, not a check) | Reworded |
 
-Today's `candidate_value` table accepts grain-size fields only (its field check). The new value table is keyed by the
-property's profile instead, as planned in the Stage A outline (task B1).
+The JHU reference table stays out.
 
-The 30 example PDFs need no table if they are stored with the site (section 6). Uploaded papers go into `document`,
-which already stores a PDF with a size, type and hash check (limit 50 MB).
+## 6. The database: one migration (on the owner's approval before it is written)
 
-## 4. Build order, and the smallest set that makes a good demo
+**Migration 0011, projects and readings:**
+- **New tables:**
+  - **project:** kind (example, uploaded paper; later others), property, title, the current step, links to its claim
+    and runs, whether it is an example, and the date an upload's papers were removed.
+  - **project_paper:** which documents belong to a project.
+  - **reading:** one per reading of one paper (first read, re-read or imported), with the five stages and their
+    status, spending and its limit, and who stopped it and why.
+  - **reader_record** and **reader_value:** values for any property, with field, text, value, unit, source tag,
+    labels, quote, page, figure, measurement, and which one is used.
+- **Changed tables:**
+  - `document`: new allowed values for an uploaded paper and an example paper.
+  - `model_call`: a link to its reading, so each request's cost counts against its paper.
 
-**Order** (three merges, each with its own packet and review):
+**No migration 0012:**
+- The caps are Render settings, so there is no settings table.
+- There is no review in scope, so there is no review-decision table.
 
-1. **Merge 1: a demo of the two finished examples (about 110 h).**
-   - The PDF rule changes (section 6) and migration 0011, each on approval.
-   - Projects, the menu, the step bar and Home.
-   - Pre-loading both examples: on a scratch database first, then live on approval.
-   - Result, Dataset and "Re-run the test".
-   - Claim, Plan and Export for the examples.
-   - Papers and Records with their sources, read-only: the side panel shows the quote, the figure crop and the two
-     readings, without the decision buttons.
-2. **Merge 2: live re-reads (about 65 h more).**
-   - Reader version 2 in the worker: model-call records, the per-paper limit, stop, the access roles.
-   - Reading with progress, "Re-read a paper", the comparison, and the three caps as settings.
-3. **Merge 3: visitors' own projects (about 95 h more).**
-   - Upload, migration 0012, review with accept, correct and reject.
-   - "Test a claim" for a new project.
-   - "Build a dataset" (14 h of this; it can be left out).
+## 7. Points on the three changes
 
-**If time runs short, merge 1 alone is the smallest set that demos well.** A grader can open either example, walk the
-eight steps, see every value's source, and re-run the test in seconds at no cost. What it cannot show is the agent
-reading live. Merge 2 adds that, and is the next most valuable.
+1. **The light upload:** no objection. The keeping rule is proposed in section 3. With one shared password, uploads
+   cannot be private to the person who made them.
+2. **The caps as Render settings:** no objection. Three things go with it:
+   - **The register (rule 11):** a value changed in Render's dashboard does not pass through the register and its
+     history. Proposal: the register records the three starting values and says the live values are set in Render
+     and shown on the site. A change in Render is then not a "changed default" in the register's sense. This needs
+     the owner's agreement (decision 5).
+   - **`render.yaml` (rule 10):** if the three settings are declared in `render.yaml`, that change needs the owner's
+     review, and they must be declared without values, so that Render's Blueprint sync never overwrites what the owner
+     set in the dashboard. Leaving them out of `render.yaml` altogether also works; the code then uses its defaults
+     until they are set.
+   - **Restarts:** changing a setting in Render restarts the services.
+   - **$2 per paper is probably too low.** Version 2's own calls cost $0.36 to $1.60 per paper on the held-out read,
+     with velocity traces reused from Stage A; a fresh re-read reads the traces again. My estimate is $1 to $2.50, and
+     up to about $3 for figure-heavy papers such as Paper 29 (UNVERIFIED: never measured end to end).
+     **Recommendation: $3 until the first rehearsal reads give the real figure,** then set it from the measurement.
+     A reading that hits the limit stops with the stages it finished.
+3. **Fewer screens:** no objection. With the Spending page gone, the caps and what is left show on the Papers screen.
+   The upload card says which properties have a reader profile.
 
-## 5. The Stage B list (`docs/sprint2/post_pilot_list.md`): what this work covers
+## 8. The Stage B list (`docs/sprint2/post_pilot_list.md`): what merges 1 and 2 cover
 
 **Covered:**
 
 | Item | How |
 |---|---|
-| 7: cost per paper across all its readings | The per-paper limit and the total |
+| 7: cost per paper across readings | The per-paper limit and the total |
 | 8: the pipeline view | The Reading screen |
-| 12 and 13: grain-size names stored and in the access layer | Needed for "Test a claim" on spall (c) |
-| 14: plausible ranges | Already in profile v2.1; carried by mounting version 2 |
+| 14: plausible ranges | Already in profile v2.1; carried by version 2 |
 | 15: a hard stop at the approved amount | The per-paper limit |
-| 19: read each paper twice, cost shown | Reading stages 1 and 2 |
-| 20: the shared number parser | Version 2's corrected parser is what the site would run |
-| 27: pooled connections at the suite's shutdown | On branch `stage-b-notes`; a small fix worth doing in merge 1, because every merge runs the suite |
+| 19: read twice, cost shown | Reading stages 1 and 2 |
+| 20: the number parser | Version 2's corrected parser |
+| 27: pooled connections at the suite's shutdown | Worth fixing in merge 1 |
 
 **Partly covered:**
 
-| Item | What is covered, and what is not |
+| Item | What is and is not covered |
 |---|---|
-| 4: the error reason on failed provider calls | Natural to add when the reader writes `model_call` rows; not in the hours |
-| 21 to 26: the reader's known weaknesses | Covered only if a version 3 is built (decision 2). Item 22, renaming the "steepest" label, is the cheapest and could ride with mounting, but it changes frozen code |
+| 4: error reasons on failed calls | Natural when the reader writes `model_call` rows; not in the hours |
+| 21 to 26: the reader's known weaknesses | Only if a version 3 is chosen (decision 1) |
 
 **Left:**
 
-| Item | What |
+| Item | Why |
 |---|---|
+| 12 and 13 (grain-size names in storage and the access layer) | Needed only for "Test a claim" on a new project (merge 3) |
 | 1, 2, 3 | The pilot's lineage, import time and re-report tests |
 | 5 | The survivor default |
-| 6 | A full second-model review of a whole branch: a process item |
+| 6 | A full second-model review of a branch |
 | 9 | The H2 bundle |
 | 16 | The figure tool, version 2 |
-| 17, 18 | The lost image; recording image digests: a practice, applied as we go |
+| 17, 18 | Images and digests: a practice |
 
-Items 10 and 11 are done.
+## 9. Where the images and the written description disagree (owner, 2026-11-29: all corrections accepted)
 
-## 6. The 30 spall PDFs: storage, and what blocks them today
+1. **Result's cautions** are chosen by code from the run's flags; the image's third caution, which was wrong for run
+   11 (the extracted papers added one record: 77 against 76), is dropped.
+2. **The Result plot** is drawn from run 11's 77 records.
+3. **The re-read cost text** comes from measured costs and the per-paper limit.
+4. **The Records tags** for assumed and reference values: decision 2.
+5. **Home** shows the two "Start your own" cards in the image; in this scope, only uploading a paper is offered until
+   merge 3 is decided.
 
-**Simplest storage:** commit the 30 PDFs under `data/papers/spall/` with their SHA-256 in `data/manifest.json`.
-- **How they reach the site:** the deployed image already carries `data/` (the MPEA and Texas A&M files are there and
-  checked by hash), so the site can re-read a paper from its own image. Nothing goes into the 1 GB database.
-- **Size:** 97 MB in all, the largest 11 MB. That is under GitHub's 100 MB limit per file; the repository and the
-  public copy grow by about 97 MB.
-- **Uploaded papers** go into the database, as the pilot's did.
+## 10. Model spending for testing merges 1 and 2
 
-**What blocks them today** (each change waits for the owner's approval):
-
-| File | What blocks the PDFs | The change |
-|---|---|---|
-| `tests/test_no_private_material.py` | Its rule "No paper of the kind the final phase reads (PaperN.pdf) … anywhere in the folder"; the pattern `PRIVATE_NAMES`, which refuses any `PaperN.pdf`; and its list of reviewed documents, which refuses any other PDF | Remove `PaperN.pdf` from `PRIVATE_NAMES` and the rule's wording, keeping the reference-table names in it; list the 30 paths as reviewed documents |
-| `scripts/publish/scan.py` | `KNOWN_DOCUMENTS` reports a HIT for any document not on it. It also reads each PDF's text against the outside forbidden list (`~/hc-work/spall/private/forbidden.txt`) | Add the 30 paths. If a paper's text contains a literal on the forbidden list, that literal would need the owner's decision; whether any does is unknown until the scan runs |
-| `scripts/check_runtime_image.py` | Not a block: it allows `data/` | Add the 30 files to the manifest so the image check covers them |
-| `CLAUDE.md` | No wording blocks the PDFs | — |
-| `hypocurate/reader/__init__.py` | A docstring says papers live outside the repository: text, not a check | Update the wording |
-
-The JHU reference table stays out: the reference-table names stay in `PRIVATE_NAMES` and on the forbidden list.
-
-## 7. Where the images and the written description disagree
-
-The written description wins in each case. **Owner, 2026-11-29: all accepted.** Cautions are chosen by code from
-the run's flags (the image's third caution is dropped); the Result plot is drawn from run 11's 77 records; the
-re-read cost text comes from measured costs and the per-paper limit; the tag mapping is decision 5.
-
-1. **Result, the third caution** ("The papers read by the agent added no usable records; the result rests on the MPEA
-   dataset") is **wrong for run 11**. The extracted papers added one record: 77 against 76. The Analyst made exactly
-   this misreading on run 11, and the Sprint 2 final report records it. Cautions must be chosen by code from the
-   run's flags, not written by hand or by a model.
-2. **Records:** the temperature 295 K carries the tag **C (calculated)**, but in version 2 an unstated room
-   temperature is an *assumed* value ("assumed room temperature"), not a calculation. The written description has
-   three tags (C, F, !); version 2 has 18 labels. A mapping is needed, for example assumed and reference values →
-   "A, assumed" or → "!" (section 8, decision 5).
-3. **Result plot:** marked "example points, for layout only". The description says the Result numbers are run 11's.
-   The plot will be drawn from run 11's 77 records.
-4. **Papers:** "About $1.50 and a few minutes per paper". Measured (section 9): $0.36 to $1.60 per paper for version
-   2's own calls, with figures more when traces are read fresh, and about 4 to 8 minutes of model time. The wording
-   should come from the per-paper limit and measured times, as a setting, not fixed text.
-5. **Home and Papers** show the step bar fully lit on finished projects and the papers' materials as placeholders
-   (Paper 12 is vanadium, not copper). These are layout only; no conflict.
-
-## 8. Decisions needed before or during the work (to be asked one at a time)
-
-1. **A grader opening the site cold. Decided (owner, 2026-11-29): option A.** Anyone may view the two example
-   projects read-only without signing in. Everything that writes or spends still needs the password: "Re-run the
-   test", "Re-read a paper", uploads, review decisions and all settings (graders are given the password for those).
-   A safeguard change, with its own approval and second-model review when it is reached. Belongs to merge 1.
-2. **Which reader goes on the site** (the owner is deciding the scope first; not asked yet). Version 2 as frozen, with its known weaknesses (items 21 to 26), or a version 3
-   that fixes some of them first, with its own freeze and held-out check.
-3. **Who may change the caps.** Today anyone signed in acts under one shared password. Options: only a named owner's
-   session, or a separate owner password.
-4. **Unreviewed values.** May a value nobody has reviewed enter a dataset (as now, under the plan's label rules), or
-   only accepted ones?
-5. **The tags on the Records screen.** How version 2's 18 labels map onto C, F and !, including assumed and reference
-   values.
-6. **The two migrations** (section 3), when they are written.
-7. **The PDF check changes** (section 6).
-
-## 9. Model spending for Stage B testing
-
-- **Measured cost of version 2 reading** (the held-out read, 2026-11-28; the ledger):
-  - $0.36 to $1.60 per paper, median about $0.75, for the text readings, the formula pass and the figures not already
-    read;
-  - the velocity traces were reused from Stage A's saved readings. A fresh re-read reads them again, so about **$1 to
-    $2.50 per paper** is expected (UNVERIFIED: no paper has been read fresh end to end in one run).
-- **Most tests use the local stub** and cost nothing.
-- **Real calls in development and rehearsal:**
+- **Most tests use the local stub** and cost nothing. Merge 1 makes no model call.
+- **Real calls for merge 2:**
 
   | | Estimate |
   |---|---|
-  | About 8 full reads on scratch databases (the five stages, stop, the limit, the comparison) | about $12 |
-  | Two or three uploads of new papers | about $4 |
-  | Two re-reads on the live site after the deploy, on approval | about $3 |
-  | **Total** | **about $20** (range $15 to $25) |
+  | About 8 full reads on scratch databases (the five stages, stop, the limit, the comparison, the first fresh-read measurement) | about $12–16 |
+  | Two uploads of new papers | about $4 |
+  | Two re-reads on the live site after the deploy, on approval | about $4 |
+  | **Total** | **about $20–24** |
 
-  A hard stop of $25 for Stage B testing is proposed.
-- **Where it is counted:** Stage B's calls go through the site's `model_call` records and its $50 monthly cap, not the
-  Stage A ledger (rule 12). About $36 is left on the Stage A ledger; it would cover the estimate if the owner prefers
-  to count development calls there.
-- **Visitors' re-reads** (the $15 total) are separate and also count against the site's $50 monthly cap.
+  A hard stop of $25 is proposed.
+- **Where it is counted:** these calls are counted in the site's `model_call` records and its $50 monthly cap. About
+  $36 is left on the Stage A ledger, if the owner prefers to count development calls there.
+- **Visitors' re-reads and uploads** (the $15 total) also count against the $50 monthly cap.
