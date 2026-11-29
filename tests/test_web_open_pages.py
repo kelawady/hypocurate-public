@@ -575,9 +575,9 @@ def test_head_reads_an_open_example_and_trailing_slashes_need_sign_in(own):
     engine, url = own
     load(engine, stored())
     c = make_client(engine, url)
-    for path in OPEN:                         # read as GET (200, or 303 to its first step) or refused (405); no body
+    for path in OPEN:                         # let through to the route, which declares GET only: 405, no body
         resp = c.head(path, follow_redirects=False)
-        assert resp.status_code in (200, 303, 405) and resp.content == b"", path
+        assert resp.status_code == 405 and resp.content == b"", path      # observed (the review of the packet, D)
     for path in [p + "/" for p in OPEN if p != "/"]:
         for method in ("GET", "HEAD"):
             resp = c.request(method, path, follow_redirects=False)

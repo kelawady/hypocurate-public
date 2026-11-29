@@ -1,8 +1,10 @@
 # Stage B, merge 1, step 9: reading the examples without signing in (stop 3)
 
-Version 4, 2026-11-29. Branch `stage-b-estimate`, not pushed. Version 1 was commit aa580a9, version 3 commit
-6e61fb3; version 4 adds section 9 (the changes after the second-model review of version 3) and corrects the wording of
-sections 2, 3, 5 and 8 as that review asked. The commit this version describes, and the whole suite's result on it,
+Version 5, 2026-11-29. Branch `stage-b-estimate`, not pushed. Version 1 was commit aa580a9, version 3 commit
+6e61fb3, version 4 commit 006b52e; version 4 added section 9 (the changes after the second-model review of version 3)
+and corrected sections 2, 3, 5 and 8. Version 5 corrects the record after the review of the merge 1 packet (owner,
+2026-11-29): finding 3 approved, finding 10 added, finding 1's claim narrowed, finding 2's consequence stated, the
+observed answers to HEAD, section 8's timing marked historical, and the test counts reconciled (section 9). The commit this version describes, and the whole suite's result on it,
 are in the merge packet (stop 5), where this note is reviewed again with the rest of merge 1. A change to a safeguard
 (who can reach which page).
 
@@ -15,8 +17,9 @@ spends still needs the password.
 
 **One rule, in one place** (`hypocurate/web/app.py`, the `require_login` middleware). Before, only `/login`,
 `/health` and files under `/static/` were open, and they still are (each was open before this step and is unchanged by
-it; section 9 checks that none carries private content). Now these are also open, **for GET only** (FastAPI answers
-HEAD on these routes with 405 and no body):
+it; section 9 checks that none carries private content). Now these are also open, for GET. HEAD is let through to these
+exact addresses too (`OPEN_READ_METHODS`), and the routes, which declare GET only, answer it with 405 and an empty
+body; section 9 gives the observed answers:
 
 | Address | What it shows |
 |---|---|
@@ -28,7 +31,8 @@ HEAD on these routes with 405 and no body):
 | `/projects/<slug>/export/records.csv` | The example's records as a CSV, stored at load (section 9) |
 
 The settings are `OPEN_READ_METHODS`, `OPEN_READ_PATHS` and `OPEN_PROJECT_PATH`, which is an exact pattern. Every
-other address needs sign-in as before, and so does every method other than GET on the open addresses. That includes:
+other address needs sign-in as before, and so does every method other than GET and HEAD on the open addresses (HEAD
+reaches the route there and is refused with 405; section 9). That includes:
 - the re-run (`POST /projects/<slug>/rerun`);
 - the run, query, review, sources and agents pages;
 - the grain-size run's own addresses, its workbook included (its CSV is served at the project's address from version 3).
@@ -156,7 +160,8 @@ The register entry for the open pages names `OPEN_PROJECT_KINDS` too (step 10, s
   `/runs/<id>/workbook` still need sign-in. The kind rule applies unchanged.
 - **The Export step.** The CSV is linked for every visitor, at the project's address. The workbook is linked only
   signed in; a visitor who has not signed in reads "Sign in to download the workbook."
-- **Size and time.** On the preview the grain-size CSV is 2.3 MB (every record the run kept, from both sources) and
+- **Size and time** (historical: version 3 built the CSV on each request; since section 9's finding 5 the address
+  serves the bytes stored at load and builds nothing). On the preview the grain-size CSV is 2.3 MB (every record the run kept, from both sources) and
   takes about 0.6 s per fetch, against 0.4 s for the spall CSV. It is not cached (section 5: reading is not
   rate-limited).
 - **The workbook, for the owner's later decision.** Built on the preview from the same run, it takes 10.4 to 12.7 s
@@ -174,7 +179,8 @@ The register entry for the open pages names `OPEN_PROJECT_KINDS` too (step 10, s
 ## 9. After the second-model review of version 3 (owner's decisions, 2026-11-29)
 
 The review's verdict was "do not approve": it found no demonstrated hole and asked for stronger guarantees. The owner
-decided each finding; all of it is done in merge 1.
+decided each finding; all of it is done in merge 1. Version 5 corrects this section's record after the review of the
+merge 1 packet (marked "version 5" below).
 
 **Findings 2 and 6: a published list, checked first; failing closed.**
 - `OPEN_PROJECT_SLUGS` (`hypocurate/web/app.py`) holds the two examples, `grain-size-fcc-run-11` and
@@ -186,12 +192,20 @@ decided each finding; all of it is done in merge 1.
   (`OPEN_CHECK_FAILED`): no project content, and no handler runs. The slug lookup uses the unique index on (slug,
   version). The pool's own wait for a free connection is not shortened; the overall limit bounds what the visitor sees.
 - An unknown or missing kind is closed.
+- *Version 5, the consequence stated:* a new version under either published slug, if every version of that slug is an
+  example, is public as soon as its load commits. The live-load steps say so, and the load's confirmation prints
+  "public at once when loaded: yes" for each published slug before the owner types yes.
 
 **Finding 1, the light version.** Each open handler and both lists fetch a project's versions in one query and check
 the kind of every version they fetch, the one about to be shown included, and answer as closed if any is not an
 example. A private version committed between the middleware's check and the handler is therefore seen by the
 handler's own query. Everything else a page reads is keyed by that version's own id, and the project tables are
-append-only, so a version's papers, readings, values and stored result cannot change under it.
+append-only, so a row a page reads cannot be updated or deleted under it.
+*Version 5, the claim narrowed:* the database does not stop a new row being inserted later under an already loaded
+version (a new reader record under an existing reading, say). What prevents it is that only the loader writes papers,
+readings, records, values, the stored result and the stored file, and it writes them only for the versions it creates,
+inside the load's single transaction. A re-run is the one row added to an existing version afterwards, by design
+(`project_result` of kind `re_run`, beside the stored result, never replacing it).
 
 **Finding 5: the CSVs are built once, at load.** Each example version's records CSV is built when the version is
 loaded and stored in a new append-only table, `project_file` (migration 0011; the database checks the name, the size
@@ -218,7 +232,9 @@ visible signed in, so its absence is not an accident of the data. This found one
 each re-run with the name of the person who ran it, also to visitors not signed in; the name is now shown signed in
 only. The owner decided that the run and query numbers stay as plain text (register `open_pages_run_and_query_numbers`).
 
-**Finding 3: what each CSV publishes** (owner to approve). Both are scoped to their own example: the spall CSV to the
+**Finding 3: what each CSV publishes** (approved by the owner on 2026-11-29: both CSVs' contents as listed here,
+including the five rows below that say "accepted by K. El-Awady (AI-assisted review: ChatGPT; adjudication:
+Claude)"; register `open_records_csv_contents`). Both are scoped to their own example: the spall CSV to the
 version's own readings (841 rows, all of that version's records), the grain-size CSV to the run's own records (1,550
 rows, every one with `extraction_run_id` = the example's run).
 - *Spall* (29 columns): `paper`, `doi`, `shot`, `possible duplicate`, then for each of `spall_strength`, `strain_rate`,
@@ -231,6 +247,9 @@ rows, every one with `extraction_run_id` = the example's run).
   pilot's extracted records), `link provenance` and `values as reported` say "accepted by K. El-Awady (AI-assisted
   review: ChatGPT; adjudication: Claude)". No sign-in name, and nothing from outside its own run.
 
+**Finding 10: the existing tests changed** (version 5; it was left out of version 4). The review found the four
+existing test changes of section 4 justified and asked for nothing. Nothing was changed for it.
+
 **Findings 7, 9 and 11: wording.** Sections 2, 3, 5 and 8 are corrected: what the route walk enumerates and that its
 claim holds for the reviewed commit; no claim about timing, and which response fields are compared; the anonymous
 exposure stated; the reviewed commit and its suite result recorded in the merge packet.
@@ -241,7 +260,21 @@ append-only tables. One narrow case remains: the Home and projects list cards ar
 read while a new version of one example is being loaded can show one card from before the load and another from
 after. Both are public examples either way.
 
-**Tests.** `tests/test_web_open_pages.py` grows from 47 to 78 collected tests (14 to 33 test functions);
+**HEAD, observed** (version 5; the preview at this version, without signing in):
+
+| Request | Answer |
+|---|---|
+| HEAD on a published example's address or step (`/projects/spall-strength-30-papers`, `…/result`), and on `/` and `/help` | 405, empty body |
+| HEAD on a slug that does not exist or is not published (`/projects/no-such-project-x`) | 303 to `/login`, empty body |
+| HEAD on a trailing-slash address (`/projects/spall-strength-30-papers/`) | 303 to `/login`, empty body |
+
+Neither answer carries content. They are two different answers: an open address lets HEAD reach its route, which
+refuses it; any other address sends the visitor to sign in. Version 4's sentence that every method other than GET
+needs sign-in on the open addresses was wrong for HEAD; section 2 is corrected.
+
+**Tests.** `tests/test_web_open_pages.py` grows from 47 to 78 collected tests (14 to 33 test functions) at version 4
+(commit 006b52e); stop 4 added one (the grain-size re-run box: 79 at b09c2d4, the number in packet version 1); the
+review of the packet added one (the comparison's wording: 80 at this version);
 `tests/test_migrations_step0011.py` and `tests/test_example_bundle.py` gain one each. Mutation checks: no list check (1
 test fails), no handler check (5), a failed check not caught (4), a route that rebuilds the CSV (3), an open page that
 writes (2), the re-run's name shown to everyone (1).
