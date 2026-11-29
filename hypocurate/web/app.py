@@ -194,16 +194,22 @@ def create_app(
 
     @app.get("/projects/{slug}/export/records.csv")
     def project_records_csv(request: Request, slug: str):
-        """A read project's records, one row each (Stage B merge 1, step 8). Grain size uses its run's CSV."""
+        """A project's records, one row each (Stage B merge 1, step 8). A read project's are built from its reading;
+        an example tested by a site run serves that run's records CSV, the same bytes as /runs/<id>/records.csv,
+        here at the project's own address so that no run address is opened (owner, 2026-11-29). Its workbook stays
+        sign-in only."""
         from hypocurate.projects import steps as ps
         from hypocurate.projects import view as pv
+        from hypocurate.pipeline import workbook
         try:
             p = pv.project(engine, slug)
         except pv.NoSuchProject as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
-        if p["run"] is not None:
-            raise HTTPException(status_code=404, detail="this example's records are in its run's CSV")
-        return Response(ps.spall_records_csv(engine, p["id"]), media_type="text/csv; charset=utf-8",
+        data = (workbook.records_csv(engine, p["run_id"]) if p["run_id"] is not None
+                else ps.spall_records_csv(engine, p["id"]))
+        if data is None:
+            raise HTTPException(status_code=404, detail=f"no records for {slug}")
+        return Response(data, media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="hypocurate-{slug}-v{p["version"]}-records.csv"',
                                  "Cache-Control": "no-store"})
 

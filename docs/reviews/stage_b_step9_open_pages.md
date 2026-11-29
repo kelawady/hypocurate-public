@@ -1,6 +1,6 @@
 # Stage B, merge 1, step 9: reading the examples without signing in (stop 3)
 
-Version 2, 2026-11-29 (version 1 was commit aa580a9; section 8 is new). Branch `stage-b-estimate`, not pushed. For the owner's approval and a
+Version 3, 2026-11-29 (version 1 was commit aa580a9; section 8 is new in version 2, its last part in version 3). Branch `stage-b-estimate`, not pushed. For the owner's approval and a
 second-model review: this is a change to a safeguard (who can reach which page).
 
 ## 1. What the owner decided
@@ -20,13 +20,13 @@ spends still needs the password.
 | `/help` | The explanations from the glossary |
 | `/assumptions` | The assumptions register (already in the public copy of the repository) |
 | `/projects/<slug>` and `/projects/<slug>/<step>`, for the eight steps | One example project, step by step |
-| `/projects/<slug>/export/records.csv` | The spall example's records as a CSV |
+| `/projects/<slug>/export/records.csv` | The example's records as a CSV (the grain-size example's from version 3, section 8) |
 
 The settings are `OPEN_READ_METHODS`, `OPEN_READ_PATHS` and `OPEN_PROJECT_PATH`, which is an exact pattern. Every
 other address needs sign-in as before, and so does every method other than GET on the open addresses. That includes:
 - the re-run (`POST /projects/<slug>/rerun`);
 - the run, query, review, sources and agents pages;
-- the grain-size run's CSV and workbook.
+- the grain-size run's own addresses, its workbook included (its CSV is served at the project's address from version 3).
 
 **What a visitor who has not signed in sees:**
 - "Reading without signing in" and a sign-in link, where the signed-in name would be;
@@ -87,11 +87,11 @@ No test was skipped or deleted, and no tolerance was widened.
   can be seen there only by the owner. On the live site they will be open to anyone.
 - **The threat model is unchanged.** The access layer guards agents' data; this change is about people reading pages.
 
-## 6. Open question for the owner
+## 6. Open question for the owner (answered; see section 8)
 
-The grain-size example's CSV and workbook come from its run's pages, which still need sign-in. A visitor who has not
-signed in reads "Sign in to download these two files". Opening them would mean opening two run addresses for that one
-run. I have left them closed. Opening them is a small change if you want it.
+In version 1 the grain-size example's CSV and workbook came only from its run's pages, which need sign-in. The owner
+decided (2026-11-29): open the CSV at the project's own address, under the same kind rule; open no run address; keep
+the workbook sign-in only for now, and decide on it with caching after this review.
 
 ## 7. Still to do in merge 1
 
@@ -130,3 +130,27 @@ rule is removed and one loaded project is changed to the kind `uploaded`.
 - If the lists are not filtered, 3 tests fail.
 
 The register entry for the open pages names `OPEN_PROJECT_KINDS` too (step 10, same merge).
+
+### The grain-size example's records CSV (owner, 2026-11-29; version 3)
+
+- **What opens.** `/projects/<slug>/export/records.csv`, already on the open list, now also answers for an example
+  tested by a site run (the grain-size example). It serves that run's records CSV, the same bytes as
+  `/runs/<id>/records.csv`, built by the same function (`workbook.records_csv`). Before, that address answered "not
+  found" for such a project. No run address is opened: `/runs/<id>`, `/runs/<id>/records.csv` and
+  `/runs/<id>/workbook` still need sign-in. The kind rule applies unchanged.
+- **The Export step.** The CSV is linked for every visitor, at the project's address. The workbook is linked only
+  signed in; a visitor who has not signed in reads "Sign in to download the workbook."
+- **Size and time.** On the preview the grain-size CSV is 2.3 MB (every record the run kept, from both sources) and
+  takes about 0.6 s per fetch, against 0.4 s for the spall CSV. It is not cached (section 5: reading is not
+  rate-limited).
+- **The workbook, for the owner's later decision.** Built on the preview from the same run, it takes 10.4 to 12.7 s
+  per build (four builds; 390 KB). It is built afresh on every request. That is why it stays closed until the decision
+  on caching.
+
+**Tests (4 more).** These use a completed site run and an example project tested by it:
+- the CSV opens without sign-in, its bytes equal the run's CSV read signed in, and its file name is the project's;
+- the run's page, CSV and workbook, and `/projects/<slug>/export/workbook`, still send the visitor to sign in;
+- the Export step links the CSV for everyone and the workbook only when signed in, with the sign-in sentence otherwise;
+- the CSV closes when the project's kind is not `example`.
+
+**Mutation check:** if the address does not serve the run's CSV, the first test fails.

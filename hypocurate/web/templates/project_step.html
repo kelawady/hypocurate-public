@@ -204,9 +204,9 @@
 
 {% elif step == "export" %}
   <section><h2>Files</h2><ul class="downloads">
-  {% if r %}{% if not signed_in %}<li class="muted"><a href="/login">Sign in</a> to download these two files: they come from the run's own pages.</li>{% endif %}
-    <li>{% if signed_in %}<a href="/runs/{{ r.run }}/records.csv">The records (CSV)</a>{% else %}The records (CSV){% endif %}: every record the run kept, with its source and whether it entered the test.</li>
-    <li>{% if signed_in %}<a href="/runs/{{ r.run }}/workbook">The workbook (Excel)</a>{% else %}The workbook (Excel){% endif %}: the records, the plan, the result and the checks, one sheet each.</li>
+  {% if r %}<li><a href="/projects/{{ p.slug }}/export/records.csv">The records (CSV)</a>: every record the run kept, with its source and whether it entered the test.</li>
+    <li>{% if signed_in %}<a href="/runs/{{ r.run }}/workbook">The workbook (Excel)</a>{% else %}The workbook (Excel){% endif %}: the records, the plan, the result and the checks, one sheet each.{% if not signed_in %}
+      <span class="muted"><a href="/login">Sign in</a> to download the workbook.</span>{% endif %}</li>
   {% else %}<li><a href="/projects/{{ p.slug }}/export/records.csv">The records (CSV)</a>: every record the reader kept, one row each, with the
       value used for each main field, its unit, its tags and labels, and where in the paper it came from. Possible duplicates are included and marked.</li>{% endif %}
   </ul>

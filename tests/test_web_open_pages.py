@@ -188,3 +188,73 @@ def test_a_project_with_any_version_that_is_not_an_example_is_closed(own):
         assert c.get(path).headers.get("location") == "/login", path
     assert "mixed-test" not in c.get("/projects").text and "mixed-test" not in c.get("/").text
     assert "mixed-test" in signed_in(engine, url).get("/projects").text
+
+
+# --- the grain-size example's records CSV, at the project's own address (owner, 2026-11-29, question 3) -------------
+
+GRAIN = "grain-test"
+
+
+@pytest.fixture(scope="module")
+def grain(admin, database_url, template_database):
+    """A completed site run and an example project tested by it (the grain-size example's shape)."""
+    import pipeline_world as pw
+    import stub_provider as sp
+    from conftest import _create, _drop, url_for
+    from hypocurate.db.engine import make_engine
+    from test_example_bundle import example
+    from test_web_runs import completed
+    name = _create(admin, "hypocurate_t", template=template_database)
+    url = url_for(database_url, name)
+    engine = make_engine(url)
+    stub = sp.StubProvider()
+    try:
+        pw.registered(engine, ("mpea", "tamu_fcc"))
+        rid = completed(engine, stub)
+        with engine.connect() as conn:
+            fp = conn.execute(text("SELECT fingerprint FROM run_snapshot WHERE run_id = :r"), dict(r=rid)).scalar_one()
+        load(engine, {**example(slug=GRAIN, test={"run_freeze_fingerprint": fp}), "plan_after_data": False})
+        yield engine, url, rid
+    finally:
+        stub.close()
+        engine.dispose()
+        _drop(admin, name)
+
+
+def test_the_grain_size_examples_records_csv_is_open_at_the_projects_address_and_is_the_runs_csv(grain):
+    from hypocurate.pipeline import workbook
+    engine, url, rid = grain
+    resp = make_client(engine, url).get(f"/projects/{GRAIN}/export/records.csv")
+    assert resp.status_code == 200 and resp.headers["content-type"].startswith("text/csv")
+    assert resp.content == workbook.records_csv(engine, rid).encode("utf-8")
+    assert resp.content == signed_in(engine, url).get(f"/runs/{rid}/records.csv").content
+    assert f'filename="hypocurate-{GRAIN}-v1-records.csv"' in resp.headers["content-disposition"]
+
+
+def test_no_run_address_is_opened_and_the_workbook_still_needs_sign_in(grain):
+    engine, url, rid = grain
+    c = make_client(engine, url)
+    for path in (f"/runs/{rid}/records.csv", f"/runs/{rid}/workbook", f"/runs/{rid}", f"/projects/{GRAIN}/export/workbook"):
+        resp = c.get(path)
+        assert resp.status_code == 303 and resp.headers["location"] == "/login", path
+
+
+def test_the_grain_size_export_step_links_the_csv_to_everyone_and_the_workbook_to_signed_in_visitors(grain):
+    engine, url, rid = grain
+    page = make_client(engine, url).get(f"/projects/{GRAIN}/export").text
+    assert f'href="/projects/{GRAIN}/export/records.csv"' in page and f'href="/runs/{rid}/workbook"' not in page
+    assert f"/runs/{rid}/records.csv" not in page
+    assert "Sign in to download the workbook." in plain(page)
+    signed = signed_in(engine, url).get(f"/projects/{GRAIN}/export").text
+    assert f'href="/projects/{GRAIN}/export/records.csv"' in signed and f'href="/runs/{rid}/workbook"' in signed
+    assert "Sign in to download the workbook" not in plain(signed)
+
+
+def test_the_grain_size_csv_is_closed_when_the_project_is_not_an_example(grain):
+    engine, url, _ = grain
+    make_kind(engine, GRAIN, "uploaded")
+    try:
+        resp = make_client(engine, url).get(f"/projects/{GRAIN}/export/records.csv")
+        assert resp.status_code == 303 and resp.headers["location"] == "/login"
+    finally:
+        make_kind(engine, GRAIN, "example")           # the module's other tests read it as an example
