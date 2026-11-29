@@ -1,0 +1,125 @@
+{
+ "note": "SHA-256 and size of every PDF under data/papers/<folder>/ (owner, 2026-11-29). Written by scripts/add_paper_hashes.py; checked by tests/test_example_papers.py.",
+ "papers": {
+  "data/papers/spall/Paper1.pdf": {
+   "sha256": "64ce39ebad0ae156036b6a2118aa616a092afb06c20629057b459eaac6c8289d",
+   "bytes": 1099652
+  },
+  "data/papers/spall/Paper10.pdf": {
+   "sha256": "326d2dda20cc64d99d26a9a4dd264f9742cdd838a4f77124bf2a6ab91f9aa000",
+   "bytes": 9781814
+  },
+  "data/papers/spall/Paper11.pdf": {
+   "sha256": "d52783bd66db6db5da89f534f04140ce833949ce3520315a17d8f9ae69626d15",
+   "bytes": 3429015
+  },
+  "data/papers/spall/Paper12.pdf": {
+   "sha256": "c25b40cf96701ef3572543dac2affa87fcd7447c27f769102766b701a267b95e",
+   "bytes": 3127473
+  },
+  "data/papers/spall/Paper13.pdf": {
+   "sha256": "553ec2b5e49079fb98620c0bac51b3e8c9b271513d70171d5af45eae975e244f",
+   "bytes": 614251
+  },
+  "data/papers/spall/Paper14.pdf": {
+   "sha256": "fc96dfbfe9b3e98606e152ea54bff43fa4aa0ab464cccaefd67e0fde67b45118",
+   "bytes": 4939500
+  },
+  "data/papers/spall/Paper15.pdf": {
+   "sha256": "e2d36f1f2f6658fcf97f475bcecea9547ca1bc78b87ee133176e4d72a0b3ef38",
+   "bytes": 3491325
+  },
+  "data/papers/spall/Paper16.pdf": {
+   "sha256": "0124fcdc424e92e051062aa08a973a879c970c795151f853c784fcd4cb57ce2d",
+   "bytes": 214773
+  },
+  "data/papers/spall/Paper17.pdf": {
+   "sha256": "837d201a4e6769324a0f483a3e1f765f70bf7ce964506fb4422539c723f9de22",
+   "bytes": 5692014
+  },
+  "data/papers/spall/Paper18.pdf": {
+   "sha256": "91f45a193a2e7eab1e34e766f23e48b2772899bdf5eec3c326e5bfdf24f8441c",
+   "bytes": 2417100
+  },
+  "data/papers/spall/Paper19.pdf": {
+   "sha256": "ab7e9b6bcff32c41dba657727e0803dbee4cc8bfd47d7c0378a96280454c415f",
+   "bytes": 3549040
+  },
+  "data/papers/spall/Paper2.pdf": {
+   "sha256": "d219d51f670f33c95fc2f0f0b3f03213b9ce97bb1e2a64c8c1c4d714092ab0e3",
+   "bytes": 770870
+  },
+  "data/papers/spall/Paper20.pdf": {
+   "sha256": "d55e0d59d275c4a1ef55d05bea89183285836c8dd47d26df8aca5d0bf9b89084",
+   "bytes": 5920274
+  },
+  "data/papers/spall/Paper21.pdf": {
+   "sha256": "89543d4aa66fdf37a23aef4e1e5ef93e0880aa31c7e65f2eb98c8e32f9ae35ae",
+   "bytes": 7451515
+  },
+  "data/papers/spall/Paper22.pdf": {
+   "sha256": "5eedf9e70864955307afa298f04fd4975e76bc3db7a8d177a3e3bfb1d0a8cf34",
+   "bytes": 187209
+  },
+  "data/papers/spall/Paper23.pdf": {
+   "sha256": "192cd3236aeada47e8f8323576f23644dee0d0d3b4393d70a5674e6db54d1721",
+   "bytes": 3173165
+  },
+  "data/papers/spall/Paper24.pdf": {
+   "sha256": "7c39660a5a4ccbed9008cb3b8d62c3c49e92e05bce2a7e3bdfccde69956332c0",
+   "bytes": 2942631
+  },
+  "data/papers/spall/Paper25.pdf": {
+   "sha256": "d40897efce5d3cc5595406e31343df3420c6a638a7d0193ab79529e64be0b3d0",
+   "bytes": 5923407
+  },
+  "data/papers/spall/Paper26.pdf": {
+   "sha256": "4477a02d983d3497ba75e42feb92eccd9b03f367da766774bb58f65a811a5ed6",
+   "bytes": 643799
+  },
+  "data/papers/spall/Paper27.pdf": {
+   "sha256": "51c207c1e1d9d5f42abaf4e4364c2f55aa1b9c2ec2d07670238a0d4e751c1eff",
+   "bytes": 2474590
+  },
+  "data/papers/spall/Paper28.pdf": {
+   "sha256": "2788ef918bfed4a34f24700ae025c531b3b5aa144a438e4191e6a1887056bb50",
+   "bytes": 3504749
+  },
+  "data/papers/spall/Paper29.pdf": {
+   "sha256": "231e855ac1e9e841b2cd7c857fe5dcee6fa10a5a3912900d4c8db6f0bba7f1c8",
+   "bytes": 6335890
+  },
+  "data/papers/spall/Paper3.pdf": {
+   "sha256": "b1d2ba0fce5fd9372d8bd838cfa5f0dea626ce0e207776dbbb714e6d8865c591",
+   "bytes": 1204194
+  },
+  "data/papers/spall/Paper30.pdf": {
+   "sha256": "0b5eee8f926be5051761f2aafbee6cdee4c08c660230f2cf69ad941219924ea1",
+   "bytes": 1140082
+  },
+  "data/papers/spall/Paper4.pdf": {
+   "sha256": "38a25b412c3e8afe899ad9c52faf9331f9c16cd272bb13638549224f76f3e0ca",
+   "bytes": 4192157
+  },
+  "data/papers/spall/Paper5.pdf": {
+   "sha256": "c92cd794681fb02d389a1281207ee2b7de501cfb5861ce85ff2aea4465170167",
+   "bytes": 393687
+  },
+  "data/papers/spall/Paper6.pdf": {
+   "sha256": "5435896fceaf97f04b1448b3eecc217e885e2ef4a63980a16ad76f7bd8555fb5",
+   "bytes": 1254369
+  },
+  "data/papers/spall/Paper7.pdf": {
+   "sha256": "f93fcba11dc249a5a57f7f0f6890f7b7d00b694b218f6c6559eaa1a89c665657",
+   "bytes": 3767218
+  },
+  "data/papers/spall/Paper8.pdf": {
+   "sha256": "5cef21789f3355325a03e07cbe4fa599dbd0ec524f129ced89bba412db83b089",
+   "bytes": 644768
+  },
+  "data/papers/spall/Paper9.pdf": {
+   "sha256": "cfc9342a55308818637d02e332aa6ed68608ab19a8e7ef89126a11b5c20ffe73",
+   "bytes": 11358747
+  }
+ }
+}

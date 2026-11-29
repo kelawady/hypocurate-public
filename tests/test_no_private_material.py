@@ -1,12 +1,16 @@
 """No material that is not ours to publish sits in the repository folder (final phase, owner, 2026-11-27).
 
-The papers, the human-curated tables and every per-record result live outside the repository (under ~/hc-work/), and
-code reads them only from a path given on the command line. This test is the tripwire for the repository folder
-itself: it walks the files on disk (the test image holds no .git, so it cannot ask git), by name only.
+The reference tables and every per-record result live outside the repository (under ~/hc-work/), and code reads them
+only from a path given on the command line. This test is the tripwire for the repository folder itself: it walks the
+files on disk (the test image holds no .git, so it cannot ask git), by name only.
 
-- No paper of the kind the final phase reads (PaperN.pdf) and no human-curated table, anywhere in the folder.
-- Every PDF, spreadsheet or Word file is either one of the documents listed here (each reviewed when it was added) or
-  sits in a folder that .gitignore keeps out of every commit.
+- No reference table (the JHU spall table and its source workbook), anywhere in the folder.
+- Every PDF, spreadsheet or Word file is one of the documents listed here (each reviewed when it was added), a PDF in
+  the example papers' folder, or sits in a folder that .gitignore keeps out of every commit.
+
+The example papers' folder (owner, 2026-11-29, Stage B decision 6): the restriction on the 30 spall papers is lifted.
+Any PDF directly in `data/papers/spall/` is allowed by folder; the owner decides which papers go there, with no
+listing or review per paper. The rule for the reference tables is unchanged.
 
 A new document needs the owner's decision and an entry here; the public-copy scan has its own list."""
 import os
@@ -33,9 +37,11 @@ KNOWN_DOCUMENTS = frozenset({
     "docs/sprint2/review/review_sheet_v2.xlsx",
     "docs/sprint2/review/review_sheet_v2_reviewed.xlsx",
 })
+# The example papers' folder (owner, 2026-11-29): a PDF directly in it is allowed by folder.
+PAPER_FOLDER = "data/papers/spall/"
 # Folders whose documents .gitignore keeps out of every commit (the Sprint 2 pilot's papers fetched by hand).
 IGNORED = {"docs/sprint2/byhand/": "docs/sprint2/byhand/", "docs/sprint2/review/": "docs/sprint2/review/*.pdf"}
-PRIVATE_NAMES = re.compile(r"(^|/)Paper\d+\.pdf$|ground[ _-]?truth|database_spall", re.IGNORECASE)
+PRIVATE_NAMES = re.compile(r"ground[ _-]?truth|database_spall", re.IGNORECASE)   # the reference tables
 
 
 def files():
@@ -50,13 +56,19 @@ def ignored(path):
                for folder, pattern in IGNORED.items())
 
 
-def test_no_paper_or_human_curated_table_in_the_folder():
+def example_paper(path):
+    """A PDF directly in the example papers' folder (not in a folder below it)."""
+    return path.startswith(PAPER_FOLDER) and "/" not in path[len(PAPER_FOLDER):] and path.lower().endswith(".pdf")
+
+
+def test_no_reference_table_in_the_folder():
     found = sorted(p for p in files() if PRIVATE_NAMES.search(p))
     assert found == [], found
 
 
 def test_every_document_is_known_or_kept_out_of_commits():
-    unknown = sorted(p for p in files() if DOCUMENT.search(p) and p not in KNOWN_DOCUMENTS and not ignored(p))
+    unknown = sorted(p for p in files() if DOCUMENT.search(p) and p not in KNOWN_DOCUMENTS and not ignored(p)
+                     and not example_paper(p))
     assert unknown == [], unknown
 
 
@@ -66,8 +78,16 @@ def test_the_ignored_folders_are_in_gitignore():
 
 
 def test_the_rule_catches_the_names_it_is_for():
-    for name in ("x/Paper7.pdf", "Paper30.pdf", "data/Ground_truth Table.xlsx", "a/groundtruth.csv",
-                 "b/Database_Spall_New.xlsx"):
+    for name in ("data/Ground_truth Table.xlsx", "a/groundtruth.csv", "b/Database_Spall_New.xlsx",
+                 "data/papers/spall/Ground_truth Table.xlsx"):
         assert PRIVATE_NAMES.search(name), name
-    for name in ("docs/paper_notes.md", "hypocurate/scoring/score.py", "tests/test_paper1.py"):
+    for name in ("docs/paper_notes.md", "hypocurate/scoring/score.py", "tests/test_paper1.py",
+                 "data/papers/spall/Paper7.pdf"):
         assert not PRIVATE_NAMES.search(name), name
+
+
+def test_only_pdfs_directly_in_the_example_papers_folder_are_allowed_by_folder():
+    assert example_paper("data/papers/spall/Paper7.pdf") and example_paper("data/papers/spall/Paper30.PDF")
+    for name in ("data/papers/spall/sub/Paper7.pdf", "data/papers/other/Paper7.pdf", "data/Paper7.pdf",
+                 "Paper7.pdf", "data/papers/spall/Ground_truth Table.xlsx", "data/papers/spall/notes.docx"):
+        assert not example_paper(name), name
