@@ -289,8 +289,19 @@ Still owed:
      entry shows that history. About 3 hours, in merge 2.
    - **`render.yaml`:** the three settings stay out of it. The code uses its defaults until the owner sets them in the
      dashboard.
-6. **The PDF check changes** (section 5) (asked 2026-11-29).
-7. **Migration 0011** (section 6), when it is written.
+6. **The PDF check changes. Decided (owner, 2026-11-29): option B, by folder.**
+   - **The rule:** any PDF under `data/papers/spall/` is allowed in both `tests/test_no_private_material.py` and
+     `scripts/publish/scan.py`. The owner decides which papers go there; no listing or review per paper.
+   - **The pattern:** `PaperN.pdf` comes out of the test's pattern and rule. The reference-table names stay in both;
+     that rule is unchanged.
+   - **The manifest:** every PDF in the folder gets its SHA-256 in `data/manifest.json`, and one command adds the
+     hashes for any new PDFs placed there.
+   - **The docstring:** the reader's docstring is reworded.
+   - **Before anything is committed:** the public-copy scan runs on a throwaway local build that includes the 30
+     PDFs, and any words it finds go to the owner, who decides each.
+   - **Approval:** the exact diff of the two checks is shown to the owner before it is committed. They are safeguard
+     changes.
+7. **Migration 0011** (section 6) (asked 2026-11-29).
 
 ## 5. The 30 spall PDFs: storage, and what blocks them today
 
