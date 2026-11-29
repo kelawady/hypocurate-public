@@ -134,6 +134,20 @@ def test_one_imported_reading_per_paper_and_its_cost_names_its_source(w):
                               data_file="data/papers/spall/Paper2.pdf"), source=None)
 
 
+@pytest.mark.parametrize("kind", ["first_read", "re_read"])
+def test_only_an_imported_reading_stores_a_cost(w, kind):
+    """Owner, 2026-11-29 (the condition on decision A for the cost test): reading.cost_usd is a copy of the Stage A
+    ledger's cost for an imported reading. A live reading's cost is computed from its model_call rows and never stored
+    a second time. Merge 2 widens the allowed kinds; done here first, the cost rule must still refuse."""
+    pp = paper(w, project(w))
+    w.run_sql("ALTER TABLE reading DROP CONSTRAINT ck_reading_kind")   # what merge 2's 0012 does to add its kinds
+    live = ("INSERT INTO reading (project_paper_id, kind, reader, reader_sha256, profile, profile_sha256, read_at, "
+            "cost_usd, cost_source, source_sha256, paper_info, imported_by) VALUES (:pp, :k, 'reader version 2', :h, "
+            "'spall_strength_v2_1', :h, now(), :c, :cs, :h, '{}', 'worker') RETURNING id")
+    w.rejected(live, "ck_reading_cost_imported_only", pp=pp, k=kind, h=H, c=0.5, cs="model_call")
+    w.val(live, pp=pp, k=kind, h=H, c=None, cs=None)                     # the same reading without a stored cost
+
+
 def test_a_value_s_stored_form_names_its_own_field_and_tag(w):
     rec = record(w, reading(w, paper(w, project(w))))
     value(w, rec)

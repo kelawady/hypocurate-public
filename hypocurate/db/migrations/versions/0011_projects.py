@@ -144,6 +144,9 @@ def upgrade() -> None:
         sa.CheckConstraint(f"profile_sha256 {SHA256}", name=ck('ck_reading_profile_sha256')),
         sa.CheckConstraint("cost_usd IS NULL OR cost_usd >= 0", name=ck('ck_reading_cost')),
         sa.CheckConstraint("(cost_usd IS NULL) = (cost_source IS NULL)", name=ck('ck_reading_cost_pair')),
+        # Owner, 2026-11-29: a stored cost is a copy of the Stage A ledger's, for an imported reading only. A live
+        # reading's cost is computed from its model_call rows and never stored a second time.
+        sa.CheckConstraint("cost_usd IS NULL OR kind = 'imported'", name=ck('ck_reading_cost_imported_only')),
         sa.CheckConstraint(_named('cost_source', nullable=True), name=ck('ck_reading_cost_source')),
         sa.CheckConstraint(f"source_sha256 {SHA256}", name=ck('ck_reading_source_sha256')),
         sa.CheckConstraint("jsonb_typeof(paper_info) = 'object'", name=ck('ck_reading_paper_info')),

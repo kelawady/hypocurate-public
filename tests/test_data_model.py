@@ -1175,7 +1175,11 @@ def test_no_table_stores_token_or_cost_totals(w):
     columns = w.rows("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public' "
                      "AND table_name IN (SELECT table_name FROM information_schema.tables WHERE table_type = 'BASE TABLE' "
                      "AND table_schema = 'public') AND (column_name LIKE '%token%' OR column_name LIKE '%cost%')")
-    assert {t for t, _ in columns} == {"model_call"}
+    # Owner, 2026-11-29 (decision A): one exception, reading's copy of the Stage A ledger cost for an imported reading,
+    # shown on the Reading screen and not counted by the caps (only an imported reading may hold it:
+    # ck_reading_cost_imported_only, tests/test_migrations_step0011.py). Exactly these two columns; any other fails.
+    assert {t for t, _ in columns} == {"model_call", "reading"}
+    assert {c for t, c in columns if t == "reading"} == {"cost_usd", "cost_source"}
 
 
 @pytest.mark.parametrize("finishing", [False, True])
