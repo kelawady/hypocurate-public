@@ -90,3 +90,8 @@ Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
     the loader is inside the version 2 freeze): `profiles._check_v2` should raise `ProfileError`, not `AttributeError`,
     on a `conflict_preferences` entry that is not a mapping, and should check that the reference table file is beside
     the profile (its message says so; `is_file()` on the joined path does not enforce it).
+27. **Pooled database connections left open at the suite's shutdown** (owner, 2026-11-28): after the last test,
+    SQLAlchemy finalises pooled connections whose test databases teardown has already dropped, and prints
+    `AdminShutdown` ("terminating connection due to administrator command") tracebacks: 12 and 8 in two local runs of
+    the merge's suite, 1 on GitHub (run 46196987512). Not failures. Find which test module leaves pooled connections
+    open at shutdown and dispose of them (`engine.dispose()`).
