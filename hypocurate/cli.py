@@ -89,6 +89,13 @@ def main(argv: list[str] | None = None) -> int:
         print(settings.version)
         return 0
     engine = make_engine(settings.database_url)
+    try:
+        return _command(args, engine)
+    finally:
+        engine.dispose()       # Stage B item 27: no pooled connection outlives the command
+
+
+def _command(args, engine) -> int:
     if args.command == "check-db":
         reachable = database_reachable(engine)
         print("database reachable" if reachable else "database NOT reachable")

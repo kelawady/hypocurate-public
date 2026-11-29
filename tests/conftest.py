@@ -12,8 +12,36 @@ import uuid
 import pytest
 from sqlalchemy import make_url, text
 
+import weakref
+
+from hypocurate.db import engine as _engine_module
 from hypocurate.db import migrate
 from hypocurate.db.engine import database_reachable, make_engine
+
+# Stage B item 27 (owner, 2026-11-28): pooled connections left open at the suite's end. Many tests make an engine on
+# their own scratch database and never dispose of it; when the database is dropped its connections are terminated, and
+# at the interpreter's exit SQLAlchemy finalises them and prints AdminShutdown tracebacks. Every engine the code makes
+# (make_engine calls this module's create_engine) is tracked here, and _drop disposes of the ones on the database it is
+# about to drop. Test-side only: the code's own engines are unchanged (the command line disposes of its own).
+_LIVE_ENGINES: "weakref.WeakSet" = weakref.WeakSet()
+_real_create_engine = _engine_module.create_engine
+
+
+def _tracked_create_engine(*args, **kwargs):
+    engine = _real_create_engine(*args, **kwargs)
+    _LIVE_ENGINES.add(engine)
+    return engine
+
+
+_engine_module.create_engine = _tracked_create_engine
+
+
+def dispose_engines_on(name: str) -> int:
+    """Dispose of every live engine whose database is `name`; returns how many."""
+    found = [e for e in list(_LIVE_ENGINES) if e.url.database == name]
+    for e in found:
+        e.dispose()
+    return len(found)
 
 # Step 8b: the regression suite makes no live model call (owner's standing requirement). For the whole test
 # process, and every guarded child it starts (they copy this environment): no provider credential, and the
@@ -62,6 +90,7 @@ def _create(admin, prefix: str, template: str | None = None) -> str:
 
 
 def _drop(admin, name: str) -> None:
+    dispose_engines_on(name)
     with admin.connect() as conn:
         conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
 
