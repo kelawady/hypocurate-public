@@ -21,8 +21,9 @@
       <li><a href="/assumptions"{% if active == "assumptions" %} aria-current="page"{% endif %}>Assumptions</a></li>
       <li><a href="/help"{% if active == "help" %} aria-current="page"{% endif %}>Help</a></li>
     </ul>
-    <div class="who">Signed in: <strong>{{ signed_in_as or "no name (sign in again)" }}</strong>
+    {% if signed_in %}<div class="who">Signed in: <strong>{{ signed_in_as or "no name (sign in again)" }}</strong>
       <form method="post" action="/logout" class="logout"><button type="submit" class="link">Sign out</button></form></div>
+    {% else %}<div class="who">Reading without signing in <a href="/login">Sign in</a></div>{% endif %}
   </nav>
 {% else %}
   <header><span class="brand">HypoCurate</span></header>

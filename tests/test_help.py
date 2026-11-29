@@ -60,6 +60,9 @@ def test_the_help_page_can_be_searched(own):
     assert "contain “spending cap”" in shown
 
 
-def test_the_help_page_needs_the_login(own):
+def test_the_help_page_is_open_without_signing_in(own):
+    # Stage B merge 1, step 9 (owner's decision 1, 2026-11-29): Help is one of the pages read without signing in; it
+    # was sign-in only before. Every other address is checked in tests/test_web_open_pages.py.
     engine, url = own
-    assert make_client(engine, url).get("/help").status_code == 303
+    r = make_client(engine, url).get("/help")
+    assert r.status_code == 200 and "Reading without signing in" in r.text

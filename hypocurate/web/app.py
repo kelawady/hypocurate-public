@@ -19,6 +19,7 @@ to a query sends the version it showed and its fingerprint, which the pipeline c
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, Form, HTTPException, Query, Request
@@ -40,6 +41,14 @@ HERE = Path(__file__).resolve().parent
 SESSION_COOKIE = "hypocurate_session"
 SESSION_MAX_AGE = 12 * 60 * 60
 PUBLIC_PATHS = frozenset({"/login", "/health"})  # exact matches only
+# Stage B merge 1, step 9 (owner's decision 1, 2026-11-29: option A; a safeguard change, stop 3): the example projects
+# are read-only without signing in. Only GET and HEAD of these addresses are open; every other address, and every
+# other method on these, needs sign-in, as before. Nothing open writes to the database or spends: each open route only
+# reads. tests/test_web_open_pages.py walks every route of the app and checks that no other address is open.
+OPEN_READ_METHODS = frozenset({"GET", "HEAD"})
+OPEN_READ_PATHS = frozenset({"/", "/projects", "/help", "/assumptions"})
+OPEN_PROJECT_PATH = re.compile(r"^/projects/[a-z0-9-]+(?:/(?:claim|plan|papers|reading|records|dataset|result|export)"
+                               r"|/export/records\.csv)?$")
 STATIC_PREFIX = "/static/"
 # What the run page says after an action: fixed words, chosen by a fixed key (never text from the address).
 DONE = {"confirmed": "Confirmed under your name. The run waits for a worker to take it up; this page updates by itself.",
@@ -93,7 +102,8 @@ def create_app(
     @app.middleware("http")
     async def require_login(request: Request, call_next):
         path = request.url.path
-        public = path in PUBLIC_PATHS or path.startswith(STATIC_PREFIX)
+        public = path in PUBLIC_PATHS or path.startswith(STATIC_PREFIX) or (
+            request.method in OPEN_READ_METHODS and (path in OPEN_READ_PATHS or OPEN_PROJECT_PATH.match(path) is not None))
         if not public and not request.session.get("signed_in"):
             return RedirectResponse("/login", status_code=303)
         return await call_next(request)
@@ -110,12 +120,14 @@ def create_app(
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
     def page(request: Request, name: str, context: dict, status_code: int = 200, spending: bool = True):
-        """A signed-in page: the menu with the signed-in name, the session's form token, and the spending panel (on
-        the pages that read the database; the home and assumptions pages do not)."""
+        """A page with the menu: the signed-in name (or a sign-in link on an open page read without signing in), the
+        session's form token, and the spending line (signed in only, on the pages that read the database; the home
+        and assumptions pages do not)."""
         from hypocurate.pipeline import run_view
         return templates.TemplateResponse(request, name, {
-            **context, "signed_in_as": request.session.get("name") or "", "csrf_token": security.csrf_token(request),
-            "csrf_field": security.CSRF_FIELD, "spending": run_view.spending(engine) if spending else None},
+            **context, "signed_in_as": request.session.get("name") or "", "signed_in": bool(request.session.get("signed_in")),
+            "csrf_token": security.csrf_token(request), "csrf_field": security.CSRF_FIELD,
+            "spending": run_view.spending(engine) if spending and request.session.get("signed_in") else None},
             status_code=status_code)
 
     def project_cards() -> list[dict]:

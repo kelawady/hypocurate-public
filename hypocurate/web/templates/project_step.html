@@ -22,8 +22,8 @@
   <p class="muted">{% if r %}Property: yield strength against grain size, in FCC high-entropy alloys.{% else %}Property: spall
     strength against strain rate, in metals and alloys.{% endif %} The test asks whether the slope k is above zero.</p>
   <details><summary>Where this claim comes from</summary>
-    {% if r %}<p>It was entered as a query on the site: <a href="/queries/{{ r.query }}">query {{ r.query }}</a>, tested in
-      <a href="/runs/{{ r.run }}">run {{ r.run }}</a>. As the query was written: {{ r.claim }}</p>
+    {% if r %}<p>It was entered as a query on the site: {% if signed_in %}<a href="/queries/{{ r.query }}">query {{ r.query }}</a>{% else %}query {{ r.query }}{% endif %}, tested in
+      {% if signed_in %}<a href="/runs/{{ r.run }}">run {{ r.run }}</a>{% else %}run {{ r.run }} (<a href="/login">sign in</a> to open the query and run pages){% endif %}. As the query was written: {{ r.claim }}</p>
     {% else %}<p>It is the claim of the spall study's plan ({{ p.plan_key }}), with the reader's profile {{ p.profile }}.</p>{% endif %}
   </details></section>
 
@@ -136,7 +136,7 @@
     <p class="muted small">A source alone counts only its alloys with at least two grain sizes in that source, so the sources alone can add up to fewer records than the test used.</p></details>{% endif %}{% endif %}
   <details><summary>The frozen dataset's fingerprint</summary><p>{% if counts and counts.frozen_at %}Frozen {{ counts.frozen_at }}. {% endif %}Fingerprint
     <span class="mono">{{ p.stored.dataset_sha256 }}</span>. Nothing in it changes after the freeze.</p>
-    {% if r %}<p><a href="/runs/{{ r.run }}">The run page</a> lists the records used and left out, each with its reason.</p>{% endif %}</details>
+    {% if r %}<p>{% if signed_in %}<a href="/runs/{{ r.run }}">The run page</a>{% else %}The run page (<a href="/login">sign in</a> to open it){% endif %} lists the records used and left out, each with its reason.</p>{% endif %}</details>
   </section>
 
 {% elif step == "result" %}
@@ -172,7 +172,7 @@
     {% if r %}<dl class="rows">{% for row in r.plan_rows %}<dt>{{ row.part }}</dt><dd>{{ row.setting|units }}</dd>{% endfor %}</dl>
     {% else %}<p>Locked plan {{ p.plan_key }}; its rules are on the <a href="/projects/{{ p.slug }}/plan">Plan</a> step.</p>{% endif %}</details>
   <details><summary>Records used and left out, with reasons</summary>
-    {% if r %}<p><a href="/runs/{{ r.run }}">The run page</a> lists every record with the plan's decision.</p>
+    {% if r %}<p>{% if signed_in %}<a href="/runs/{{ r.run }}">The run page</a>{% else %}The run page (<a href="/login">sign in</a> to open it){% endif %} lists every record with the plan's decision.</p>
     {% else %}<dl class="rows">{% for reason, n in p.stored.numbers.primary.reasons.items() %}<dt>{{ reason|replace("_", " ") }}</dt><dd>{{ n }}</dd>{% endfor %}</dl>{% endif %}</details>
   {% if res.comparison %}<details><summary>What each of the plan's rules changes on its own</summary>
     <table class="list"><thead><tr><th>Rule applied alone</th><th>Slope</th><th>Records</th><th>Alloys</th></tr></thead><tbody>
@@ -190,8 +190,9 @@
     <dt>Dataset fingerprint</dt><dd class="mono">{{ p.stored.dataset_sha256 }}</dd></dl></details>
   <details><summary>Assumptions applied</summary><p>Every default and assumption is on the <a href="/assumptions">Assumptions</a> page.</p></details>
   <div class="rerun" id="rerun">
-    <form method="post" action="/projects/{{ p.slug }}/rerun"><input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+    {% if signed_in %}<form method="post" action="/projects/{{ p.slug }}/rerun"><input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
       <button type="submit" class="secondary">Re-run the test</button></form>
+    {% else %}<p class="muted"><a href="/login">Sign in</a> to re-run the test.</p>{% endif %}
     <p class="muted small">The same records and the same locked plan, the statistics again: a few seconds, no model call. It never changes the stored result.</p>
     {% for x in res.reruns %}<p class="{{ 'ok' if x.matches_stored else 'error' }}">Re-run on {{ x.computed_at.strftime('%-d %b %Y, %H:%M UTC') }} by {{ x.computed_by }}:
       {% if x.matches_stored %}the same numbers as stored{% if r %} (every one of the run's {{ x.numbers.compared }} stored analyses){% endif %}.{% else %}differs from the stored result: {{ x.numbers.differences|join("; ") }}.{% endif %}</p>{% endfor %}
@@ -203,8 +204,9 @@
 
 {% elif step == "export" %}
   <section><h2>Files</h2><ul class="downloads">
-  {% if r %}<li><a href="/runs/{{ r.run }}/records.csv">The records (CSV)</a>: every record the run kept, with its source and whether it entered the test.</li>
-    <li><a href="/runs/{{ r.run }}/workbook">The workbook (Excel)</a>: the records, the plan, the result and the checks, one sheet each.</li>
+  {% if r %}{% if not signed_in %}<li class="muted"><a href="/login">Sign in</a> to download these two files: they come from the run's own pages.</li>{% endif %}
+    <li>{% if signed_in %}<a href="/runs/{{ r.run }}/records.csv">The records (CSV)</a>{% else %}The records (CSV){% endif %}: every record the run kept, with its source and whether it entered the test.</li>
+    <li>{% if signed_in %}<a href="/runs/{{ r.run }}/workbook">The workbook (Excel)</a>{% else %}The workbook (Excel){% endif %}: the records, the plan, the result and the checks, one sheet each.</li>
   {% else %}<li><a href="/projects/{{ p.slug }}/export/records.csv">The records (CSV)</a>: every record the reader kept, one row each, with the
       value used for each main field, its unit, its tags and labels, and where in the paper it came from. Possible duplicates are included and marked.</li>{% endif %}
   </ul>
