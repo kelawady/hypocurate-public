@@ -82,7 +82,7 @@ def result_summary(p: Mapping) -> dict:
         return {"label": _verdict_label(p["run"].get("verdict")), "verdict": p["run"].get("verdict"),
                 "outcome": p["run"].get("outcome"), "k": n.get("estimate"), "se": n.get("std_error"),
                 "p": n.get("p_value"), "records": n.get("n_records"), "materials": n.get("n_alloys"),
-                "groups": n.get("n_groups"), "materials_word": "alloys", "groups_word": "groups"}
+                "groups": n.get("n_groups"), "materials_word": "alloys", "groups_word": "papers or datasets"}
     n = (p["stored"] or {}).get("numbers", {})
     pr, d = n.get("primary", {}), n.get("decision", {})
     return {"label": _verdict_label(d.get("verdict_wording")), "verdict": d.get("verdict_wording"),
@@ -125,7 +125,15 @@ def headline(p: Mapping, step: str) -> str:
     if step == "result":
         if r["label"] is None:
             return "No verdict was reached."
-        return f"{r['label']}: slope {_n(r['k'], 3 if abs(r['k'] or 0) < 10 else 1)} ± {_n(r['se'], 3 if abs(r['k'] or 0) < 10 else 1)} from {r['records']} records."
+        unit = " MPa·µm^0.5" if p["run"] is not None else ""
+        d = 3 if abs(r["k"] or 0) < 10 else 1
+        return f"{r['label']}: slope {_n(r['k'], d)} ± {_n(r['se'], d)}{unit} from {r['records']} records."
     if step == "export":
         return "Take the dataset and the report away as files."
     raise ValueError(step)
+
+
+def neighbours(step: str) -> tuple:
+    """(back, next) as (key, name), or None at either end."""
+    i = STEP_KEYS.index(step)
+    return (STEPS[i - 1] if i > 0 else None, STEPS[i + 1] if i + 1 < len(STEPS) else None)

@@ -167,3 +167,18 @@ pre.instruction { white-space: pre-wrap; background: var(--panel); padding: 10px
 nav.pages a[aria-current="page"] { font-weight: 600; text-decoration: none; }
 .terms .term { white-space: nowrap; }
 .help-entry { margin: 0 0 1rem; } .help-entry h3 { margin-bottom: 2px; }
+
+/* Result (Stage B merge 1, step 5). */
+.result-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr); gap: 24px; }
+@media (max-width: 60rem) { .result-grid { grid-template-columns: 1fr; } }
+.comparison { background: #fff; border: 1px dashed var(--line); border-radius: 8px; padding: 8px 12px; }
+.cautions { background: #fdf6e6; border: 1px solid #ecd29a; }
+.cautions ol { margin: 0; padding-left: 1.25rem; }
+.result-side details { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 8px 0; }
+.result-plot { width: 100%; height: auto; }
+.result-plot .grid { stroke: #e6e9ef; } .result-plot .axis { stroke: #555; }
+.result-plot .tick, .result-plot .axis-title, .result-plot .fit-label { font-size: 0.75rem; fill: var(--fg); }
+.result-plot .used { fill: #3b4252; } .result-plot .faint { fill: #c9ced8; }
+.result-plot .fit { stroke: var(--accent); stroke-width: 2.5; } .result-plot .fit.light { stroke: #9db4e8; stroke-dasharray: 6 4; }
+.result-plot .fit-label.light { fill: var(--muted); }
+.step-nav { display: flex; justify-content: space-between; margin: 2rem 0 1rem; font-weight: 600; }

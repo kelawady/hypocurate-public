@@ -625,4 +625,6 @@ def spending(engine: Engine) -> dict:
             "SELECT coalesce(sum(input_tokens + output_tokens), 0) FROM model_call WHERE date_trunc('month', "
             "started_at AT TIME ZONE 'UTC') = date_trunc('month', now() AT TIME ZONE 'UTC')")).scalar_one()
     return {"per_run_cap": money(spend.RUN_CAP_USD), "monthly_cap": money(spend.MONTH_CAP_USD),
-            "month_counted": money(counted), "month_tokens": tokens(month_tokens)}
+            "month_counted": money(counted), "month_tokens": tokens(month_tokens),
+            # Stage B merge 1 (owner, 2026-11-29): the page foot shows dollars and cents.
+            "month_counted_cents": f"${Decimal(counted or 0):,.2f}", "monthly_cap_short": f"${Decimal(spend.MONTH_CAP_USD):,.0f}"}

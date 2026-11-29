@@ -158,9 +158,14 @@ def create_app(
             p = pv.project(engine, slug, version)
         except pv.NoSuchProject as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
+        extra = {}
+        if step == "result":
+            from hypocurate.projects import results as pr
+            extra["res"] = pr.result_screen(engine, p)
+        back, forward = pv.neighbours(step)
         return page(request, "project_step.html", {
-            "p": p, "step": step, "step_name": dict(pv.STEPS)[step], "steps": pv.STEPS,
-            "latest_version": max(p["versions"]), "headline": pv.headline(p, step)})
+            "p": p, "step": step, "step_name": dict(pv.STEPS)[step], "steps": pv.STEPS, "back": back,
+            "forward": forward, "latest_version": max(p["versions"]), "headline": pv.headline(p, step), **extra})
 
     @app.get("/login", response_class=HTMLResponse)
     def login_form(request: Request):

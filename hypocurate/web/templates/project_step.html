@@ -63,16 +63,57 @@
   </section>
 
 {% elif step == "result" %}
-  {% set x = p.result %}
+  {% set x = p.result %}{% set w = res.words %}
+  <div class="result-grid">
+  <div class="result-main">
   <section class="verdict-card {{ 'yes' if x.label == 'Supported' else 'no' }}"><p class="muted">Claim: {{ p.claim }}</p>
-    <p class="verdict-word">{{ x.label or "No verdict" }}</p><p>{{ x.verdict }}.</p></section>
+    <p class="verdict-word">{{ x.label or "No verdict" }}</p>
+    {% for s in res.verdict_sentences %}<p>{{ s }}</p>{% endfor %}</section>
+  {% set d = 3 if (x.k or 0)|abs < 10 else 1 %}
   <div class="numbers">
-    <div class="number"><span class="muted">Slope</span><strong>{{ "%.3f"|format(x.k) if x.k is not none and x.k|abs < 10 else ("%.1f"|format(x.k) if x.k is not none else "—") }} ± {{ "%.3f"|format(x.se) if x.se is not none and x.k|abs < 10 else ("%.1f"|format(x.se) if x.se is not none else "—") }}</strong></div>
+    <div class="number"><span class="muted">Slope</span><strong>{{ ("%." ~ d ~ "f")|format(x.k) }} ± {{ ("%." ~ d ~ "f")|format(x.se) }}</strong>
+      <span class="muted">{% if w.unit %}{{ w.unit }}: {% endif %}{{ w.what }}</span></div>
     <div class="number"><span class="muted">Records used</span><strong>{{ x.records }}</strong><span class="muted">after the plan's rules</span></div>
-    <div class="number"><span class="muted">{{ x.materials_word|capitalize }}</span><strong>{{ x.materials }}</strong><span class="muted">in {{ x.groups }} {{ x.groups_word }}</span></div>
+    <div class="number"><span class="muted">{{ w.materials_word|capitalize }}</span><strong>{{ x.materials }}</strong><span class="muted">in {{ x.groups }} {{ w.groups_word }}</span></div>
   </div>
-  <p class="muted small">The full Result screen (the plot, the cautions, the comparison without the plan and "Re-run the test")
-    comes in the next step of this work.{% if r %} Until then: <a href="/runs/{{ r.run }}">the run page</a>.{% endif %}</p>
+  {% if res.comparison %}{% set c = res.comparison.no_plan %}
+  <p class="comparison">Without the plan's rules, the same data give a slope of {{ "%.1f"|format(c.k) }} ± {{ "%.1f"|format(c.se) }}
+    {{ w.unit }} from {{ c.records_used }} records. This is a comparison, not a second test: it has no verdict.</p>{% endif %}
+  <section class="plot-card"><h2>{{ "Strength against grain size" if p.run else "Spall strength against strain rate" }}</h2>
+    {% if res.plot %}{{ res.plot }}<p class="muted small">Points: the {{ x.records }} records the plan's test used{% if res.plot_left_out %} (the
+      {{ res.plot_left_out }} it left out are not drawn){% endif %}. Each line has its fit's slope and passes through the
+      middle of the records that fit used.</p>
+    {% else %}<p class="muted">{{ res.plot_note }}</p>{% endif %}</section>
+  </div>
+  <aside class="result-side">
+  {% if res.cautions %}<section class="cautions" aria-label="Cautions"><h2>{{ {1: "One thing", 2: "Two things", 3: "Three things"}[res.cautions|length] }} to keep in mind</h2>
+    <ol>{% for c in res.cautions %}<li>{{ c }}</li>{% endfor %}</ol></section>{% endif %}
+  <h2 class="small muted">Details (closed until you open them)</h2>
+  <details><summary>The plan and its rules</summary>
+    {% if r %}<dl class="rows">{% for row in r.plan_rows %}<dt>{{ row.part }}</dt><dd>{{ row.setting|units }}</dd>{% endfor %}</dl>
+    {% else %}<p>Locked plan {{ p.plan_key }}; its rules are on the <a href="/projects/{{ p.slug }}/plan">Plan</a> step.</p>{% endif %}</details>
+  <details><summary>Records used and left out, with reasons</summary>
+    {% if r %}<p><a href="/runs/{{ r.run }}">The run page</a> lists every record with the plan's decision.</p>
+    {% else %}<dl class="rows">{% for reason, n in p.stored.numbers.primary.reasons.items() %}<dt>{{ reason|replace("_", " ") }}</dt><dd>{{ n }}</dd>{% endfor %}</dl>{% endif %}</details>
+  {% if res.comparison %}<details><summary>What each of the plan's rules changes on its own</summary>
+    <table class="list"><thead><tr><th>Rule applied alone</th><th>Slope</th><th>Records</th><th>Alloys</th></tr></thead><tbody>
+    <tr><td>None (all records)</td><td>{{ "%.1f"|format(res.comparison.no_plan.k) }} ± {{ "%.1f"|format(res.comparison.no_plan.se) }}</td><td>{{ res.comparison.no_plan.records_used }}</td><td>{{ res.comparison.no_plan.materials }}</td></tr>
+    {% for q in res.comparison.per_rule %}<tr><td>{{ q.rule }}: {{ q.words }}</td><td>{{ "%.1f"|format(q.k) }} ± {{ "%.1f"|format(q.se) }}</td><td>{{ q.records_used }}</td><td>{{ q.materials }}</td></tr>{% endfor %}
+    <tr><td>All three together</td><td>{{ "%.1f"|format(res.comparison.all_rules.k) }} ± {{ "%.1f"|format(res.comparison.all_rules.se) }}</td><td>{{ res.comparison.all_rules.records_used }}</td><td>{{ res.comparison.all_rules.materials }}</td></tr>
+    </tbody></table><p class="muted small">Same model and code as the plan's test, with only the rules shown applied; comparisons, not tests.
+      The plan's own result ({{ x.records }} records) also applies its exclusion and duplicate rules.</p></details>{% endif %}
+  <details><summary>Sensitivity checks</summary>
+    {% if r %}<table class="list"><tbody>{% for key, s in (p.stored.numbers.sensitivity or {}).items() %}<tr><td>{{ key|replace("_", " ") }}</td><td>{{ "%.1f"|format(s.estimate) if s.estimate is not none else "—" }}{% if s.std_error is not none %} ± {{ "%.1f"|format(s.std_error) }}{% endif %}</td><td>{{ s.n_records }} records</td></tr>{% endfor %}</tbody></table>
+    {% else %}<table class="list"><tbody>{% for key, s in (p.stored.numbers.sets or {}).items() if key != "primary" %}<tr><td>{{ key|replace("_", " ") }}</td><td>{{ "%.3f"|format(s.k) if s.k is not none else "—" }}{% if s.se is not none %} ± {{ "%.3f"|format(s.se) }}{% endif %}</td><td>{{ s.eligible }} records</td></tr>{% endfor %}</tbody></table>{% endif %}</details>
+  <details><summary>Full statistics</summary><dl class="rows">
+    <dt>Slope</dt><dd>{{ x.k }} ± {{ x.se }} (one cluster-robust standard error)</dd><dt>p-value (one-sided)</dt><dd>{{ x.p }}</dd>
+    <dt>Outcome</dt><dd>{{ x.outcome }}</dd><dt>Verdict as recorded</dt><dd>{{ x.verdict }}</dd>
+    <dt>Dataset fingerprint</dt><dd class="mono">{{ p.stored.dataset_sha256 }}</dd></dl></details>
+  <details><summary>Assumptions applied</summary><p>Every default and assumption is on the <a href="/assumptions">Assumptions</a> page.</p></details>
+  <div class="rerun"><button type="button" class="secondary" disabled aria-describedby="rerun-why">Re-run the test</button>
+    <p id="rerun-why" class="muted small">Not yet available on this preview: {{ "it waits for a decision on reading a finished run's frozen data" if r else "it waits for a correction to how the records are stored" }}.</p></div>
+  </aside>
+  </div>
 
 {% elif step == "export" %}
   <section><h2>Export</h2>
@@ -80,4 +121,8 @@
   {% else %}<p class="muted">The spall example's export comes in a later step of this work.</p>{% endif %}
   </section>
 {% endif %}
+<nav class="step-nav" aria-label="Back and next">
+  {% if back %}<a href="/projects/{{ p.slug }}/{{ back[0] }}">Back: {{ back[1] }}</a>{% else %}<span></span>{% endif %}
+  {% if forward %}<a href="/projects/{{ p.slug }}/{{ forward[0] }}">Next: {{ forward[1] }}</a>{% endif %}
+</nav>
 {% endblock %}
