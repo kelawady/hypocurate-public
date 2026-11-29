@@ -28,6 +28,7 @@ TABLE_FIELDS = (("spall_strength", "Spall strength (GPa)"), ("strain_rate", "Str
                 ("initial_temperature", "Temperature (K)"), ("material", "Material"))
 GROUP_FIELDS = ("material", "initial_temperature")   # a value shared by a group of shots, stated once above the table
 MAIN_FIELDS = ("spall_strength", "strain_rate")       # a row without either is folded
+SIGNIFICANT_FIGURES = 3                               # a value's display precision (register 'records_number_display')
 SUPERSCRIPT = str.maketrans("0123456789-", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻")
 
 
@@ -51,7 +52,8 @@ def shown(raw: Mapping) -> str:
     if not isinstance(v, (int, float)) or not math.isfinite(v) or raw.get("field") == "material":
         return str(raw.get("text") or "")
     printed = raw.get("tag") == "stated" and not raw.get("formula")
-    sig = min(3, significant_digits(raw.get("text")) or 3) if printed else 3
+    most = SIGNIFICANT_FIGURES
+    sig = min(most, significant_digits(raw.get("text")) or most) if printed else most
     if v == 0:
         return "0"
     if raw.get("field") == "strain_rate":

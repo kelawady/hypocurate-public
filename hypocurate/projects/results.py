@@ -46,7 +46,7 @@ def _points_used(rows: list[dict]) -> list[tuple[float, float]]:
 
 
 def _fit(rows: list[dict]) -> dict:
-    obs = [st.Observation(r["record"], r["alloy"], r["paper DOI"] or r["source document"] or r["record"],
+    obs = [st.Observation(r["record"], r["alloy"], r["paper DOI"] or r.get("source document") or r["record"],
                           float(r["grain_size"]), float(r["yield_strength"])) for r in rows]
     d = st.descriptive_fit(obs, "inverse_square_root")
     return {"k": d["estimate"], "se": d["std_error"], "records_used": d["n_records_used"],

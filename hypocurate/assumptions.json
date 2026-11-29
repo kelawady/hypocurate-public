@@ -15469,5 +15469,524 @@
     ],
     "history": [],
     "notes": []
+  },
+  {
+    "key": "open_pages_without_sign_in",
+    "name": "Example projects readable without signing in",
+    "state": "in_force",
+    "statement": "Without signing in, a visitor may read, with GET or HEAD only: Home, the projects list, Help, the assumptions register, and each example project's address, its eight steps and its records CSV. A project's pages and CSV open only when every version of its slug is of the kind 'example'; any other kind, and a slug that does not exist, send the visitor to sign in with the same answer, so the answer does not show which projects exist. Without signing in, Home and the projects list show examples only. Every other address and every other method needs sign-in, as before: the re-run, the run, query, review, sources and agents pages, every run address (the grain-size example's workbook included). An open page only reads: it writes nothing, calls no model and starts no work, and it shows no spending line and no re-run form.",
+    "value": {
+      "text": "GET/HEAD of /, /projects, /help, /assumptions and example projects' steps and records CSV",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "Who can reach which page of the site; a safeguard (stop 3).",
+    "reason": "Owner, 2026-11-29: decision 1, option A (the examples can be read without signing in; anything that writes or spends still needs the password); approved at stop 3 with the required change that the rule depends on the project's kind (merge 2's uploads are signed-in only), and question 3 (the grain-size CSV at the project's own address; the workbook stays closed).",
+    "evidence": [
+      "docs/reviews/stage_b_step9_open_pages.md",
+      "docs/sprint2/stage_b_merge1_plan.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-29"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.web.app:OPEN_READ_METHODS",
+          "equals": [
+            "GET",
+            "HEAD"
+          ]
+        },
+        {
+          "ref": "python:hypocurate.web.app:OPEN_READ_PATHS",
+          "equals": [
+            "/",
+            "/assumptions",
+            "/help",
+            "/projects"
+          ]
+        },
+        {
+          "ref": "python:hypocurate.web.app:OPEN_PROJECT_PATH"
+        },
+        {
+          "ref": "python:hypocurate.web.app:OPEN_PROJECT_KINDS",
+          "equals": [
+            "example"
+          ]
+        },
+        {
+          "ref": "python:hypocurate.projects.view:open_to_all"
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [
+      "A safeguard change: the second-model review of the stop 3 note (version 3) is pending. Reading is not rate-limited or cached; caching and opening the workbook (10.4 to 12.7 s per build on the preview) are for the owner's decision after that review."
+    ],
+    "tests": [
+      "tests/test_web_open_pages.py::test_exactly_the_listed_addresses_are_open_without_signing_in",
+      "tests/test_web_open_pages.py::test_each_open_page_reads_without_signing_in_and_writes_nothing",
+      "tests/test_web_open_pages.py::test_an_open_page_offers_no_action_and_no_spending_when_read_without_signing_in",
+      "tests/test_web_open_pages.py::test_writes_other_methods_and_other_addresses_still_need_sign_in",
+      "tests/test_web_open_pages.py::test_the_open_project_pattern_matches_only_the_steps_and_the_csv",
+      "tests/test_web_open_pages.py::test_a_project_that_is_not_an_example_needs_sign_in_at_every_address",
+      "tests/test_web_open_pages.py::test_a_slug_that_does_not_exist_answers_exactly_like_one_that_needs_sign_in",
+      "tests/test_web_open_pages.py::test_home_and_the_projects_list_show_only_examples_without_signing_in",
+      "tests/test_web_open_pages.py::test_a_project_with_any_version_that_is_not_an_example_is_closed",
+      "tests/test_web_open_pages.py::test_the_grain_size_examples_records_csv_is_open_at_the_projects_address_and_is_the_runs_csv",
+      "tests/test_web_open_pages.py::test_no_run_address_is_opened_and_the_workbook_still_needs_sign_in",
+      "tests/test_login.py::test_lookalikes_of_the_open_pages_need_sign_in"
+    ]
+  },
+  {
+    "key": "reading_cost_copy",
+    "name": "A stored reading cost: a copy of the Stage A ledger's, for imported readings only",
+    "state": "in_force",
+    "statement": "The table 'reading' stores a cost (cost_usd, with cost_source naming where it came from) only for an imported reading: a copy of the Stage A ledger's cost of reading that paper, shown on the Reading screen. It is not counted by the spending caps, which read model_call only. A live reading's cost (merge 2) is computed from its model_call rows and never stored a second time; a database rule refuses a cost on a reading of any other kind. Apart from these two columns, no table but model_call holds a token or cost column.",
+    "value": {
+      "text": "reading.cost_usd: imported readings only",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "Where model spending is recorded, and what the caps count.",
+    "reason": "Owner, 2026-11-29: option A for the test 'no table stores token or cost totals' (reading allowed, with the reason beside it), with the condition for merge 2 that the cost is for imported readings only, enforced in merge 1 by a database rule or a test.",
+    "evidence": [
+      "docs/sprint2/stage_b_merge1_plan.md",
+      "hypocurate/db/migrations/versions/0011_projects.py"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-29"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "sql:ck_reading_cost_imported_only"
+        },
+        {
+          "ref": "sql:ck_reading_cost_pair"
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_migrations_step0011.py::test_only_an_imported_reading_stores_a_cost",
+      "tests/test_migrations_step0011.py::test_one_imported_reading_per_paper_and_its_cost_names_its_source",
+      "tests/test_data_model.py::test_no_table_stores_token_or_cost_totals"
+    ]
+  },
+  {
+    "key": "result_comparison_without_plan",
+    "name": "The Result screen's comparison without the plan",
+    "state": "in_force",
+    "statement": "Beside the test, the Result screen gives the same data without the plan's rules: the same model and code as the test (statistics.descriptive_fit), on every record of the frozen pool that gives both values, with the plan's eligibility rules switched off. Only the model's own requirement stays on: at least two distinct predictor values per material. It is a comparison, not a second test: no p-value, no verdict, and it never changes the verdict. For grain size each scope rule of the locked plan (phase, test type, temperature) is also applied alone; the temperature rule keeps a record only when a number is stated within 20 to 25 °C, as the site's eligibility does (a band with no number is 'scope not confirmed'), which gives 195.8 ± 45.6 where the owner's figure counting three such records gave 196.7 ± 45.8. Records are grouped by paper DOI. For spall the comparison is stored with the result and not shown.",
+    "value": {
+      "text": "the same fit with the plan's rules off; grain size shown with each rule alone; spall stored, not shown",
+      "unit": null
+    },
+    "category": "statistical",
+    "affects": "What the Result screen shows beside the verdict; never the verdict.",
+    "reason": "Owner, 2026-11-29: the Result addition (merge 1 plan, section 6): one line under the numbers, both fitted lines on the plot, and a folded table of what each rule changes on its own; the spall comparison stored but not shown.",
+    "evidence": [
+      "docs/sprint2/stage_b_merge1_plan.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-29"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.projects.results:grain_comparison"
+        },
+        {
+          "ref": "python:hypocurate.pipeline.statistics:descriptive_fit"
+        },
+        {
+          "ref": "python:hypocurate.pipeline.narrowing:RT_MIN",
+          "equals": 20.0
+        },
+        {
+          "ref": "python:hypocurate.pipeline.narrowing:RT_MAX",
+          "equals": 25.0
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [
+      "Open, for the owner: a record without a paper DOI falls back to its own record as its group (the pilot's records use their source document). On the grain-size example (run 11) every one of the 212 records with both values has a DOI, so no shown number depends on it; a run with Texas A&M records would group those one per record, not by the whole dataset as the test does."
+    ],
+    "tests": [
+      "tests/test_project_result.py::test_the_comparison_without_the_plan_counts_and_fits_what_the_rules_say",
+      "tests/test_a1_profiles.py::test_the_descriptive_fit_is_the_same_fit_and_gives_no_verdict",
+      "tests/test_a1_profiles.py::test_the_descriptive_fit_states_why_there_is_no_uncertainty"
+    ]
+  },
+  {
+    "key": "result_cautions",
+    "name": "The Result screen's cautions",
+    "state": "in_force",
+    "statement": "The Result screen shows at most three cautions, chosen by code from stored facts in this order: the plan was written after some data were seen; the simulation check found the method over-confident; leaving out the most influential paper turns the slope's sign; one paper or dataset carries at least 30% of the information about the slope.",
+    "value": {
+      "text": "at most 3; share threshold 30%",
+      "unit": null
+    },
+    "category": "statistical",
+    "affects": "Which warnings stand beside a verdict; never the verdict.",
+    "reason": "Owner, 2026-11-29: the Result screen (merge 1 plan, step 5).",
+    "evidence": [
+      "docs/sprint2/stage_b_merge1_plan.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-29"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.projects.results:CAUTION_LIMIT",
+          "equals": 3
+        },
+        {
+          "ref": "python:hypocurate.projects.results:SHARE_CAUTION",
+          "equals": 0.3
+        },
+        {
+          "ref": "python:hypocurate.projects.results:cautions"
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_project_result.py::test_the_cautions_come_from_stored_facts_in_order_and_at_most_three",
+      "tests/test_project_result.py::test_a_share_below_the_threshold_is_not_a_caution"
+    ]
+  },
+  {
+    "key": "example_number_tolerance",
+    "name": "When a re-run or a loaded example equals the stored numbers",
+    "state": "in_force",
+    "statement": "'Re-run the test' says the re-run equals the stored result when every number agrees within a relative 1e-9; the example loader refuses a grain-size bundle whose run's stored numbers differ from the bundle's expected ones by more than the same relative 1e-9. Both compare numbers the same code computed; the tolerance only absorbs floating-point rounding.",
+    "value": {
+      "text": "relative 1e-9",
+      "unit": null
+    },
+    "category": "statistical",
+    "affects": "Whether a re-run is reported as matching, and whether an example loads.",
+    "reason": "Owner, 2026-11-29: re-run option 2 (the same statistics function on the stored records, every stored analysis equal).",
+    "evidence": [
+      "docs/sprint2/stage_b_merge1_plan.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-29"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.projects.results:RERUN_TOLERANCE",
+          "equals": 1e-09
+        },
+        {
+          "ref": "python:hypocurate.projects.bundle:NUMBER_TOLERANCE",
+          "equals": 1e-09
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_project_result.py::test_the_grain_size_re_run_reproduces_every_stored_analysis_of_the_run",
+      "tests/test_project_result.py::test_a_grain_size_re_run_that_reads_a_value_differently_is_caught",
+      "tests/test_project_result.py::test_a_re_run_that_differs_says_what_differs"
+    ]
+  },
+  {
+    "key": "records_value_tags",
+    "name": "The Records screen's tags and the labels that need a look",
+    "state": "in_force",
+    "statement": "Each value on the Records screen carries at most these tags: C (calculated), F (from a figure), A (assumed or looked up) and ! (needs a person's look). '!' is set by code when the value carries one of a fixed list of the reader's labels (unverified, unit unverified, readings disagree, conflict, outside plausible range, possible duplicate and the others in the list). A strain rate derived from a velocity trace's unloading slope is marked as an estimate. Tags are display only: they never decide inclusion.",
+    "value": {
+      "text": "C, F, A, !",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "How the Records screen marks values; not which values count.",
+    "reason": "Owner, 2026-11-29: decision 2 (four tags) and the Records fixes.",
+    "evidence": [
+      "docs/sprint2/stage_b_merge1_plan.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-29"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.projects.records:TAG_WORDS",
+          "equals": {
+            "C": "calculated",
+            "F": "from a figure",
+            "A": "assumed or looked up",
+            "!": "needs a person's look"
+          }
+        },
+        {
+          "ref": "python:hypocurate.projects.records:REVIEW"
+        },
+        {
+          "ref": "python:hypocurate.projects.records:tags"
+        },
+        {
+          "ref": "python:hypocurate.projects.records:ESTIMATE_WORDS",
+          "equals": "an estimate from the velocity trace's unloading slope, not a measured value"
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_project_records.py::test_the_four_tags_follow_decision_2",
+      "tests/test_project_records.py::test_a_trace_strain_rate_is_an_estimate_and_nothing_else_is"
+    ]
+  },
+  {
+    "key": "records_known_issues",
+    "name": "Known affected values of the spall example, shown beside them",
+    "state": "in_force",
+    "statement": "Nine notes, found after the read in a later analysis, are shown beside the values they concern, under 'Found after the read, in a later analysis'. Code matches each note to stored values by paper, field and source (a quote it contains or a figure). They change no stored value and no result.",
+    "value": {
+      "text": "9 notes, wording approved",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "What the Records screen says beside nine values.",
+    "reason": "Owner, 2026-11-29: decision 2b; the nine notes approved as written at stop 2.",
+    "evidence": [
+      "hypocurate/projects/known_issues.json",
+      "docs/reviews/v2_strain_rate_classes.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-29"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:hypocurate/projects/known_issues.json:Found after the read, in a later analysis"
+        },
+        {
+          "ref": "python:hypocurate.projects.records:issues_for"
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_project_records.py::test_the_known_issues_are_matched_by_paper_field_and_source"
+    ]
+  },
+  {
+    "key": "paper_details_from_crossref",
+    "name": "The papers' titles, authors, years and journals",
+    "state": "in_force",
+    "statement": "Each paper's title, first author, year, journal and DOI shown on the Papers and Reading steps are taken from Crossref by the DOI printed in the paper (by its PII for Paper 16; by title for Paper 22, checked against the journal line it prints); for the grain-size example, by the DOI stored with each document. Year is the print year where Crossref has one. Each title was checked by code against the paper's first pages; Paper 1's exponents were restored and marked as corrected.",
+    "value": {
+      "text": "Crossref, by DOI",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "The bibliographic line of each paper on the screens.",
+    "reason": "Owner, 2026-11-29: the Papers screen (merge 1, step 7).",
+    "evidence": [
+      "data/papers/paper_info.json",
+      "docs/sprint2/stage_b_merge1_plan.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-29"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:data/papers/paper_info.json:Taken from Crossref by the DOI printed in each paper"
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_project_papers.py::test_every_stored_paper_has_its_details_and_each_is_well_formed",
+      "tests/test_project_papers.py::test_the_dois_are_distinct",
+      "tests/test_project_papers.py::test_the_papers_step_shows_title_first_author_journal_year_and_a_doi_link"
+    ]
+  },
+  {
+    "key": "records_number_display",
+    "name": "How the Records screen shows numbers",
+    "state": "in_force",
+    "statement": "A value is shown to three significant figures, never with more digits than a printed value shows; a strain rate is shown as a power of ten (3.08 × 10⁵). The full stored value stays in the side panel. Display only.",
+    "value": {
+      "text": "3 significant figures",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "How numbers read on the Records screen; not the stored values.",
+    "reason": "Owner, 2026-11-29: Records fix 2.",
+    "evidence": [
+      "docs/sprint2/stage_b_merge1_plan.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-29"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.projects.records:SIGNIFICANT_FIGURES",
+          "equals": 3
+        },
+        {
+          "ref": "python:hypocurate.projects.records:shown"
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_project_records.py::test_numbers_are_shown_to_three_significant_figures_with_powers_of_ten"
+    ]
+  },
+  {
+    "key": "project_step_words",
+    "name": "The plain words of the Plan and Dataset steps",
+    "state": "in_force",
+    "statement": "The spall plan's rules are written on the Plan step in plain words from the locked plan itself, one row per part; every number comes from the plan. The Dataset step names the reasons a record is left out in plain words, from a fixed list keyed by the code's own reasons; a reason not on the list is shown by its code name, never hidden.",
+    "value": {
+      "text": "fixed word lists; numbers from the plan",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "The wording of the Plan and Dataset steps.",
+    "reason": "Owner, 2026-11-29: step 8 (the Claim, Plan, Dataset and Export screens restyled).",
+    "evidence": [
+      "docs/sprint2/stage_b_merge1_plan.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-29"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.projects.steps:REASON_WORDS"
+        },
+        {
+          "ref": "python:hypocurate.projects.steps:TRANSFORM_WORDS"
+        },
+        {
+          "ref": "python:hypocurate.projects.steps:ALTERNATIVE_WORDS"
+        },
+        {
+          "ref": "python:hypocurate.projects.steps:VALUE_TAG_WORDS"
+        },
+        {
+          "ref": "python:hypocurate.projects.steps:spall_plan_rows"
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_project_steps.py::test_the_spall_plan_rows_are_written_from_the_locked_plan",
+      "tests/test_project_steps.py::test_a_changed_plan_changes_its_rows_so_no_number_is_written_in_code",
+      "tests/test_project_steps.py::test_the_dataset_step_leads_with_counts_that_add_up",
+      "tests/test_project_steps.py::test_the_dataset_counts_sum_to_the_records_kept"
+    ]
   }
 ]

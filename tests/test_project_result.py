@@ -164,3 +164,40 @@ def test_the_plots_text_is_page_text_at_body_size_so_it_cannot_shrink_with_the_d
         assert "font-size: 1rem" in block, rule
     plot_rules = [m.group(0) for m in re.finditer(r"\.(?:plot-(?:y|x|tick|key|grid)|result-figure)[^{]*\{[^}]*\}", css)]
     assert not any(re.search(r"transform:\s*scale|zoom|font-size:(?!\s*1rem\b)", r) for r in plot_rules), plot_rules
+
+
+def test_the_comparison_without_the_plan_counts_and_fits_what_the_rules_say(frozen):
+    """Register 'result_comparison_without_plan' (owner, 2026-11-29): every record of the frozen pool that gives both
+    values, with the plan's rules switched off; only the model's own requirement (two distinct grain sizes per alloy)
+    stays on. Each scope rule of the locked plan also alone, and the temperature rule needs a number stated. Counted
+    here independently from the run's records CSV; a comparison, with no p-value and no verdict."""
+    import csv
+    import io
+    from hypocurate.pipeline import narrowing, statistics as st, workbook
+    engine, rid = frozen
+    body = workbook.records_csv(engine, rid)
+    rows = [r for r in csv.DictReader(io.StringIO("\n".join(x for x in body.splitlines() if not x.startswith("#"))))
+            if r.get("grain_size") and r.get("yield_strength")]
+
+    def used(rs):
+        sizes = {}
+        for r in rs:
+            sizes.setdefault(r["alloy"], set()).add(float(r["grain_size"]))
+        return sum(1 for r in rs if len(sizes[r["alloy"]]) >= 2)
+
+    out = R.grain_comparison(engine, rid)
+    no = out["no_plan"]
+    assert no["records_given"] == len(rows) and no["records_used"] == used(rows) and len(no["points"]) == used(rows)
+    assert no["label"] == st.DESCRIPTIVE_LABEL and "p" not in no and "verdict" not in no
+    assert no["k"] is not None and no["se"] is not None
+
+    def temperature(r):
+        return r["test_temperature"] != "" and narrowing.RT_MIN <= float(r["test_temperature"]) <= narrowing.RT_MAX
+    by_rule = {x["rule"]: x for x in out["per_rule"]}
+    assert set(by_rule) == {"Phase", "Test type", "Temperature"}
+    assert by_rule["Temperature"]["records_given"] == sum(1 for r in rows if temperature(r))
+    assert by_rule["Temperature"]["words"] == f"room temperature only ({narrowing.RT_MIN:g} to {narrowing.RT_MAX:g} °C, a number stated)"
+    assert by_rule["Phase"]["records_given"] == sum(1 for r in rows if r["phase_class"] == "FCC")
+    assert by_rule["Test type"]["records_given"] == sum(1 for r in rows if r["test_type"] == "tension")
+    every = [r for r in rows if temperature(r) and r["phase_class"] == "FCC" and r["test_type"] == "tension"]
+    assert out["all_rules"]["records_given"] == len(every) and out["all_rules"]["records_used"] == used(every)
