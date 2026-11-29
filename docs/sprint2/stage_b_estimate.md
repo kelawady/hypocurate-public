@@ -301,7 +301,9 @@ Still owed:
      PDFs, and any words it finds go to the owner, who decides each.
    - **Approval:** the exact diff of the two checks is shown to the owner before it is committed. They are safeguard
      changes.
-7. **Migration 0011** (section 6) (asked 2026-11-29).
+7. **Migrations. Decided (owner, 2026-11-29): two.** 0011 in merge 1 with only what merge 1 uses; 0012 in merge 2,
+   designed after the rehearsal. Each comes to the owner for approval when its merge starts. Migration 0011's text
+   is in `stage_b_merge1_plan.md`, appendix A.
 
 ## 5. The 30 spall PDFs: storage, and what blocks them today
 
