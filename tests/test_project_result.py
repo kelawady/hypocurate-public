@@ -201,3 +201,37 @@ def test_the_comparison_without_the_plan_counts_and_fits_what_the_rules_say(froz
     assert by_rule["Test type"]["records_given"] == sum(1 for r in rows if r["test_type"] == "tension")
     every = [r for r in rows if temperature(r) and r["phase_class"] == "FCC" and r["test_type"] == "tension"]
     assert out["all_rules"]["records_given"] == len(every) and out["all_rules"]["records_used"] == used(every)
+
+
+def test_the_comparison_groups_each_record_as_the_test_does_texas_am_as_one_dataset(frozen):
+    """Owner, 2026-11-29 (option A): each record's group in the comparison is the test's own under the locked plan's
+    grouping for its source. In this run (MPEA and Texas A&M), MPEA's records are grouped by paper and every Texas A&M
+    record falls in the one group of the whole dataset, never one group per record."""
+    import csv
+    import io
+    from hypocurate.pipeline import eligibility, workbook
+    from hypocurate.sources.normalize import doi_group_key
+    from sqlalchemy import text
+    engine, rid = frozen
+    with engine.connect() as c:
+        plan = c.execute(text("SELECT content FROM plan WHERE run_id = :r"), dict(r=rid)).scalar_one()
+    grouping = eligibility.settings(plan).grouping
+    assert grouping["tamu_fcc"] == "dataset" and grouping["mpea"] == "paper"
+    body = workbook.records_csv(engine, rid)
+    rows = [r for r in csv.DictReader(io.StringIO("\n".join(x for x in body.splitlines() if not x.startswith("#"))))
+            if r.get("grain_size") and r.get("yield_strength")]
+    tamu = [r for r in rows if r["source"] == "tamu_fcc"]
+    assert len(tamu) >= 2                                       # the run holds Texas A&M records to group
+    assert {R.comparison_group(r, grouping) for r in tamu} == {"dataset:tamu_fcc"}
+    for r in rows:
+        if r["source"] == "mpea" and r["paper DOI"]:
+            assert R.comparison_group(r, grouping) == f"paper:{doi_group_key(r['paper DOI'])}"
+    # the fit's group count is the test's: MPEA's papers plus the one Texas A&M dataset, counted independently here
+    sizes = {}
+    for r in rows:
+        sizes.setdefault(r["alloy"], set()).add(float(r["grain_size"]))
+    kept = [r for r in rows if len(sizes[r["alloy"]]) >= 2]
+    expected = {f"paper:{doi_group_key(r['paper DOI'])}" if r["source"] == "mpea" and r["paper DOI"]
+                else "dataset:tamu_fcc" if r["source"] == "tamu_fcc" else f"record:{r['record']}" for r in kept}
+    assert R.grain_comparison(engine, rid)["no_plan"]["groups"] == len(expected)
+    assert any(r["source"] == "tamu_fcc" for r in kept)

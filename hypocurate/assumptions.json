@@ -15599,14 +15599,14 @@
     "key": "result_comparison_without_plan",
     "name": "The Result screen's comparison without the plan",
     "state": "in_force",
-    "statement": "Beside the test, the Result screen gives the same data without the plan's rules: the same model and code as the test (statistics.descriptive_fit), on every record of the frozen pool that gives both values, with the plan's eligibility rules switched off. Only the model's own requirement stays on: at least two distinct predictor values per material. It is a comparison, not a second test: no p-value, no verdict, and it never changes the verdict. For grain size each scope rule of the locked plan (phase, test type, temperature) is also applied alone; the temperature rule keeps a record only when a number is stated within 20 to 25 °C, as the site's eligibility does (a band with no number is 'scope not confirmed'), which gives 195.8 ± 45.6 where the owner's figure counting three such records gave 196.7 ± 45.8. Records are grouped by paper DOI. For spall the comparison is stored with the result and not shown.",
+    "statement": "Beside the test, the Result screen gives the same data without the plan's rules: the same model and code as the test (statistics.descriptive_fit), on every record of the frozen pool that gives both values, with the plan's eligibility rules switched off. Only the model's own requirement stays on: at least two distinct predictor values per material. It is a comparison, not a second test: no p-value, no verdict, and it never changes the verdict. For grain size each scope rule of the locked plan (phase, test type, temperature) is also applied alone; the temperature rule keeps a record only when a number is stated within 20 to 25 °C, as the site's eligibility does (a band with no number is 'scope not confirmed'), which gives 195.8 ± 45.6 where the owner's figure counting three such records gave 196.7 ± 45.8. Each record is grouped as the test groups it, under the locked plan's grouping for its source (MPEA and the pilot's records by paper, Texas A&M by the whole dataset); a record with no group under it (a paper-grouped record without a DOI, which the test leaves out) is its own group in the comparison. For spall the comparison is stored with the result and not shown.",
     "value": {
       "text": "the same fit with the plan's rules off; grain size shown with each rule alone; spall stored, not shown",
       "unit": null
     },
     "category": "statistical",
     "affects": "What the Result screen shows beside the verdict; never the verdict.",
-    "reason": "Owner, 2026-11-29: the Result addition (merge 1 plan, section 6): one line under the numbers, both fitted lines on the plot, and a folded table of what each rule changes on its own; the spall comparison stored but not shown.",
+    "reason": "Owner, 2026-11-29: the Result addition (merge 1 plan, section 6): one line under the numbers, both fitted lines on the plot, and a folded table of what each rule changes on its own; the spall comparison stored but not shown. Grouping as the test does: owner, 2026-11-29 (option A).",
     "evidence": [
       "docs/sprint2/stage_b_merge1_plan.md"
     ],
@@ -15636,16 +15636,25 @@
         {
           "ref": "python:hypocurate.pipeline.narrowing:RT_MAX",
           "equals": 25.0
+        },
+        {
+          "ref": "python:hypocurate.projects.results:comparison_group"
         }
       ],
       "note": null
     },
-    "history": [],
-    "notes": [
-      "Open, for the owner: a record without a paper DOI falls back to its own record as its group (the pilot's records use their source document). On the grain-size example (run 11) every one of the 212 records with both values has a DOI, so no shown number depends on it; a run with Texas A&M records would group those one per record, not by the whole dataset as the test does."
+    "history": [
+      {
+        "value": "records grouped by paper DOI; a record without a DOI was its own group (Texas A&M records one group each)",
+        "from": "2026-11-29",
+        "to": "2026-11-29",
+        "note": "Owner, 2026-11-29, option A: grouped as the test groups them, by the source's own grouping; run 11's numbers unchanged (byte-identical comparison on the preview)."
+      }
     ],
+    "notes": [],
     "tests": [
       "tests/test_project_result.py::test_the_comparison_without_the_plan_counts_and_fits_what_the_rules_say",
+      "tests/test_project_result.py::test_the_comparison_groups_each_record_as_the_test_does_texas_am_as_one_dataset",
       "tests/test_a1_profiles.py::test_the_descriptive_fit_is_the_same_fit_and_gives_no_verdict",
       "tests/test_a1_profiles.py::test_the_descriptive_fit_states_why_there_is_no_uncertainty"
     ]

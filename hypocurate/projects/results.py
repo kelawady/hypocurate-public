@@ -45,8 +45,21 @@ def _points_used(rows: list[dict]) -> list[tuple[float, float]]:
     return [(float(r["grain_size"]) ** -0.5, float(r["yield_strength"])) for r in rows if len(sizes[r["alloy"]]) >= 2]
 
 
-def _fit(rows: list[dict]) -> dict:
-    obs = [st.Observation(r["record"], r["alloy"], r["paper DOI"] or r.get("source document") or r["record"],
+def comparison_group(row: Mapping, grouping: Mapping[str, str]) -> str:
+    """A record's group in the comparison: the test's own, under the locked plan's primary grouping for the record's
+    source (`eligibility.group_in`; MPEA and the pilot by paper, Texas A&M by the whole dataset; owner, 2026-11-29).
+    A record with no group under it (a paper-grouped record without a DOI, which the test leaves out under its rule
+    'group_unknown') is its own group here, so the comparison keeps every record that gives both values."""
+    from hypocurate.pipeline import eligibility
+    from hypocurate.sources.normalize import doi_group_key
+    doi = (row.get("paper DOI") or "").strip()
+    found = eligibility.group_in({"source": row["source"], "paper": doi_group_key(doi) if doi else None,
+                                  "batch": None}, grouping)
+    return found if found is not None else f"record:{row['record']}"
+
+
+def _fit(rows: list[dict], grouping: Mapping[str, str]) -> dict:
+    obs = [st.Observation(r["record"], r["alloy"], comparison_group(r, grouping),
                           float(r["grain_size"]), float(r["yield_strength"])) for r in rows]
     d = st.descriptive_fit(obs, "inverse_square_root")
     return {"k": d["estimate"], "se": d["std_error"], "records_used": d["n_records_used"],
@@ -71,11 +84,13 @@ def grain_comparison(engine: Engine, run_id: int) -> dict:
     if "room temperature" in scope.get("temperature_band", []):
         rules.append(("Temperature", f"room temperature only ({rt_low:g} to {rt_high:g} °C, a number stated)",
                       lambda r: r["test_temperature"] != "" and rt_low <= float(r["test_temperature"]) <= rt_high))
+    from hypocurate.pipeline import eligibility
+    grouping = eligibility.settings(plan).grouping
     rows = _grain_rows(engine, run_id)
-    out = {"no_plan": {**_fit(rows), "points": _points_used(rows)}, "per_rule": []}
+    out = {"no_plan": {**_fit(rows, grouping), "points": _points_used(rows)}, "per_rule": []}
     for name, words, keep in rules:
-        out["per_rule"].append({"rule": name, "words": words, **_fit([r for r in rows if keep(r)])})
-    out["all_rules"] = _fit([r for r in rows if all(keep(r) for _, _, keep in rules)])
+        out["per_rule"].append({"rule": name, "words": words, **_fit([r for r in rows if keep(r)], grouping)})
+    out["all_rules"] = _fit([r for r in rows if all(keep(r) for _, _, keep in rules)], grouping)
     return out
 
 
