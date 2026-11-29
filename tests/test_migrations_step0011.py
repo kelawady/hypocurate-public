@@ -134,6 +134,19 @@ def test_one_imported_reading_per_paper_and_its_cost_names_its_source(w):
                               data_file="data/papers/spall/Paper2.pdf"), source=None)
 
 
+def test_a_cost_is_never_negative_and_a_cost_and_its_source_come_together(w):
+    """The review of the merge 1 packet, point 4: the combinations of cost_usd and cost_source on an imported reading
+    (ck_reading_cost, ck_reading_cost_pair; cost_usd and cost_source may be null, kind may not)."""
+    project_id = project(w)
+    pps = [paper(w, project_id, position=i, label=f"Paper {i}", data_file=f"data/papers/spall/Paper{i}.pdf")
+           for i in range(1, 5)]
+    reading(w, pps[0], cost=0.5, source="Stage A ledger")          # both: accepted
+    reading(w, pps[1], cost=None, source=None)                      # neither: accepted
+    refused(reading, w, pps[2], cost=-0.01)                         # negative
+    refused(reading, w, pps[2], cost=None, source="Stage A ledger") # a source without a cost
+    refused(reading, w, pps[3], cost=0.5, source=None)              # a cost without a source
+
+
 @pytest.mark.parametrize("kind", ["first_read", "re_read"])
 def test_only_an_imported_reading_stores_a_cost(w, kind):
     """Owner, 2026-11-29 (the condition on decision A for the cost test): reading.cost_usd is a copy of the Stage A
@@ -205,6 +218,13 @@ def test_a_stored_file_is_one_per_name_named_from_the_list_and_its_hash_is_of_it
     refused(stored_file, w, pid, name="workbook.xlsx")             # only the listed names
     refused(stored_file, w, project(w, slug="other-one"), sha="b" * 64)   # a hash that is not of the bytes
     refused(stored_file, w, project(w, slug="third-one"), content=b"")    # never empty
+
+
+def test_a_stored_file_is_at_most_the_size_limit(w):
+    """ck_project_file_content: at most PROJECT_FILE_MAX_BYTES (20 MB); the limit itself is accepted."""
+    big = M11.PROJECT_FILE_MAX_BYTES
+    stored_file(w, project(w, slug="at-the-limit"), content=b"x" * big)
+    refused(stored_file, w, project(w, slug="over-the-limit"), content=b"x" * (big + 1))
 
 
 @pytest.mark.parametrize("table", M11.APPEND_ONLY)

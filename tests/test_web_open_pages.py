@@ -449,6 +449,29 @@ def test_the_grain_size_csv_is_the_stored_file_equal_to_a_fresh_build_and_is_not
     assert resp.status_code == 200 and resp.content == stored_bytes
 
 
+def test_after_a_corrected_version_the_csv_is_that_versions_stored_file_and_the_older_pages_stay_readable(own,
+                                                                                                         monkeypatch):
+    """The review of the merge 1 packet, points 4 and 5: the address serves the latest version's own stored bytes (not
+    a rebuild, not another version's); it takes no version parameter, so an older version's CSV is not served; the
+    older version's steps stay readable with ?version=."""
+    engine, url = own
+    load(engine, stored())
+    v2 = stored()
+    v2.update(version=2, replace_reason="a corrected label")
+    v2["papers"][0]["reading"]["records"][0]["label"] = "AGA1-corrected"
+    load(engine, v2)
+    first, second = stored_csv(engine, SLUG, 1), stored_csv(engine, SLUG, 2)
+    assert first != second and b"AGA1-corrected" in second
+    _no_rebuild(monkeypatch)
+    c = make_client(engine, url)
+    for path in (f"/projects/{SLUG}/export/records.csv", f"/projects/{SLUG}/export/records.csv?version=1"):
+        resp = c.get(path)
+        assert resp.status_code == 200 and resp.content == second, path
+        assert 'filename="hypocurate-spall-test-v2-records.csv"' in resp.headers["content-disposition"]
+    old_page = c.get(f"/projects/{SLUG}/records?version=1")
+    assert old_page.status_code == 200 and "AGA1" in old_page.text and "AGA1-corrected" not in old_page.text
+
+
 def test_a_missing_stored_file_answers_as_closed_and_is_never_rebuilt(own, monkeypatch):
     engine, url = own
     load(engine, stored())
