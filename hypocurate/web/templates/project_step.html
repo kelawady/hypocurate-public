@@ -194,7 +194,7 @@
       <button type="submit" class="secondary">Re-run the test</button></form>
     {% else %}<p class="muted"><a href="/login">Sign in</a> to re-run the test.</p>{% endif %}
     <p class="muted small">The same records and the same locked plan, the statistics again: a few seconds, no model call. It never changes the stored result.</p>
-    {% for x in res.reruns %}<p class="{{ 'ok' if x.matches_stored else 'error' }}">Re-run on {{ x.computed_at.strftime('%-d %b %Y, %H:%M UTC') }} by {{ x.computed_by }}:
+    {% for x in res.reruns %}<p class="{{ 'ok' if x.matches_stored else 'error' }}">Re-run on {{ x.computed_at.strftime('%-d %b %Y, %H:%M UTC') }}{% if signed_in %} by {{ x.computed_by }}{% endif %}:
       {% if x.matches_stored %}the same numbers as stored{% if r %} (every one of the run's {{ x.numbers.compared }} stored analyses){% endif %}.{% else %}differs from the stored result: {{ x.numbers.differences|join("; ") }}.{% endif %}</p>{% endfor %}
     {% if r %}<p class="muted small">The re-run rebuilds the run's frozen records from the stored rows and checks every stored analysis. The
       dataset fingerprint is the one stored when the dataset was frozen; it is not recomputed.</p>{% endif %}

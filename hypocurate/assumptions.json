@@ -15474,17 +15474,18 @@
     "key": "open_pages_without_sign_in",
     "name": "Example projects readable without signing in",
     "state": "in_force",
-    "statement": "Without signing in, a visitor may read, with GET or HEAD only: Home, the projects list, Help, the assumptions register, and each example project's address, its eight steps and its records CSV. A project's pages and CSV open only when every version of its slug is of the kind 'example'; any other kind, and a slug that does not exist, send the visitor to sign in with the same answer, so the answer does not show which projects exist. Without signing in, Home and the projects list show examples only. Every other address and every other method needs sign-in, as before: the re-run, the run, query, review, sources and agents pages, every run address (the grain-size example's workbook included). An open page only reads: it writes nothing, calls no model and starts no work, and it shows no spending line and no re-run form.",
+    "statement": "Without signing in, a visitor may read, with GET only: Home, the projects list, Help, the assumptions register, and each published example's address, its eight steps and its records CSV. A project opens only when its slug is on the published list (the two examples), checked before any database connection, AND every version of the slug is of the kind 'example'; an unknown or missing kind is closed. The database check has a statement time limit and an overall limit; if it fails or takes longer, the page stays closed with a generic answer and no handler runs. Each open handler checks again, in the query that fetches the versions it shows, so a private version committed after the check is not served. A slug not on the list, one that is closed and one that does not exist all send the visitor to sign in with the same status, location, headers and body. Without signing in, Home and the projects list show only published examples, and a re-run is listed without the name of the person who ran it. Every other address and every other method needs sign-in, as before: the re-run, the run, query, review, sources and agents pages, every run address (the grain-size example's workbook included). HEAD is answered 405 (FastAPI's GET routes), with no body. An open page only reads: it writes nothing, calls no model and starts no work, and it shows no spending line and no re-run form.",
     "value": {
-      "text": "GET/HEAD of /, /projects, /help, /assumptions and example projects' steps and records CSV",
+      "text": "GET of /, /projects, /help, /assumptions and the two published examples' steps and stored records CSV",
       "unit": null
     },
     "category": "operational",
     "affects": "Who can reach which page of the site; a safeguard (stop 3).",
-    "reason": "Owner, 2026-11-29: decision 1, option A (the examples can be read without signing in; anything that writes or spends still needs the password); approved at stop 3 with the required change that the rule depends on the project's kind (merge 2's uploads are signed-in only), and question 3 (the grain-size CSV at the project's own address; the workbook stays closed).",
+    "reason": "Owner, 2026-11-29: decision 1, option A (the examples can be read without signing in; anything that writes or spends still needs the password); approved at stop 3 with the required change that the rule depends on the project's kind (merge 2's uploads are signed-in only), and question 3 (the grain-size CSV at the project's own address; the workbook stays closed). After the second-model review of the stop 3 note (owner, 2026-11-29): findings 2 and 6 (a published list checked first; failing closed), 1 (light: the handler's own check), 4 (the proof that open pages change nothing) and 8 (planted private values) done in full or as decided.",
     "evidence": [
       "docs/reviews/stage_b_step9_open_pages.md",
-      "docs/sprint2/stage_b_merge1_plan.md"
+      "docs/sprint2/stage_b_merge1_plan.md",
+      "docs/reviews/stage_b_step9_open_pages.md (version 4)"
     ],
     "decided": {
       "by": "owner (Khalid El-Awady)",
@@ -15526,13 +15527,39 @@
         },
         {
           "ref": "python:hypocurate.projects.view:open_to_all"
+        },
+        {
+          "ref": "python:hypocurate.web.app:OPEN_PROJECT_SLUGS",
+          "equals": [
+            "grain-size-fcc-run-11",
+            "spall-strength-30-papers"
+          ]
+        },
+        {
+          "ref": "python:hypocurate.web.app:OPEN_CHECK_SECONDS",
+          "equals": 3.0
+        },
+        {
+          "ref": "python:hypocurate.projects.view:OPEN_CHECK_TIMEOUT_MS",
+          "equals": 2000
+        },
+        {
+          "ref": "python:hypocurate.web.app:OPEN_CHECK_FAILED",
+          "equals": "This page could not be opened just now. Try again later."
         }
       ],
       "note": null
     },
-    "history": [],
+    "history": [
+      {
+        "value": "Without signing in, a visitor may read, with GET or HEAD only: Home, the projects list, Help, the assumptions register, and each example project's address, its eight steps and its records CSV. A project's pages and CSV open only when every version of its slug is of the kind 'example'; any other kind, and a slug that does not exist, send the visitor to sign in with the same answer, so the answer does not show which projects exist. Without signing in, Home and the projects list show examples only. Every other address and every other method needs sign-in, as before: the re-run, the run, query, review, sources and agents pages, every run address (the grain-size example's workbook included). An open page only reads: it writes nothing, calls no model and starts no work, and it shows no spending line and no re-run form.",
+        "from": "2026-11-29",
+        "to": "2026-11-29",
+        "note": "Before the second-model review of stop 3: any slug whose versions were all examples, and the CSV built on each request."
+      }
+    ],
     "notes": [
-      "A safeguard change: the second-model review of the stop 3 note (version 3) is pending. Reading is not rate-limited or cached; caching and opening the workbook (10.4 to 12.7 s per build on the preview) are for the owner's decision after that review."
+      "Reading is not rate-limited or cached; caching and opening the workbook (10.4 to 12.7 s per build on the preview) are for the owner's decision. The second-model review of the changes after its first review is in the merge packet (stop 5)."
     ],
     "tests": [
       "tests/test_web_open_pages.py::test_exactly_the_listed_addresses_are_open_without_signing_in",
@@ -15546,7 +15573,21 @@
       "tests/test_web_open_pages.py::test_a_project_with_any_version_that_is_not_an_example_is_closed",
       "tests/test_web_open_pages.py::test_the_grain_size_examples_records_csv_is_open_at_the_projects_address_and_is_the_runs_csv",
       "tests/test_web_open_pages.py::test_no_run_address_is_opened_and_the_workbook_still_needs_sign_in",
-      "tests/test_login.py::test_lookalikes_of_the_open_pages_need_sign_in"
+      "tests/test_login.py::test_lookalikes_of_the_open_pages_need_sign_in",
+      "tests/test_web_open_pages.py::test_the_published_list_holds_the_two_examples",
+      "tests/test_web_open_pages.py::test_an_example_not_on_the_published_list_is_closed_without_a_database_lookup",
+      "tests/test_web_open_pages.py::test_a_failed_check_keeps_the_page_closed_with_a_generic_answer_and_runs_no_handler",
+      "tests/test_web_open_pages.py::test_a_slow_check_keeps_the_page_closed",
+      "tests/test_web_open_pages.py::test_the_check_query_has_a_time_limit",
+      "tests/test_web_open_pages.py::test_an_uploaded_version_after_an_example_closes_every_version",
+      "tests/test_web_open_pages.py::test_an_unknown_or_missing_kind_is_closed",
+      "tests/test_web_open_pages.py::test_a_private_version_committed_after_the_check_is_not_served",
+      "tests/test_web_open_pages.py::test_every_open_address_and_parameter_reads_with_the_database_refusing_writes",
+      "tests/test_web_open_pages.py::test_every_other_method_on_an_open_example_needs_sign_in",
+      "tests/test_web_open_pages.py::test_head_reads_an_open_example_and_trailing_slashes_need_sign_in",
+      "tests/test_web_open_pages.py::test_the_listed_parameters_are_every_parameter_the_open_handlers_take",
+      "tests/test_web_open_pages.py::test_no_private_value_reaches_an_open_page_link_header_or_export",
+      "tests/test_web_open_pages.py::test_no_review_note_or_other_query_reaches_the_grain_size_examples_open_pages"
     ]
   },
   {
@@ -15996,6 +16037,105 @@
       "tests/test_project_steps.py::test_a_changed_plan_changes_its_rows_so_no_number_is_written_in_code",
       "tests/test_project_steps.py::test_the_dataset_step_leads_with_counts_that_add_up",
       "tests/test_project_steps.py::test_the_dataset_counts_sum_to_the_records_kept"
+    ]
+  },
+  {
+    "key": "open_pages_run_and_query_numbers",
+    "name": "Run and query numbers shown as plain text without signing in",
+    "state": "in_force",
+    "statement": "On the grain-size example's open pages, a visitor who has not signed in sees the numbers of its query and run (for example 'query 12, tested in run 16') and the query's words as written, as plain text with a sign-in link, not as links. The query and run pages themselves need sign-in.",
+    "value": {
+      "text": "numbers shown, pages closed",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "What the open pages say about the example's own query and run.",
+    "reason": "Owner, 2026-11-29: decided after the second-model review of stop 3 (finding 8), which asked that the decision be recorded.",
+    "evidence": [
+      "docs/reviews/stage_b_step9_open_pages.md (version 4)"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-29"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:hypocurate/web/templates/project_step.html:sign in</a> to open the query and run pages"
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_web_open_pages.py::test_no_run_address_is_opened_and_the_workbook_still_needs_sign_in",
+      "tests/test_web_open_pages.py::test_no_review_note_or_other_query_reaches_the_grain_size_examples_open_pages"
+    ]
+  },
+  {
+    "key": "open_records_csv_stored",
+    "name": "Each example's records CSV is built once at load and served as stored",
+    "state": "in_force",
+    "statement": "Each example version's records CSV is built once, when the version is loaded, and stored with it (table project_file; the database checks the file's name, its size and that its SHA-256 is of its bytes). The open address serves those stored bytes after the access check, never from /static/, and never rebuilds them on a request; if the stored file is missing the address answers as closed. For the grain-size example the file is its run's records CSV. The rehearsal compares every stored file with a fresh build ('hypocurate examples check-files'); the grain-size file's first line names the code version that built it, so a build by a later commit differs there only. The workbook is not stored and stays sign-in only.",
+    "value": {
+      "text": "records.csv, stored at load",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "What the open CSV address serves, and the work a request can cause.",
+    "reason": "Owner, 2026-11-29: the second-model review of stop 3, finding 5 (pre-built files before going live).",
+    "evidence": [
+      "docs/reviews/stage_b_step9_open_pages.md (version 4)",
+      "hypocurate/db/migrations/versions/0011_projects.py"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-29"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.db.models:PROJECT_FILE_NAMES",
+          "equals": [
+            "records.csv"
+          ]
+        },
+        {
+          "ref": "python:hypocurate.db.models:PROJECT_FILE_MAX_BYTES",
+          "equals": 20971520
+        },
+        {
+          "ref": "sql:ck_project_file_sha256"
+        },
+        {
+          "ref": "python:hypocurate.projects.bundle:check_stored_files"
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_web_open_pages.py::test_the_spall_csv_is_the_stored_file_and_is_not_rebuilt_on_a_request",
+      "tests/test_web_open_pages.py::test_the_grain_size_csv_is_the_stored_file_equal_to_a_fresh_build_and_is_not_rebuilt",
+      "tests/test_web_open_pages.py::test_a_missing_stored_file_answers_as_closed_and_is_never_rebuilt",
+      "tests/test_migrations_step0011.py::test_a_stored_file_is_one_per_name_named_from_the_list_and_its_hash_is_of_its_bytes",
+      "tests/test_example_bundle.py::test_the_stored_records_csv_equals_a_fresh_build_and_a_change_is_found"
     ]
   }
 ]

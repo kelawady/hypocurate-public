@@ -580,3 +580,80 @@ def test_the_listed_parameters_are_every_parameter_the_open_handlers_take():
         args = [a for a in args if a not in ("request", "slug", "step")]
         assert sorted(args) == sorted(OPEN_PARAMETERS.get(route, [])), (route, args)
     assert "query_params" not in src.split("def project_step", 1)[1].split("@app.", 1)[0]
+
+
+# --- finding 8: distinctive private values never reach an open page ------------------------------------------------
+
+PLANTED_NAME = "Planted Signer QX7"
+PLANTED_SPEND = "4,321.87"
+PLANTED_TITLE = "Private upload title ZK41"
+PLANTED_SHOT = "PRIVSHOT-91"
+PLANTED_VALUE = "8.81237"
+PLANTED_QUOTE = "planted private quote 55RW"
+PLANTED_MATERIAL = "privatium"
+PLANTED = (PLANTED_NAME, PLANTED_SPEND, PLANTED_TITLE, PLANTED_SHOT, PLANTED_VALUE, PLANTED_QUOTE, PLANTED_MATERIAL)
+
+
+def private_upload():
+    import copy
+    e = copy.deepcopy({**stored(), "slug": UPLOAD, "title": PLANTED_TITLE})
+    paper = e["papers"][0]
+    paper["material"] = PLANTED_MATERIAL
+    rec = paper["reading"]["records"][0]
+    rec["label"] = PLANTED_SHOT
+    rec["values"][0]["raw"].update(text=PLANTED_VALUE, value=float(PLANTED_VALUE), quote=PLANTED_QUOTE)
+    return e
+
+
+def leaks(resp) -> list[str]:
+    seen = resp.content.decode("utf-8", "replace") + "\n" + "\n".join(f"{k}: {v}" for k, v in resp.headers.items())
+    return [x for x in PLANTED if x in seen]
+
+
+def test_no_private_value_reaches_an_open_page_link_header_or_export(own, monkeypatch):
+    from decimal import Decimal
+    from hypocurate.pipeline.agents import spend
+    from hypocurate.projects import results as pr
+    from hypocurate.projects import view as pv
+    engine, url = own
+    load(engine, stored(), private_upload())
+    make_kind(engine, UPLOAD, "uploaded")
+    pr.rerun(engine, pv.project(engine, SLUG), by=PLANTED_NAME)          # a sign-in name stored with a re-run
+    monkeypatch.setattr(spend, "month_total", lambda conn: Decimal(PLANTED_SPEND.replace(",", "")))
+    private_value = value_id(engine, UPLOAD)
+    signed = signed_in(engine, url, name=PLANTED_NAME)
+    # the planted values are reachable signed in, so their absence below is not an accident of the fixture
+    assert PLANTED_NAME in signed.get(f"/projects/{SLUG}/result").text
+    assert PLANTED_SPEND in signed.get(f"/projects/{SLUG}/result").text
+    assert PLANTED_TITLE in signed.get("/projects").text and PLANTED_SHOT in signed.get(f"/projects/{UPLOAD}/records").text
+    c = make_client(engine, url)
+    addresses_ = OPEN + addresses(UPLOAD) + [
+        f"/projects/{SLUG}/result?version=99", f"/projects/{SLUG}/records?version=2", f"/projects/{SLUG}/records?paper=2",
+        f"/projects/{SLUG}/records?paper=1&value={private_value}", f"/projects/{SLUG}/records?paper=1&duplicates=1",
+        "/help?q=" + PLANTED_TITLE.split()[0], "/assumptions?review=not_reviewed", "/login", "/health",
+        "/static/style.css", f"/projects/{NOT_THERE}", "/runs/1", "/queries"]
+    for path in addresses_:
+        resp = c.get(path, follow_redirects=False)
+        assert leaks(resp) == [], (path, leaks(resp))
+        if resp.status_code in (301, 302, 303, 307):
+            assert leaks(c.get(path, follow_redirects=True)) == [], path
+    # the re-run is listed to everyone, without the name of the person who ran it
+    text_ = plain(c.get(f"/projects/{SLUG}/result").text)
+    assert "Re-run on " in text_ and PLANTED_NAME not in text_
+
+
+def test_no_review_note_or_other_query_reaches_the_grain_size_examples_open_pages(grain):
+    """A query outside the example's run, returned for edits with a planted reviewer's name and note: none of it is
+    on the example's open pages or in its CSV."""
+    import test_orchestrator as to
+    from hypocurate.pipeline import queries
+    engine, url, rid = grain
+    note, reviewer = "planted review note 3TQ8", "Planted Reviewer M2V"
+    q = queries.create(engine, to.FCC_CLAIM + " (planted other query)", ("mpea",))
+    queries.submit(engine, q.version_id)
+    queries.return_for_edits(engine, q.version_id, by=reviewer, comment=note)
+    c = make_client(engine, url)
+    for path in addresses(GRAIN) + ["/", "/projects"]:
+        resp = c.get(path, follow_redirects=True)
+        body = resp.content.decode("utf-8", "replace") + str(resp.headers)
+        assert note not in body and reviewer not in body and "planted other query" not in body, path
