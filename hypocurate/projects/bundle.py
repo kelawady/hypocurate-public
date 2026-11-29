@@ -1,0 +1,237 @@
+"""Example bundles: the two finished examples, loaded as projects (Stage B merge 1, step 3; owner, 2026-11-29).
+
+A bundle is a zip: `manifest.json` (format, schema revision, each example file with its SHA-256) and one JSON file
+per example. The loader:
+
+- refuses a bundle whose SHA-256 is not the one the person gives on the command line, or whose files do not match
+  their listed hashes;
+- loads every example of the bundle all or nothing, in one transaction, behind one lock (two loads never interleave);
+- loads each example as a version: version 1, or the next version replacing the latest one with a reason. Nothing is
+  updated or deleted (migration 0011's tables are append-only);
+- checks everything an example names against this database and this code before writing: the profile's and the
+  plan's fingerprints, each paper file's SHA-256 under data/papers/, each document by its PDF's SHA-256, the run by
+  its dataset freeze fingerprint;
+- stores a site run's result from the run itself (and refuses if it differs from the bundle's expected numbers), or
+  an offline test's result as the bundle gives it.
+
+What an example names is checked; what a reading says is stored as given (`raw` keeps each value exactly as the
+offline reader stored it)."""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import math
+import zipfile
+from pathlib import Path
+from typing import Mapping
+
+from sqlalchemy import Connection, Engine, text
+
+from hypocurate.db.retry import run_transaction
+
+FORMAT = "hypocurate-example-bundle-1"
+REPO = Path(__file__).resolve().parents[2]
+PAPER_MANIFEST = REPO / "data/papers/manifest.json"
+LOCK_KEY = "hypocurate example loader"
+# The columns of reader_value taken from a value's stored form (`raw`); everything else stays in `raw` only.
+VALUE_COLUMNS = ("field", "text", "unit", "value", "low", "high", "tag", "labels", "status", "page", "location", "quote",
+                 "figure", "formula")
+NUMBER_TOLERANCE = 1e-9   # a run's stored numbers against the bundle's expected ones (relative)
+
+
+class BundleRefused(Exception):
+    """The bundle, or what it names, does not match: nothing was written."""
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def make(examples: list[Mapping], schema_revision: str) -> bytes:
+    """A bundle holding the examples, each as `<slug>-v<version>.json`, with their hashes in the manifest."""
+    files = {f"{e['slug']}-v{e['version']}.json": json.dumps(e, sort_keys=True, ensure_ascii=False).encode()
+             for e in examples}
+    manifest = {"format": FORMAT, "schema_revision": schema_revision,
+                "examples": {name: sha256(b) for name, b in sorted(files.items())}}
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("manifest.json", json.dumps(manifest, indent=1, sort_keys=True))
+        for name, b in sorted(files.items()):
+            z.writestr(name, b)
+    return buf.getvalue()
+
+
+def read(content: bytes, expected_sha256: str) -> tuple[dict, list[dict]]:
+    if sha256(content) != expected_sha256:
+        raise BundleRefused("the bundle's SHA-256 is not the one given: refused")
+    with zipfile.ZipFile(io.BytesIO(content)) as z:
+        manifest = json.loads(z.read("manifest.json"))
+        if manifest.get("format") != FORMAT:
+            raise BundleRefused(f"not a {FORMAT} bundle")
+        if set(z.namelist()) != {"manifest.json"} | set(manifest["examples"]):
+            raise BundleRefused("the bundle's files are not the ones its manifest lists")
+        examples = []
+        for name, digest in sorted(manifest["examples"].items()):
+            b = z.read(name)
+            if sha256(b) != digest:
+                raise BundleRefused(f"{name} does not match the manifest's hash")
+            examples.append(json.loads(b))
+    return manifest, examples
+
+
+def load(engine: Engine, content: bytes, expected_sha256: str, by: str) -> dict:
+    """Load every example of the bundle, all or nothing. Returns a count report; raises BundleRefused otherwise."""
+    manifest, examples = read(content, expected_sha256)
+    papers_listed = json.loads(PAPER_MANIFEST.read_text(encoding="utf-8"))["papers"]
+
+    def run(conn: Connection) -> dict:
+        conn.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), dict(k=LOCK_KEY))
+        revision = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
+        if revision != manifest["schema_revision"]:
+            raise BundleRefused(f"the database is at schema {revision}, the bundle at {manifest['schema_revision']}")
+        return {"bundle_sha256": expected_sha256,
+                "examples": [_load_example(conn, e, expected_sha256, by, papers_listed) for e in examples]}
+
+    return run_transaction(engine, run)
+
+
+# --- one example -----------------------------------------------------------------------------------------------------
+
+def _load_example(conn: Connection, e: Mapping, bundle_sha: str, by: str, papers_listed: Mapping) -> dict:
+    from hypocurate import profiles as P
+    from hypocurate.offline import plan as PL
+
+    slug, version = e["slug"], e["version"]
+    latest = conn.execute(text("SELECT max(version) FROM project WHERE slug = :s"), dict(s=slug)).scalar()
+    if version != (latest or 0) + 1:
+        raise BundleRefused(f"{slug}: version {version} does not follow the latest loaded ({latest or 'none'})")
+    if version > 1 and not (e.get("replace_reason") or "").strip():
+        raise BundleRefused(f"{slug}: a corrected version needs its reason")
+    profile = P.load(e["profile"])
+    if P.fingerprint(profile) != e["profile_sha256"]:
+        raise BundleRefused(f"{slug}: the profile {e['profile']} in this code is not the bundle's")
+    test = e["test"]
+    run_id, plan_key, plan_sha = None, None, None
+    if "run_freeze_fingerprint" in test:
+        run_id = conn.execute(text(
+            "SELECT min(r.id) FROM run r JOIN run_snapshot s ON s.run_id = r.id "
+            "WHERE s.fingerprint = :f AND r.status = 'completed'"), dict(f=test["run_freeze_fingerprint"])).scalar()
+        if run_id is None:
+            raise BundleRefused(f"{slug}: no completed run has the dataset freeze {test['run_freeze_fingerprint'][:12]}…")
+    else:
+        plan_key, plan_sha = test["plan_key"], test["plan_sha256"]
+        if PL.fingerprint(PL.load(plan_key, profile)) != plan_sha:
+            raise BundleRefused(f"{slug}: the locked plan {plan_key} in this code is not the bundle's")
+    pid = conn.execute(text(
+        "INSERT INTO project (slug, version, replaces_version, replace_reason, bundle_sha256, kind, title, claim, "
+        "profile, profile_sha256, run_id, plan_key, plan_sha256, plan_after_data, created_by) VALUES (:s, :v, :rv, "
+        ":why, :b, 'example', :t, :c, :p, :ph, :run, :pk, :psha, :after, :by) RETURNING id"),
+        dict(s=slug, v=version, rv=version - 1 if version > 1 else None,
+             why=e.get("replace_reason") if version > 1 else None, b=bundle_sha, t=e["title"], c=e["claim"],
+             p=e["profile"], ph=e["profile_sha256"], run=run_id, pk=plan_key, psha=plan_sha,
+             after=bool(e["plan_after_data"]), by=by)).scalar_one()
+    counts = {"slug": slug, "version": version, "project_id": pid, "run_id": run_id, "papers": 0, "readings": 0,
+              "records": 0, "values": 0}
+    for paper in e["papers"]:
+        _load_paper(conn, pid, slug, paper, by, papers_listed, counts)
+    counts["result"] = _load_result(conn, pid, slug, e["result"], run_id, by)
+    return counts
+
+
+def _load_paper(conn, pid, slug, paper, by, papers_listed, counts) -> None:
+    data_file, doc_id = paper.get("data_file"), None
+    if data_file:
+        listed = papers_listed.get(data_file)
+        on_disk = REPO / data_file
+        if listed is None or not on_disk.is_file() or listed["sha256"] != paper["pdf_sha256"] \
+                or sha256(on_disk.read_bytes()) != paper["pdf_sha256"]:
+            raise BundleRefused(f"{slug}: {data_file} is not the listed paper the bundle names")
+    else:
+        doc_id = conn.execute(text("SELECT min(id) FROM document WHERE pdf_sha256 = :h"),
+                              dict(h=paper["pdf_sha256"])).scalar()
+        if doc_id is None:
+            raise BundleRefused(f"{slug}: no stored document has the PDF {paper['pdf_sha256'][:12]}…")
+    pp = conn.execute(text(
+        "INSERT INTO project_paper (project_id, position, label, data_file, document_id, pdf_sha256, pages, material) "
+        "VALUES (:p, :pos, :l, :f, :d, :h, :pages, :m) RETURNING id"),
+        dict(p=pid, pos=paper["position"], l=paper["label"], f=data_file, d=doc_id, h=paper["pdf_sha256"],
+             pages=paper.get("pages"), m=paper.get("material"))).scalar_one()
+    counts["papers"] += 1
+    reading = paper.get("reading")
+    if reading is None:
+        return
+    rid = conn.execute(text(
+        "INSERT INTO reading (project_paper_id, kind, reader, reader_sha256, profile, profile_sha256, read_at, cost_usd, "
+        "cost_source, source_sha256, imported_by) VALUES (:pp, 'imported', :r, :rh, :p, :ph, :at, :c, :cs, :src, :by) "
+        "RETURNING id"),
+        dict(pp=pp, r=reading["reader"], rh=reading["reader_sha256"], p=reading["profile"],
+             ph=reading["profile_sha256"], at=reading["read_at"], c=reading.get("cost_usd"),
+             cs=reading.get("cost_source"), src=reading["source_sha256"], by=by)).scalar_one()
+    counts["readings"] += 1
+    for rec in reading["records"]:
+        rec_id = conn.execute(text(
+            "INSERT INTO reader_record (reading_id, position, label, possible_duplicate, seen_only_in_figures) "
+            "VALUES (:r, :pos, :l, :dup, CAST(:seen AS jsonb)) RETURNING id"),
+            dict(r=rid, pos=rec["position"], l=rec["label"], dup=bool(rec["possible_duplicate"]),
+                 seen=json.dumps(rec.get("seen_only_in_figures") or []))).scalar_one()
+        counts["records"] += 1
+        for v in rec["values"]:
+            raw = v["raw"]
+            cols = {c: raw.get(c) for c in VALUE_COLUMNS}
+            cols["labels"] = list(raw.get("labels") or [])
+            if cols["value"] is not None and not math.isfinite(cols["value"]):
+                cols["value"] = None          # stored as given in raw; the typed column holds finite numbers only
+            conn.execute(text(
+                "INSERT INTO reader_value (record_id, position, field, text, unit, value, low, high, tag, labels, "
+                "status, page, location, quote, figure, formula, used, raw) VALUES (:rec, :pos, :field, :text, :unit, "
+                ":value, :low, :high, :tag, :labels, :status, :page, :location, :quote, :figure, :formula, :used, "
+                "CAST(:raw AS jsonb))"),
+                dict(rec=rec_id, pos=v["position"], used=bool(v["used"]), raw=json.dumps(raw), **cols))
+            counts["values"] += 1
+
+
+def code_version() -> str:
+    """The code's commit: Render's RENDER_GIT_COMMIT on the site, else the repository's HEAD, else 'unknown'."""
+    import os
+    import subprocess
+
+    if os.environ.get("RENDER_GIT_COMMIT"):
+        return os.environ["RENDER_GIT_COMMIT"]
+    try:
+        out = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10)
+        return out.stdout.strip() or "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
+def _load_result(conn, pid, slug, result, run_id, by) -> dict:
+    code = code_version()
+    if run_id is not None:
+        numbers, dataset = run_numbers(conn, run_id)
+        expected = result.get("expected") or {}
+        for key, want in expected.items():
+            got = numbers["pooled"].get(key)
+            if got is None or abs(got - want) > NUMBER_TOLERANCE * max(1.0, abs(want)):
+                raise BundleRefused(f"{slug}: the run's {key} is {got}, the bundle expects {want}")
+    else:
+        numbers, dataset = result["numbers"], result["dataset_sha256"]
+    conn.execute(text(
+        "INSERT INTO project_result (project_id, kind, computed_by, code_version, dataset_sha256, numbers) "
+        "VALUES (:p, 'stored', :by, :cv, :d, CAST(:n AS jsonb))"),
+        dict(p=pid, by=by, cv=code, d=dataset, n=json.dumps(numbers, sort_keys=True)))
+    return {"dataset_sha256": dataset}
+
+
+def run_numbers(conn: Connection, run_id: int) -> tuple[dict, str]:
+    """A site run's stored result: its pooled primary analysis and its sensitivity analyses, and its freeze."""
+    dataset = conn.execute(text("SELECT fingerprint FROM run_snapshot WHERE run_id = :r"), dict(r=run_id)).scalar_one()
+    rows = conn.execute(text(
+        "SELECT ar.scope, s.key, ar.estimate, ar.std_error, ar.p_value, ar.n_records, ar.n_alloys, ar.n_groups, "
+        "ar.resid_df FROM analysis_result ar JOIN analysis_set s ON s.id = ar.analysis_set_id "
+        "WHERE ar.run_id = :r AND ar.scope IN ('pooled', 'sensitivity') ORDER BY s.key"), dict(r=run_id)).mappings().all()
+    pooled = next(dict(r) for r in rows if r["scope"] == "pooled" and r["key"] == "primary")
+    sensitivity = {r["key"]: dict(r) for r in rows if r["scope"] == "sensitivity"}
+    keep = ("estimate", "std_error", "p_value", "n_records", "n_alloys", "n_groups", "resid_df")
+    return ({"source": f"run {run_id}", "pooled": {k: pooled[k] for k in keep},
+             "sensitivity": {k: {c: v[c] for c in keep} for k, v in sensitivity.items()}}, dataset)

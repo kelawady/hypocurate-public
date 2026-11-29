@@ -80,6 +80,8 @@ def main(argv: list[str] | None = None) -> int:
     add_documents(sub)
     from hypocurate.scoring.cli import add_parser as add_scoring  # Sprint 2 pilot (R7)
     add_scoring(sub)
+    from hypocurate.projects.cli import add_parser as add_examples  # Stage B merge 1 (step 3)
+    add_examples(sub)
     args = parser.parse_args(argv)
 
     settings = load_settings(web=False)
@@ -108,6 +110,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "scoring":
         from hypocurate.scoring.cli import command as scoring_command
         return scoring_command(args, engine)
+    if args.command == "examples":
+        from hypocurate.projects.cli import command as examples_command
+        return examples_command(args, engine)
     if args.command == "documents":
         from hypocurate.documents.cli import command as documents_command
         return documents_command(args, engine)
