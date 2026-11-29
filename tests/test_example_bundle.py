@@ -35,17 +35,21 @@ def example(slug="spall-test", version=1, reason=None, **change):
                      "reading": {"reader": "reader version 2", "reader_sha256": H, "profile": PROFILE,
                                  "profile_sha256": P.fingerprint(prof), "read_at": "2026-11-28T15:00:00+00:00",
                                  "cost_usd": 1.31, "cost_source": "Stage A ledger", "source_sha256": H,
+                                 "paper_info": {"non_ambient_tests": []},
                                  "records": [{"position": 0, "label": "AGA1", "possible_duplicate": False,
                                               "seen_only_in_figures": [],
                                               "values": [{"position": 0, "used": True,
                                                           "raw": {"field": "spall_strength", "text": "0.97",
                                                                   "unit": "GPa", "value": 0.97, "tag": "figure",
-                                                                  "labels": ["derived"], "status": "usable"}},
+                                                                  "labels": ["derived"], "status": "usable",
+                                                                  "page": None, "location": "derived",
+                                                                  "quote": None, "figure": None}},
                                                          {"position": 1, "used": False,
                                                           "raw": {"field": "spall_strength", "text": "1.1",
                                                                   "unit": "GPa", "value": 1.1, "tag": "stated",
                                                                   "labels": [], "status": "alternate",
-                                                                  "quote": "1.1 GPa", "page": 4}}]}]}}],
+                                                                  "quote": "1.1 GPa", "page": 4,
+                                                                  "location": "Table 1", "figure": None}}]}]}}],
          "result": {"dataset_sha256": H, "numbers": {"primary": {"k": -0.037}}}}
     e.update(change)
     return e

@@ -96,20 +96,23 @@ def _spall_records(engine: Engine, project_id: int):
 
     with engine.connect() as c:
         rows = c.execute(text(
-            "SELECT pp.label AS paper, rr.id AS rid, rr.position, rr.label, rr.possible_duplicate, v.position AS vpos, "
-            "v.used, v.raw FROM project_paper pp JOIN reading r ON r.project_paper_id = pp.id "
+            "SELECT pp.label AS paper, r.paper_info, rr.id AS rid, rr.position, rr.label, rr.possible_duplicate, "
+            "v.position AS vpos, v.used, v.raw FROM project_paper pp JOIN reading r ON r.project_paper_id = pp.id "
             "JOIN reader_record rr ON rr.reading_id = r.id JOIN reader_value v ON v.record_id = rr.id "
             "WHERE pp.project_id = :p ORDER BY pp.position, rr.position, v.position"), dict(p=project_id)).all()
     papers: dict[str, dict] = {}
+    info: dict[str, dict] = {}
     for row in rows:
         pid = "Paper" + row.paper.split()[-1]
+        info[pid] = row.paper_info or {}
         rec = papers.setdefault(pid, {}).setdefault(row.rid, {"index": row.position, "label": row.label,
                                                               "dup": row.possible_duplicate, "values": [],
                                                               "used": {}})
         if row.used:
             rec["used"][row.raw["field"]] = len(rec["values"])
         rec["values"].append(row.raw)
-    built = [(pid, [_R2(r["index"], r["label"], r["dup"], r["values"], r["used"]) for r in recs.values()], {})
+    # each reading's paper-level facts go with its records, as the offline test was given them (correction A)
+    built = [(pid, [_R2(r["index"], r["label"], r["dup"], r["values"], r["used"]) for r in recs.values()], info[pid])
              for pid, recs in papers.items()]
     return built, P, R2
 
@@ -135,7 +138,7 @@ def spall_test(engine: Engine, project: Mapping) -> dict:
             "dataset_sha256": primary["freeze_fingerprint"],
             "no_plan": {k: noplan["descriptive"].get(k) for k in ("n_records_used", "n_groups", "estimate",
                                                                   "std_error")},
-            "observations": [(o.predictor, o.outcome) for o in obs]}
+            "observations": [[o.alloy, o.predictor, o.outcome] for o in obs]}
 
 
 def same(a, b) -> bool:
@@ -189,11 +192,12 @@ def cautions(engine: Engine, project: Mapping) -> list[str]:
 
 def plain_verdict(label: str | None, plan_after_data: bool) -> list[str]:
     """One plain sentence for the verdict, and for 'Not supported' the sentence the owner asked for."""
-    when = "fixed before the test" if plan_after_data else "fixed before the data were read"
+    # owner, 2026-11-29: a plan written after some data were seen is "the plan's rules", not "fixed before the test"
+    when = "the plan's rules" if plan_after_data else "the plan fixed before the data were read"
     if label == "Supported":
-        return [f"Under the plan {when}, the slope is clearly above zero, as the claim says."]
+        return [f"Under {when}, the slope is clearly above zero, as the claim says."]
     if label == "Not supported":
-        return [f"Under the plan {when}, the data do not show the effect: the slope is not clearly above zero.",
+        return [f"Under {when}, the data do not show the effect: the slope is not clearly above zero.",
                 "This is not evidence that the effect is absent."]
     return ["No verdict was reached."]
 
@@ -224,23 +228,41 @@ def result_screen(engine: Engine, project: Mapping) -> dict:
         comp = grain_comparison(engine, project["run_id"])
         out["comparison"] = comp
         d = run_plot.data(engine, project["run_id"]) or {}
-        used = [(p["x"], p["y"]) for p in d.get("points", []) if p["use"] == run_plot.USED]
-        faint = [(p["x"], p["y"]) for p in d.get("points", []) if p["use"] != run_plot.USED]
+        used = [(p["alloy"], p["x"], p["y"]) for p in d.get("points", []) if p["use"] == run_plot.USED and p["alloy"]]
         if used and r["k"] is not None:
-            x0, y0 = PP.mean_point(used)
-            lines = [{"k": r["k"], "x0": x0, "y0": y0, "label": f"Under the plan: {r['k']:.1f}"}]
-            np_pts, npk = comp["no_plan"]["points"], comp["no_plan"]["k"]
-            if np_pts and npk is not None:
-                nx, ny = PP.mean_point(np_pts)
-                lines.append({"k": npk, "x0": nx, "y0": ny, "label": f"Without the rules: {npk:.1f}", "light": True})
-            # The records the plan left out are not drawn: they stretch the axes until the used ones cannot be read
-            # (owner, 2026-11-29: plotted only if that stays readable).
-            out["plot"] = PP.svg(used, lines, "1/√(grain size), µm^-0.5", "Yield strength, MPa", x_from_zero=True)
-            out["plot_left_out"] = len(faint)
+            adjusted = PP.baselines_removed(used, r["k"])
+            lines = [{"k": r["k"], "x0": 0.0, "y0": 0.0, "label": f"Under the plan: {r['k']:.1f}"}]
+            npk = comp["no_plan"]["k"]
+            if npk is not None:
+                lines.append({"k": npk, "x0": 0.0, "y0": 0.0, "label": f"Without the rules: {npk:.1f}", "light": True})
+            out["plot"] = PP.svg(adjusted, lines, PP.sup("1/√(grain size), µm^-0.5"),
+                                 "Strength minus alloy baseline, MPa", x_from_zero=True)
+            raw = [(x, y) for _, x, y in used]
+            x0, y0 = PP.mean_point(raw)
+            out["plot_raw"] = PP.svg(raw, [{"k": r["k"], "x0": x0, "y0": y0, "label": f"Slope {r['k']:.1f}"}],
+                                     PP.sup("1/√(grain size), µm^-0.5"), "Yield strength, MPa", x_from_zero=True)
+            out["plot_left_out"] = sum(1 for p in d.get("points", []) if p["use"] != run_plot.USED)
+            out["plot_caption"] = ("Each point is one record the plan's test used: its yield strength minus its own "
+                                   "alloy's fitted baseline, so the slope all alloys share is what the eye sees. Each "
+                                   "line is a fit's slope; the lighter one is the fit without the plan's rules, its "
+                                   "baselines taken from its own fit.")
     else:
-        out["plot_note"] = ("The plot is drawn from the records as stored in this database, through the same test; "
-                            "it waits for a correction to how the records are stored (the paper-level facts each "
-                            "reading holds).")
+        obs = (project["stored"] or {}).get("numbers", {}).get("observations") or []
+        if obs and r["k"] is not None:
+            logs = [(m, math.log10(x), math.log10(y)) for m, x, y in obs if x > 0 and y > 0]
+            adjusted = PP.baselines_removed(logs, r["k"])
+            out["plot"] = PP.svg(adjusted, [{"k": r["k"], "x0": 0.0, "y0": 0.0,
+                                             "label": f"Under the plan: {r['k']:+.3f}"}],
+                                 PP.sup("log₁₀ strain rate (s^-1)"), "log₁₀ spall strength minus baseline")
+            raw = [(x, y) for _, x, y in logs]
+            x0, y0 = PP.mean_point(raw)
+            out["plot_raw"] = PP.svg(raw, [{"k": r["k"], "x0": x0, "y0": y0, "label": f"Slope {r['k']:+.3f}"}],
+                                     PP.sup("log₁₀ strain rate (s^-1)"), "log₁₀ spall strength (GPa)")
+            out["plot_caption"] = ("Each point is one record the plan's test used: log₁₀ of its spall strength minus "
+                                   "its own material's fitted baseline, against log₁₀ of its strain rate. The line is "
+                                   "the slope all materials share.")
+        else:
+            out["plot_note"] = "No plot: the stored result holds no records to draw."
     return out
 
 
@@ -249,3 +271,116 @@ def reruns(engine: Engine, project_id: int) -> list[dict]:
         return [dict(r) for r in c.execute(text(
             "SELECT computed_at, computed_by, matches_stored, numbers FROM project_result WHERE project_id = :p "
             "AND kind = 're_run' ORDER BY computed_at DESC LIMIT 5"), dict(p=project_id)).mappings().all()]
+
+
+# --- grain size: re-run the test from the run's stored records (owner, 2026-11-29: option 2) ------------------------
+
+def grain_frozen_data(engine: Engine, run_id: int) -> tuple[dict, dict]:
+    """The run's frozen sets and, for their records, what the statistics read, rebuilt from the stored rows with the
+    same value helpers the run's plot uses (no access-layer read). Returns (plan content, data)."""
+    from collections.abc import Mapping as _Mapping
+
+    from hypocurate.access import vocabulary as vocab
+    from hypocurate.access.allowlist import BATCH_COLUMNS, OUTCOME_FIELDS
+    from hypocurate.access.fields import _composition, _number
+    from hypocurate.sources.normalize import doi_group_key, identity_hash
+    with engine.connect() as c:
+        snapshot = c.execute(text("SELECT fingerprint FROM run_snapshot WHERE run_id = :r"), dict(r=run_id)).scalar_one()
+        plan = c.execute(text("SELECT content FROM plan WHERE run_id = :r"), dict(r=run_id)).scalar_one()
+        members = c.execute(text("SELECT a.key, asr.record_id FROM analysis_set a LEFT JOIN analysis_set_record asr "
+                                 "ON asr.analysis_set_id = a.id WHERE a.run_id = :r ORDER BY a.key, asr.record_id"),
+                            dict(r=run_id)).all()
+        rows = c.execute(text(
+            "SELECT rec.id, s.key AS source, rec.source_item_key, rec.item_index, rec.harmonized, rec.reported, "
+            "rec.paper_doi, sv.fingerprint AS version_fingerprint FROM record rec JOIN source_version sv "
+            "ON sv.id = rec.source_version_id JOIN source s ON s.id = sv.source_id WHERE rec.extraction_run_id = :r "
+            "ORDER BY rec.id"), dict(r=run_id)).all()
+    outcome_field = (plan.get("variables") or {}).get("outcome", {}).get("field")
+    sets: dict[str, list[int]] = {}
+    for key, rid in members:
+        key = vocab.code(key, vocab.ANALYSIS_SET_KEYS)
+        sets.setdefault(key, [])
+        if rid is not None:
+            sets[key].append(rid)
+    inside = {i for ids in sets.values() for i in ids}
+    records = []
+    for r in rows:
+        if r.id not in inside:
+            continue
+        h = r.harmonized if isinstance(r.harmonized, _Mapping) else {}
+        reported = r.reported if isinstance(r.reported, _Mapping) else {}
+        batch_column = BATCH_COLUMNS.get(r.source)
+        batch = reported.get(batch_column, {}).get("text") if batch_column else None
+        doi = r.paper_doi if isinstance(r.paper_doi, str) and r.paper_doi.strip() else None
+        records.append({
+            "id": r.id, "source": r.source, "version_fingerprint": r.version_fingerprint, "origin": r.source_item_key,
+            "item_index": r.item_index, "composition": _composition(h.get("composition")),
+            "paper": identity_hash(doi_group_key(doi)) if doi else None,
+            "batch": identity_hash(batch) if isinstance(batch, str) and batch.strip() else None,
+            "grain_size": _number(h.get("grain_size")),
+            "outcome": _number(h.get(outcome_field)) if outcome_field in OUTCOME_FIELDS else None})
+    return plan, {"freeze_fingerprint": snapshot, "outcome_field": outcome_field if outcome_field in OUTCOME_FIELDS
+                  else None, "sets": sets, "records": records}
+
+
+GRAIN_KEYS = ("n_records", "n_alloys", "n_groups", "resid_df", "estimate", "std_error", "p_value")
+
+
+def grain_rerun(engine: Engine, run_id: int) -> dict:
+    """The run's statistics again, from the rebuilt frozen data, with the same function (`analysis.analyse`), compared
+    with every stored analysis of the run (pooled, per source, sensitivity): {"matches", "differences", "pooled"}."""
+    from hypocurate.pipeline import analysis
+    plan, data = grain_frozen_data(engine, run_id)
+    record = analysis.analyse(plan, data)
+    with engine.connect() as c:
+        stored = c.execute(text(
+            "SELECT ar.scope, s.key, src.key AS source, ar.n_records, ar.n_alloys, ar.n_groups, ar.resid_df, ar.estimate, "
+            "ar.std_error, ar.p_value FROM analysis_result ar JOIN analysis_set s ON s.id = ar.analysis_set_id "
+            "LEFT JOIN source src ON src.id = ar.source_id WHERE ar.run_id = :r"), dict(r=run_id)).mappings().all()
+    differences, compared = [], 0
+    for a in record["analyses"]:
+        match = [s for s in stored if s["scope"] == a.get("scope") and s["key"] == a.get("set")
+                 and (s["source"] or None) == (a.get("source") or None)]
+        if len(match) != 1:
+            differences.append(f"{a.get('scope')} {a.get('set')} {a.get('source') or ''}: no single stored analysis")
+            continue
+        compared += 1
+        for k in GRAIN_KEYS:
+            if not same(_value(a, k), match[0][k]):
+                differences.append(f"{a.get('scope')} {a.get('set')}: {k} stored {match[0][k]}, re-run {_value(a, k)}")
+    if compared != len(stored):
+        differences.append(f"{len(stored)} stored analyses, {compared} reproduced")
+    pooled = next(a for a in record["analyses"] if a.get("scope") == "pooled")
+    return {"matches": not differences, "differences": differences, "compared": compared,
+            "pooled": {k: _value(pooled, k) for k in GRAIN_KEYS}, "dataset_sha256": data["freeze_fingerprint"]}
+
+
+def _value(entry: Mapping, key: str):
+    """An analysis entry's number: the estimate, error and p-value at its top level, the counts under 'counts'."""
+    return entry.get(key) if key in entry else (entry.get("counts") or {}).get(key)
+
+
+def rerun(engine: Engine, project: Mapping, by: str) -> dict:
+    """Re-run the project's test and store the re-run beside the stored result (append-only), with whether it matches.
+    Grain size: every stored analysis of the run again from its stored records (the dataset fingerprint is the run's
+    stored freeze; see `grain_frozen_data`). Spall: plan v2.1's test again, its numbers and its freeze fingerprint."""
+    import json
+    from hypocurate.projects.bundle import code_version
+    if project["run_id"] is not None:
+        out = grain_rerun(engine, project["run_id"])
+        numbers = {"pooled": out["pooled"], "compared": out["compared"], "differences": out["differences"]}
+        matches, dataset = out["matches"], out["dataset_sha256"]
+    else:
+        again = spall_test(engine, project)
+        stored = project["stored"]
+        differences = compare_spall(stored["numbers"], again)
+        if again["dataset_sha256"] != stored["dataset_sha256"]:
+            differences.append("dataset fingerprint differs")
+        numbers = {"primary": again["primary"], "differences": differences}
+        matches, dataset = not differences, again["dataset_sha256"]
+    with engine.begin() as c:
+        c.execute(text("INSERT INTO project_result (project_id, kind, computed_by, code_version, dataset_sha256, numbers, "
+                       "matches_stored) VALUES (:p, 're_run', :by, :cv, :d, CAST(:n AS jsonb), :m)"),
+                  dict(p=project["id"], by=by, cv=code_version(), d=dataset, n=json.dumps(numbers, default=str),
+                       m=matches))
+    return {"matches": matches, "differences": numbers["differences"]}

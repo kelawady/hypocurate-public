@@ -10,8 +10,8 @@ from typing import Mapping, Sequence
 
 from markupsafe import Markup, escape
 
-W, H = 640, 380
-LEFT, RIGHT, TOP, BOTTOM = 64, 180, 16, 52
+W, H = 820, 440
+LEFT, RIGHT, TOP, BOTTOM = 80, 250, 18, 64
 FAINT_LIMIT = 400
 
 
@@ -46,7 +46,7 @@ def svg(used: Sequence[tuple[float, float]], lines: Sequence[Mapping], x_title: 
         out.append(f'<line x1="{LEFT}" x2="{LEFT + pw}" y1="{sy(t):.1f}" y2="{sy(t):.1f}" class="grid"/>'
                    f'<text x="{LEFT - 8}" y="{sy(t) + 4:.1f}" class="tick" text-anchor="end">{t:g}</text>')
     for t in _ticks(x_lo, x_hi):
-        out.append(f'<text x="{sx(t):.1f}" y="{TOP + ph + 18}" class="tick" text-anchor="middle">{t:g}</text>')
+        out.append(f'<text x="{sx(t):.1f}" y="{TOP + ph + 24}" class="tick" text-anchor="middle">{t:g}</text>')
     out.append(f'<line x1="{LEFT}" x2="{LEFT}" y1="{TOP}" y2="{TOP + ph}" class="axis"/>'
                f'<line x1="{LEFT}" x2="{LEFT + pw}" y1="{TOP + ph}" y2="{TOP + ph}" class="axis"/>')
     if len(faint) <= FAINT_LIMIT:
@@ -59,11 +59,31 @@ def svg(used: Sequence[tuple[float, float]], lines: Sequence[Mapping], x_title: 
         out.append(f'<line x1="{sx(x1):.1f}" y1="{sy(y_at(x1)):.1f}" x2="{sx(x2):.1f}" y2="{sy(y_at(x2)):.1f}" '
                    f'class="{cls}"/><text x="{sx(x2) + 6:.1f}" y="{sy(y_at(x2)) + 4:.1f}" class="fit-label'
                    f'{" light" if ln.get("light") else ""}">{escape(ln["label"])}</text>')
-    out.append(f'<text x="{LEFT + pw / 2:.1f}" y="{H - 10}" class="axis-title" text-anchor="middle">{escape(x_title)}</text>'
-               f'<text transform="translate(16 {TOP + ph / 2:.1f}) rotate(-90)" class="axis-title" '
+    out.append(f'<text x="{LEFT + pw / 2:.1f}" y="{H - 12}" class="axis-title" text-anchor="middle">{escape(x_title)}</text>'
+               f'<text transform="translate(20 {TOP + ph / 2:.1f}) rotate(-90)" class="axis-title" '
                f'text-anchor="middle">{escape(y_title)}</text></svg>')
     return Markup("".join(out))
 
 
 def mean_point(points: Sequence[tuple[float, float]]) -> tuple[float, float]:
     return (sum(p[0] for p in points) / len(points), sum(p[1] for p in points) / len(points))
+
+
+SUPERSCRIPT = str.maketrans("0123456789-.", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻·")
+
+
+def sup(text: str) -> str:
+    """'µm^-0.5' as 'µm⁻⁰·⁵': an exponent after '^' in Unicode superscripts (SVG text cannot use <sup>)."""
+    import re
+    return re.sub(r"\^(-?[0-9.]+)", lambda m: m.group(1).translate(SUPERSCRIPT), text)
+
+
+def baselines_removed(points, k: float) -> list:
+    """Each (material, x, y) as (x, y - its material's fitted baseline): the baseline is mean(y) - k * mean(x) over the
+    material's own points, as least squares with one baseline per material gives it. The shared slope is then the line
+    y = k * x."""
+    by: dict = {}
+    for m, x, y in points:
+        by.setdefault(m, []).append((x, y))
+    base = {m: sum(y for _, y in v) / len(v) - k * sum(x for x, _ in v) / len(v) for m, v in by.items()}
+    return [(x, y - base[m]) for m, x, y in points]

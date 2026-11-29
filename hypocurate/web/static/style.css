@@ -69,9 +69,9 @@ button.link { background: none; color: var(--accent); padding: 0; margin: 0 0 0 
 .verdict-card.yes { border-left-color: var(--good); }
 .verdict-word { font-size: 2.25rem; font-weight: 700; margin: 0.25rem 0; }
 .verdict-card.yes .verdict-word { color: var(--good); }
-.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 16px; margin: 1rem 0; }
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 16px; margin: 1rem 0; }
 .number { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.25rem; display: flex; flex-direction: column; }
-.number strong { font-size: 2rem; }
+.number strong { font-size: 1.75rem; white-space: nowrap; }
 table.list { width: 100%; border-collapse: collapse; background: #fff; }
 table.list td, table.list th { padding: 8px 12px; border-bottom: 1px solid var(--line); }
 dl.rows { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
@@ -175,10 +175,11 @@ nav.pages a[aria-current="page"] { font-weight: 600; text-decoration: none; }
 .cautions { background: #fdf6e6; border: 1px solid #ecd29a; }
 .cautions ol { margin: 0; padding-left: 1.25rem; }
 .result-side details { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 8px 0; }
-.result-plot { width: 100%; height: auto; }
+.result-plot { display: block; width: 100%; height: auto; }
 .result-plot .grid { stroke: #e6e9ef; } .result-plot .axis { stroke: #555; }
-.result-plot .tick, .result-plot .axis-title, .result-plot .fit-label { font-size: 0.75rem; fill: var(--fg); }
+.result-plot .tick, .result-plot .axis-title, .result-plot .fit-label { font-size: 1.0625rem; fill: var(--fg); }
 .result-plot .used { fill: #3b4252; } .result-plot .faint { fill: #c9ced8; }
 .result-plot .fit { stroke: var(--accent); stroke-width: 2.5; } .result-plot .fit.light { stroke: #9db4e8; stroke-dasharray: 6 4; }
 .result-plot .fit-label.light { fill: var(--muted); }
 .step-nav { display: flex; justify-content: space-between; margin: 2rem 0 1rem; font-weight: 600; }
+.plot-card { padding: 1rem; }

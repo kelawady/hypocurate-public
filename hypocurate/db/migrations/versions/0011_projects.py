@@ -96,6 +96,11 @@ def upgrade() -> None:
         sa.Column('pdf_sha256', sa.Text(), nullable=False),
         sa.Column('pages', sa.Integer(), nullable=True),
         sa.Column('material', sa.Text(), nullable=True),
+        sa.Column('title', sa.Text(), nullable=True),
+        sa.Column('first_author', sa.Text(), nullable=True),
+        sa.Column('year', sa.Integer(), nullable=True),
+        sa.Column('journal', sa.Text(), nullable=True),
+        sa.Column('doi', sa.Text(), nullable=True),
         sa.ForeignKeyConstraint(['project_id'], ['project.id'], name=ck('fk_project_paper_project_id')),
         sa.ForeignKeyConstraint(['document_id'], ['document.id'], name=ck('fk_project_paper_document_id')),
         sa.PrimaryKeyConstraint('id', name=ck('pk_project_paper')),
@@ -109,6 +114,11 @@ def upgrade() -> None:
         sa.CheckConstraint(f"pdf_sha256 {SHA256}", name=ck('ck_project_paper_pdf_sha256')),
         sa.CheckConstraint("pages IS NULL OR pages >= 1", name=ck('ck_project_paper_pages')),
         sa.CheckConstraint(_named('material', nullable=True), name=ck('ck_project_paper_material')),
+        sa.CheckConstraint(_named('title', nullable=True, most=500), name=ck('ck_project_paper_title')),
+        sa.CheckConstraint(_named('first_author', nullable=True), name=ck('ck_project_paper_first_author')),
+        sa.CheckConstraint("year IS NULL OR year BETWEEN 1900 AND 2100", name=ck('ck_project_paper_year')),
+        sa.CheckConstraint(_named('journal', nullable=True), name=ck('ck_project_paper_journal')),
+        sa.CheckConstraint("doi IS NULL OR doi ~ '^10[.][0-9]{4,9}/\\S+$'", name=ck('ck_project_paper_doi')),
     )
     op.create_table('reading',
         sa.Column('id', sa.BigInteger(), sa.Identity(always=False), nullable=False),
@@ -122,6 +132,7 @@ def upgrade() -> None:
         sa.Column('cost_usd', sa.Numeric(10, 6), nullable=True),
         sa.Column('cost_source', sa.Text(), nullable=True),
         sa.Column('source_sha256', sa.Text(), nullable=False),
+        sa.Column('paper_info', postgresql.JSONB(astext_type=sa.Text()), nullable=False),   # the reading's paper-level facts
         sa.Column('imported_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
         sa.Column('imported_by', sa.Text(), nullable=False),
         sa.ForeignKeyConstraint(['project_paper_id'], ['project_paper.id'], name=ck('fk_reading_project_paper_id')),
@@ -135,6 +146,7 @@ def upgrade() -> None:
         sa.CheckConstraint("(cost_usd IS NULL) = (cost_source IS NULL)", name=ck('ck_reading_cost_pair')),
         sa.CheckConstraint(_named('cost_source', nullable=True), name=ck('ck_reading_cost_source')),
         sa.CheckConstraint(f"source_sha256 {SHA256}", name=ck('ck_reading_source_sha256')),
+        sa.CheckConstraint("jsonb_typeof(paper_info) = 'object'", name=ck('ck_reading_paper_info')),
         sa.CheckConstraint(_named('imported_by'), name=ck('ck_reading_imported_by')),
     )
     op.create_index('ix_reading_project_paper_id', 'reading', ['project_paper_id'])

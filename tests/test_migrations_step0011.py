@@ -43,11 +43,11 @@ def paper(w, pid, position=1, label="Paper 1", data_file="data/papers/spall/Pape
                  d=document_id, h=H)
 
 
-def reading(w, pp, cost=0.5, source="Stage A ledger"):
+def reading(w, pp, cost=0.5, source="Stage A ledger", info='{"non_ambient_tests": []}'):
     return w.val("INSERT INTO reading (project_paper_id, kind, reader, reader_sha256, profile, profile_sha256, "
-                 "read_at, cost_usd, cost_source, source_sha256, imported_by) VALUES (:pp, 'imported', "
-                 "'reader version 2', :h, 'spall_strength_v2_1', :h, now(), :c, :cs, :h, 'loader') RETURNING id",
-                 pp=pp, h=H, c=cost, cs=source)
+                 "read_at, cost_usd, cost_source, source_sha256, paper_info, imported_by) VALUES (:pp, 'imported', "
+                 "'reader version 2', :h, 'spall_strength_v2_1', :h, now(), :c, :cs, :h, CAST(:info AS jsonb), "
+                 "'loader') RETURNING id", pp=pp, h=H, c=cost, cs=source, info=info)
 
 
 def record(w, rid, position=0):
@@ -192,3 +192,26 @@ def test_the_downgrade_refuses_while_any_new_table_holds_a_row(migrated_database
         assert migrate.current_revision(engine) == "0011"
     finally:
         engine.dispose()
+
+
+def test_a_reading_holds_its_paper_level_facts_as_an_object(w):
+    """Correction A (owner, 2026-11-29): the offline test reads them; without them a re-run is not the stored test."""
+    pp = paper(w, project(w))
+    refused(reading, w, pp, info='["not an object"]')
+    reading(w, pp, info='{"non_ambient_tests": ["Shot 4 at 873 K"], "quote": "heated to 873 K"}')
+
+
+@pytest.mark.parametrize("column, value", [("year", 1850), ("year", 2200), ("doi", "doi:10.1000/x"),
+                                           ("doi", "10.1/short"), ("title", "  "), ("first_author", "")])
+def test_a_paper_s_title_author_year_journal_and_doi_are_checked(w, column, value):
+    pp = paper(w, project(w))
+    refused(w.run_sql, f"INSERT INTO project_paper (project_id, position, label, data_file, pdf_sha256, {column}) "
+                       f"SELECT project_id, 2, 'Paper 2', 'data/papers/spall/Paper2.pdf', pdf_sha256, :v "
+                       f"FROM project_paper WHERE id = :pp", v=value, pp=pp)
+
+
+def test_a_paper_may_carry_its_title_author_year_journal_and_doi(w):
+    pid = project(w)
+    w.run_sql("INSERT INTO project_paper (project_id, position, label, data_file, pdf_sha256, title, first_author, year, "
+              "journal, doi) VALUES (:p, 1, 'Paper 1', 'data/papers/spall/Paper1.pdf', :h, 'Plastic flow in shock-loaded "
+              "silver', 'Zaretsky', 2011, 'Journal of Applied Physics', '10.1063/1.3642989')", p=pid, h=H)

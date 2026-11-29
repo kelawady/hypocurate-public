@@ -91,7 +91,8 @@ def spall_example():
                                    "profile_sha256": P.fingerprint(prof), "read_at": last[pid],
                                    "cost_usd": round(cost[pid], 6),
                                    "cost_source": "Stage A ledger: every version 2 reading of this paper",
-                                   "source_sha256": hashlib.sha256(raw_bytes).hexdigest(), "records": records}})
+                                   "source_sha256": hashlib.sha256(raw_bytes).hexdigest(),
+                                   "paper_info": d.get("paper") or {}, "records": records}})
         for_test.append((pid, [_R2(r) for r in d["records"]], d.get("paper") or {}))
     recs = R2.reader_records(for_test, prof)
     t = R2.test(recs, plan, prof, "spall-30")
@@ -113,7 +114,9 @@ def spall_example():
                "no_plan": {"label": noplan["descriptive"]["label"], "records_with_both": noplan["records_with_both"],
                            **{k: noplan["descriptive"].get(k) for k in ("n_records_used", "n_groups", "n_alloys_used",
                                                                          "estimate", "std_error")}},
-               "slope_shares": {k: round(v / total, 4) for k, v in sorted(info.items(), key=lambda x: -x[1]) if v > 0}}
+               "slope_shares": {k: round(v / total, 4) for k, v in sorted(info.items(), key=lambda x: -x[1]) if v > 0},
+               # the primary set's records as the test used them (material, strain rate, spall strength), for the plot
+               "observations": [[o.alloy, o.predictor, o.outcome] for o in obs]}
     return {"slug": "spall-strength-30-papers", "version": 1, "replace_reason": None,
             "title": "Spall strength and strain rate in metals", "claim": "Spall strength rises with strain rate.",
             "profile": SPALL_PROFILE, "profile_sha256": P.fingerprint(prof),

@@ -1651,6 +1651,11 @@ class ProjectPaper(Base):
     pdf_sha256: Mapped[str] = mapped_column(Text)
     pages: Mapped[int | None] = mapped_column(Integer)
     material: Mapped[str | None] = mapped_column(Text)
+    title: Mapped[str | None] = mapped_column(Text)
+    first_author: Mapped[str | None] = mapped_column(Text)
+    year: Mapped[int | None] = mapped_column(Integer)
+    journal: Mapped[str | None] = mapped_column(Text)
+    doi: Mapped[str | None] = mapped_column(Text)
     __table_args__ = (
         UniqueConstraint("project_id", "position"),
         UniqueConstraint("project_id", "label"),
@@ -1661,6 +1666,11 @@ class ProjectPaper(Base):
         CheckConstraint(f"pdf_sha256 {SHA256}", name="pdf_sha256"),
         CheckConstraint("pages IS NULL OR pages >= 1", name="pages"),
         CheckConstraint(_named("material", nullable=True), name="material"),
+        CheckConstraint(_named_up_to("title", 500, nullable=True), name="title"),
+        CheckConstraint(_named("first_author", nullable=True), name="first_author"),
+        CheckConstraint("year IS NULL OR year BETWEEN 1900 AND 2100", name="year"),
+        CheckConstraint(_named("journal", nullable=True), name="journal"),
+        CheckConstraint("doi IS NULL OR doi ~ '^10[.][0-9]{4,9}/\\S+$'", name="doi"),
     )
 
 
@@ -1679,6 +1689,7 @@ class Reading(Base):
     cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(10, 6))
     cost_source: Mapped[str | None] = mapped_column(Text)
     source_sha256: Mapped[str] = mapped_column(Text)
+    paper_info: Mapped[dict] = mapped_column(JSONB)       # the reading's paper-level facts, as the reader gave them
     imported_at: Mapped[datetime] = created()
     imported_by: Mapped[str] = mapped_column(Text)
     __table_args__ = (
@@ -1692,6 +1703,7 @@ class Reading(Base):
         CheckConstraint("(cost_usd IS NULL) = (cost_source IS NULL)", name="cost_pair"),
         CheckConstraint(_named("cost_source", nullable=True), name="cost_source"),
         CheckConstraint(f"source_sha256 {SHA256}", name="source_sha256"),
+        CheckConstraint("jsonb_typeof(paper_info) = 'object'", name="paper_info"),
         CheckConstraint(_named("imported_by"), name="imported_by"),
     )
 

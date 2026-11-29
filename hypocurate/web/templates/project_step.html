@@ -13,7 +13,7 @@
 <p class="notice">Replaced by version {{ p.replaced_by.version }} on {{ p.replaced_by.at.strftime('%-d %B %Y') }}: {{ p.replaced_by.reason }}
   <a href="/projects/{{ p.slug }}/{{ step }}">See the current version</a>.</p>
 {% endif %}
-<h1 class="headline">{{ headline }}</h1>
+<h1 class="headline">{{ headline|units }}</h1>
 {% set r = p.run %}
 
 {% if step == "claim" %}
@@ -72,17 +72,19 @@
   {% set d = 3 if (x.k or 0)|abs < 10 else 1 %}
   <div class="numbers">
     <div class="number"><span class="muted">Slope</span><strong>{{ ("%." ~ d ~ "f")|format(x.k) }} ± {{ ("%." ~ d ~ "f")|format(x.se) }}</strong>
-      <span class="muted">{% if w.unit %}{{ w.unit }}: {% endif %}{{ w.what }}</span></div>
+      <span class="muted">{% if w.unit %}{{ w.unit|units }}: {% endif %}{{ w.what }}</span></div>
     <div class="number"><span class="muted">Records used</span><strong>{{ x.records }}</strong><span class="muted">after the plan's rules</span></div>
     <div class="number"><span class="muted">{{ w.materials_word|capitalize }}</span><strong>{{ x.materials }}</strong><span class="muted">in {{ x.groups }} {{ w.groups_word }}</span></div>
   </div>
   {% if res.comparison %}{% set c = res.comparison.no_plan %}
   <p class="comparison">Without the plan's rules, the same data give a slope of {{ "%.1f"|format(c.k) }} ± {{ "%.1f"|format(c.se) }}
-    {{ w.unit }} from {{ c.records_used }} records. This is a comparison, not a second test: it has no verdict.</p>{% endif %}
+    {{ w.unit|units }} from {{ c.records_used }} records. This is a comparison, not a second test: it has no verdict.</p>{% endif %}
   <section class="plot-card"><h2>{{ "Strength against grain size" if p.run else "Spall strength against strain rate" }}</h2>
-    {% if res.plot %}{{ res.plot }}<p class="muted small">Points: the {{ x.records }} records the plan's test used{% if res.plot_left_out %} (the
-      {{ res.plot_left_out }} it left out are not drawn){% endif %}. Each line has its fit's slope and passes through the
-      middle of the records that fit used.</p>
+    {% if res.plot %}{{ res.plot }}<p class="muted small">{{ res.plot_caption }}{% if res.plot_left_out %} The
+      {{ res.plot_left_out }} records the plan left out are not drawn.{% endif %}</p>
+      {% if res.plot_raw %}<details><summary>The same records without the baselines removed</summary>{{ res.plot_raw }}
+        <p class="muted small">Raw values, with one line of the shared slope through their middle. Each material has
+        its own baseline in the model, so points sit above and below this line by their material's baseline.</p></details>{% endif %}
     {% else %}<p class="muted">{{ res.plot_note }}</p>{% endif %}</section>
   </div>
   <aside class="result-side">
@@ -110,8 +112,15 @@
     <dt>Outcome</dt><dd>{{ x.outcome }}</dd><dt>Verdict as recorded</dt><dd>{{ x.verdict }}</dd>
     <dt>Dataset fingerprint</dt><dd class="mono">{{ p.stored.dataset_sha256 }}</dd></dl></details>
   <details><summary>Assumptions applied</summary><p>Every default and assumption is on the <a href="/assumptions">Assumptions</a> page.</p></details>
-  <div class="rerun"><button type="button" class="secondary" disabled aria-describedby="rerun-why">Re-run the test</button>
-    <p id="rerun-why" class="muted small">Not yet available on this preview: {{ "it waits for a decision on reading a finished run's frozen data" if r else "it waits for a correction to how the records are stored" }}.</p></div>
+  <div class="rerun" id="rerun">
+    <form method="post" action="/projects/{{ p.slug }}/rerun"><input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+      <button type="submit" class="secondary">Re-run the test</button></form>
+    <p class="muted small">The same records and the same locked plan, the statistics again: a few seconds, no model call. It never changes the stored result.</p>
+    {% for x in res.reruns %}<p class="{{ 'ok' if x.matches_stored else 'error' }}">Re-run on {{ x.computed_at.strftime('%-d %b %Y, %H:%M UTC') }} by {{ x.computed_by }}:
+      {% if x.matches_stored %}the same numbers as stored{% if r %} (every one of the run's {{ x.numbers.compared }} stored analyses){% endif %}.{% else %}differs from the stored result: {{ x.numbers.differences|join("; ") }}.{% endif %}</p>{% endfor %}
+    {% if r %}<p class="muted small">The re-run rebuilds the run's frozen records from the stored rows and checks every stored analysis. The
+      dataset fingerprint is the one stored when the dataset was frozen; it is not recomputed.</p>{% endif %}
+  </div>
   </aside>
   </div>
 

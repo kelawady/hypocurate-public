@@ -153,21 +153,24 @@ def _load_paper(conn, pid, slug, paper, by, papers_listed, counts) -> None:
         if doc_id is None:
             raise BundleRefused(f"{slug}: no stored document has the PDF {paper['pdf_sha256'][:12]}…")
     pp = conn.execute(text(
-        "INSERT INTO project_paper (project_id, position, label, data_file, document_id, pdf_sha256, pages, material) "
-        "VALUES (:p, :pos, :l, :f, :d, :h, :pages, :m) RETURNING id"),
+        "INSERT INTO project_paper (project_id, position, label, data_file, document_id, pdf_sha256, pages, material, "
+        "title, first_author, year, journal, doi) VALUES (:p, :pos, :l, :f, :d, :h, :pages, :m, :ti, :fa, :y, :j, :doi) "
+        "RETURNING id"),
         dict(p=pid, pos=paper["position"], l=paper["label"], f=data_file, d=doc_id, h=paper["pdf_sha256"],
-             pages=paper.get("pages"), m=paper.get("material"))).scalar_one()
+             pages=paper.get("pages"), m=paper.get("material"), ti=paper.get("title"), fa=paper.get("first_author"),
+             y=paper.get("year"), j=paper.get("journal"), doi=paper.get("doi"))).scalar_one()
     counts["papers"] += 1
     reading = paper.get("reading")
     if reading is None:
         return
     rid = conn.execute(text(
         "INSERT INTO reading (project_paper_id, kind, reader, reader_sha256, profile, profile_sha256, read_at, cost_usd, "
-        "cost_source, source_sha256, imported_by) VALUES (:pp, 'imported', :r, :rh, :p, :ph, :at, :c, :cs, :src, :by) "
-        "RETURNING id"),
+        "cost_source, source_sha256, paper_info, imported_by) VALUES (:pp, 'imported', :r, :rh, :p, :ph, :at, :c, :cs, "
+        ":src, CAST(:info AS jsonb), :by) RETURNING id"),
         dict(pp=pp, r=reading["reader"], rh=reading["reader_sha256"], p=reading["profile"],
              ph=reading["profile_sha256"], at=reading["read_at"], c=reading.get("cost_usd"),
-             cs=reading.get("cost_source"), src=reading["source_sha256"], by=by)).scalar_one()
+             cs=reading.get("cost_source"), src=reading["source_sha256"], info=json.dumps(reading["paper_info"]),
+             by=by)).scalar_one()
     counts["readings"] += 1
     for rec in reading["records"]:
         rec_id = conn.execute(text(

@@ -149,6 +149,21 @@ def create_app(
         # A finished example opens on its result; any other project on its first step.
         return RedirectResponse(f"/projects/{slug}/{'result' if p['stored'] else 'claim'}", status_code=303)
 
+    @app.post("/projects/{slug}/rerun")
+    def project_rerun(request: Request, slug: str, csrf_token: str = Form("")):
+        """Re-run the test (owner, 2026-11-29): the same records and the same locked plan, the statistics again, no
+        model call; stored beside the stored result, never changing it."""
+        from hypocurate.projects import results as pr
+        from hypocurate.projects import view as pv
+        security.check_csrf(request, csrf_token)
+        name = security.signed_in_name(request)
+        try:
+            p = pv.project(engine, slug)
+        except pv.NoSuchProject as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        pr.rerun(engine, p, by=name)
+        return RedirectResponse(f"/projects/{slug}/result#rerun", status_code=303)
+
     @app.get("/projects/{slug}/{step}", response_class=HTMLResponse)
     def project_step(request: Request, slug: str, step: str, version: int | None = Query(None)):
         from hypocurate.projects import view as pv

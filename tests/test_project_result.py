@@ -17,7 +17,7 @@ def test_the_verdict_sentences_are_chosen_from_the_verdict():
     assert R.plain_verdict("Supported", False) == [
         "Under the plan fixed before the data were read, the slope is clearly above zero, as the claim says."]
     no = R.plain_verdict("Not supported", True)
-    assert no[0].startswith("Under the plan fixed before the test, the data do not show the effect")
+    assert no[0].startswith("Under the plan's rules, the data do not show the effect")   # owner, 2026-11-29
     assert no[1] == "This is not evidence that the effect is absent."
     assert R.plain_verdict(None, False) == ["No verdict was reached."]
 
@@ -81,3 +81,58 @@ def test_the_spending_line_shows_dollars_and_cents(own):
     text = plain(signed_in(engine, url).get("/projects/spall-test/result").text)
     assert re.search(r"Model spending this month: \$\d+\.\d\d of the \$50 monthly cap", text)
     assert "per run" not in text.split("Model spending this month")[1]
+
+
+
+# --- re-run the test --------------------------------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def frozen(admin, database_url, template_database):
+    from hypocurate.pipeline import analysis
+    from pipeline_fixtures import frozen_run
+    with frozen_run(admin, database_url, template_database, sources=("mpea", "tamu_fcc")) as (engine, rid):
+        analysis.run_statistics(engine, rid)
+        yield engine, rid
+
+
+def test_the_grain_size_re_run_reproduces_every_stored_analysis_of_the_run(frozen):
+    """Option 2 (owner, 2026-11-29): rebuilt from the stored records, the same statistics function, every stored
+    analysis (pooled, per source, sensitivity) equal."""
+    engine, rid = frozen
+    out = R.grain_rerun(engine, rid)
+    assert out["matches"] and out["differences"] == [] and out["compared"] >= 3
+
+
+def test_a_grain_size_re_run_that_reads_a_value_differently_is_caught(frozen, monkeypatch):
+    """The check is real: a rebuild that reads one quantity differently does not pass as a match."""
+    engine, rid = frozen
+    import hypocurate.access.fields as F
+    real = F._number
+    monkeypatch.setattr(F, "_number", lambda v: None if real(v) is None else real(v) * 1.001)
+    out = R.grain_rerun(engine, rid)
+    assert not out["matches"] and any("estimate" in d for d in out["differences"])
+
+
+def test_the_re_run_button_stores_a_re_run_and_says_what_differs(own):
+    """A re-run never changes the stored result: it is a row of its own. A synthetic stored result is not what the
+    frozen test gives on its records, so the screen says what differs."""
+    engine, url = own
+    load(engine, stored())
+    c = signed_in(engine, url)
+    from test_web_runs import token
+    assert c.post("/projects/spall-test/rerun", data={"csrf_token": "wrong"}).status_code in (400, 403)
+    r = c.post("/projects/spall-test/rerun", data={"csrf_token": token(c)})
+    assert r.status_code == 303
+    from sqlalchemy import text
+    with engine.connect() as conn:
+        kinds = conn.execute(text("SELECT kind, matches_stored FROM project_result ORDER BY id")).all()
+    assert [k.kind for k in kinds] == ["stored", "re_run"] and kinds[1].matches_stored is False
+    shown = plain(c.get("/projects/spall-test/result").text)
+    assert "differs from the stored result:" in shown
+
+
+def test_the_baselines_are_removed_so_the_shared_slope_is_the_line():
+    from hypocurate.projects import plot as PP
+    pts = [("a", 1.0, 10.0), ("a", 2.0, 12.0), ("b", 1.0, 20.0), ("b", 3.0, 24.0)]
+    assert PP.baselines_removed(pts, 2.0) == [(1.0, 2.0), (2.0, 4.0), (1.0, 2.0), (3.0, 6.0)]
+    assert PP.sup("1/√(grain size), µm^-0.5") == "1/√(grain size), µm⁻⁰·⁵" and PP.sup("MPa·µm^0.5") == "MPa·µm⁰·⁵"
