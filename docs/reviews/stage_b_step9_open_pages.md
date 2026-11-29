@@ -1,7 +1,10 @@
 # Stage B, merge 1, step 9: reading the examples without signing in (stop 3)
 
-Version 3, 2026-11-29 (version 1 was commit aa580a9; section 8 is new in version 2, its last part in version 3). Branch `stage-b-estimate`, not pushed. For the owner's approval and a
-second-model review: this is a change to a safeguard (who can reach which page).
+Version 4, 2026-11-29. Branch `stage-b-estimate`, not pushed. Version 1 was commit aa580a9, version 3 commit
+6e61fb3; version 4 adds section 9 (the changes after the second-model review of version 3) and corrects the wording of
+sections 2, 3, 5 and 8 as that review asked. The commit this version describes, and the whole suite's result on it,
+are in the merge packet (stop 5), where this note is reviewed again with the rest of merge 1. A change to a safeguard
+(who can reach which page).
 
 ## 1. What the owner decided
 
@@ -11,7 +14,9 @@ spends still needs the password.
 ## 2. What changed
 
 **One rule, in one place** (`hypocurate/web/app.py`, the `require_login` middleware). Before, only `/login`,
-`/health` and files under `/static/` were open. Now these are also open, **for GET only**:
+`/health` and files under `/static/` were open, and they still are (each was open before this step and is unchanged by
+it; section 9 checks that none carries private content). Now these are also open, **for GET only** (FastAPI answers
+HEAD on these routes with 405 and no body):
 
 | Address | What it shows |
 |---|---|
@@ -19,8 +24,8 @@ spends still needs the password.
 | `/projects` | The list of projects |
 | `/help` | The explanations from the glossary |
 | `/assumptions` | The assumptions register (already in the public copy of the repository) |
-| `/projects/<slug>` and `/projects/<slug>/<step>`, for the eight steps | One example project, step by step |
-| `/projects/<slug>/export/records.csv` | The example's records as a CSV (the grain-size example's from version 3, section 8) |
+| `/projects/<slug>` and `/projects/<slug>/<step>`, for the eight steps | One published example, step by step (section 9) |
+| `/projects/<slug>/export/records.csv` | The example's records as a CSV, stored at load (section 9) |
 
 The settings are `OPEN_READ_METHODS`, `OPEN_READ_PATHS` and `OPEN_PROJECT_PATH`, which is an exact pattern. Every
 other address needs sign-in as before, and so does every method other than GET on the open addresses. That includes:
@@ -39,9 +44,13 @@ other address needs sign-in as before, and so does every method other than GET o
 ## 3. Tests (27)
 
 `tests/test_web_open_pages.py`:
-- **Every route is walked.** The test goes through every route the app has, with every method, and checks that
-  exactly the listed addresses answer without sign-in. A route added later is closed unless it is put on the list on
-  purpose.
+- **Every route is walked.** What it enumerates: every route in the built app's route table (`app.routes`), with each
+  method that route declares, HEAD aside; the `/static` mount is skipped, and the framework's own documentation routes
+  are switched off in the app (`docs_url`, `redoc_url` and `openapi_url` are None), so there are none to walk. Each is
+  requested once with sample parameters, and the set of route-and-method pairs that answer without sign-in must equal
+  a fixed list written in the test itself, not read from the production rule. Methods a route does not declare are
+  covered by a separate test (section 9). The claim is that, at the commit named in the merge packet, the walked
+  inventory matched that list; a later handler at an already-open address is not caught by this test.
 - **Nothing is written.** Each open page is read without signing in, and the row count of every table in the
   database is the same before and after.
 - **Writes still need sign-in.** POST, PUT and DELETE on project addresses, the re-run, the run and query pages, and
@@ -85,7 +94,11 @@ No test was skipped or deleted, and no tolerance was widened.
   a handful of queries over at most 841 records.
 - **The Codespace preview is not public.** Its forwarded port asks for the owner's GitHub sign-in, so the open pages
   can be seen there only by the owner. On the live site they will be open to anyone.
-- **The threat model is unchanged.** The access layer guards agents' data; this change is about people reading pages.
+- **The threat model for agents is unchanged.** The access layer guards agents' data, and this change does not touch
+  it. It does add an anonymous exposure for people: anyone can read the two published examples, load the database
+  with page reads (no write, no model call), and download each stored CSV (the grain-size one is 2.3 MB per download);
+  and a project published by mistake would be readable. The published list (section 9) limits the last to the two
+  slugs named in code.
 
 ## 6. Open question for the owner (answered; see section 8)
 
@@ -95,7 +108,8 @@ the workbook sign-in only for now, and decide on it with caching after this revi
 
 ## 7. Still to do in merge 1
 
-The register entry for the open pages goes in with step 10's register entries, in the same merge (rule 11).
+Done: the register entries `open_pages_without_sign_in`, `open_pages_run_and_query_numbers` and `open_records_csv_stored` are
+in `hypocurate/assumptions.json` (rule 11).
 
 ## 8. Change required with the owner's approval (version 2)
 
@@ -108,8 +122,10 @@ uploads are for signed-in visitors only, so the rule now depends on the project,
   (`hypocurate.projects.view.open_to_all`) only for a visitor not signed in, and only for an address that matches the
   pattern. One version of another kind closes the whole slug, earlier versions included.
 - **Same answer for missing and closed.** A slug that does not exist and a slug that needs sign-in both send the
-  visitor to sign in, with the same status, location, headers and body, so the answer does not show which projects
-  exist. Signed in, a missing slug still answers "not found", as before.
+  visitor to sign in. The test compares the status, the location, the body and the set of header names (the date
+  aside) at the project, a step and the CSV; it does not compare timing, and this note makes no claim about timing.
+  From version 4 an unlisted slug is refused before any database lookup (section 9). Signed in, a missing slug still
+  answers "not found", as before.
 - **The lists.** Without sign-in, Home and the projects list show only projects whose every version is an example.
   Signed in, they show every project.
 
@@ -154,3 +170,78 @@ The register entry for the open pages names `OPEN_PROJECT_KINDS` too (step 10, s
 - the CSV closes when the project's kind is not `example`.
 
 **Mutation check:** if the address does not serve the run's CSV, the first test fails.
+
+## 9. After the second-model review of version 3 (owner's decisions, 2026-11-29)
+
+The review's verdict was "do not approve": it found no demonstrated hole and asked for stronger guarantees. The owner
+decided each finding; all of it is done in merge 1.
+
+**Findings 2 and 6: a published list, checked first; failing closed.**
+- `OPEN_PROJECT_SLUGS` (`hypocurate/web/app.py`) holds the two examples, `grain-size-fcc-run-11` and
+  `spall-strength-30-papers`. Without sign-in a project opens only if its slug is on that list AND every version is of
+  the kind `example`. The list is checked before any database connection, so an unlisted slug costs no lookup. Home,
+  the projects list and both CSVs follow the same rule.
+- The database check (`view.open_to_all`) runs with a statement time limit (`OPEN_CHECK_TIMEOUT_MS`, 2 s) inside an
+  overall limit (`OPEN_CHECK_SECONDS`, 3 s). If it fails or is slow, the answer is 503 with one fixed sentence
+  (`OPEN_CHECK_FAILED`): no project content, and no handler runs. The slug lookup uses the unique index on (slug,
+  version). The pool's own wait for a free connection is not shortened; the overall limit bounds what the visitor sees.
+- An unknown or missing kind is closed.
+
+**Finding 1, the light version.** Each open handler and both lists fetch a project's versions in one query and check
+the kind of every version they fetch, the one about to be shown included, and answer as closed if any is not an
+example. A private version committed between the middleware's check and the handler is therefore seen by the
+handler's own query. Everything else a page reads is keyed by that version's own id, and the project tables are
+append-only, so a version's papers, readings, values and stored result cannot change under it.
+
+**Finding 5: the CSVs are built once, at load.** Each example version's records CSV is built when the version is
+loaded and stored in a new append-only table, `project_file` (migration 0011; the database checks the name, the size
+and that the SHA-256 is of the bytes). The open address serves those bytes after the access check, never from
+`/static/`, and never rebuilds; a missing file answers as closed. `hypocurate examples check-files` compares every
+stored file with a fresh build, for the rehearsal; the grain-size file's first line names the code version that built
+it, so a build by a later commit differs on that line only. The workbook is not stored and stays sign-in only.
+
+**Finding 4: open pages change nothing.** Every open address is read without sign-in with the database refusing writes
+(every transaction read-only) and with the model, dispatch, orchestrator, re-run and spending clients replaced by ones
+that fail the test if called. The query parameters the open handlers read are, by inspection of `hypocurate/web/app.py`:
+the register's `review`, Help's `q`, and a step's `version`, `paper`, `value` and `duplicates`. Each is exercised with
+a good and a bad value, and a test fails if an open handler takes a parameter not on that list. OPTIONS, PATCH, POST,
+PUT, DELETE and TRACE on every open address of an open example, and GET and HEAD on every trailing-slash address,
+send the visitor to sign in, redirects not followed. This found one bug, fixed: `?paper=` naming a paper the project
+does not have crashed the Records step (500); it is now 404.
+
+**Finding 8: no private value reaches an open page.** The test data hold distinctive private values: a sign-in name
+(stored with a re-run), a spending total, a reviewer's name and note on another query, and an uploaded project's title,
+shot label, value, quote and material. None appears in the body or headers of any open page or export, Home's
+summaries and the signed-out menu included, nor in the answers to an invalid version, a parameter naming another
+project's value, `/login`, `/health`, `/static/style.css` or a closed address. The test first checks that each value is
+visible signed in, so its absence is not an accident of the data. This found one leak, fixed: the Result step listed
+each re-run with the name of the person who ran it, also to visitors not signed in; the name is now shown signed in
+only. The owner decided that the run and query numbers stay as plain text (register `open_pages_run_and_query_numbers`).
+
+**Finding 3: what each CSV publishes** (owner to approve). Both are scoped to their own example: the spall CSV to the
+version's own readings (841 rows, all of that version's records), the grain-size CSV to the run's own records (1,550
+rows, every one with `extraction_run_id` = the example's run).
+- *Spall* (29 columns): `paper`, `doi`, `shot`, `possible duplicate`, then for each of `spall_strength`, `strain_rate`,
+  `initial_temperature`, `material` and `experiment_type`: the value, its unit, tags, labels and source. No person's
+  name.
+- *Grain size* (the run's records CSV, 86 columns): `record`, `source`, `item`, `alloy`, `kind of data`,
+  `paper reference`, `paper DOI`, `source document`, `value provenance`, `link provenance`, `extraction method`,
+  `compilation match`, then each harmonised field with its unit, status and citation, `values as reported`, `used in
+  the test`, `eligible`, `rule`, `flags`, `sensitivity sets`. **It holds a person's name:** in 5 of its 1,550 rows (the
+  pilot's extracted records), `link provenance` and `values as reported` say "accepted by K. El-Awady (AI-assisted
+  review: ChatGPT; adjudication: Claude)". No sign-in name, and nothing from outside its own run.
+
+**Findings 7, 9 and 11: wording.** Sections 2, 3, 5 and 8 are corrected: what the route walk enumerates and that its
+claim holds for the reviewed commit; no claim about timing, and which response fields are compared; the anonymous
+exposure stated; the reviewed commit and its suite result recorded in the merge packet.
+
+**Your view on finding 1** (the owner asked): no real gap remains for the open pages. The check that decides what is
+shown and the fetch of what is shown are one query, and what a page reads after it hangs off that version's id in
+append-only tables. One narrow case remains: the Home and projects list cards are built project by project, so a list
+read while a new version of one example is being loaded can show one card from before the load and another from
+after. Both are public examples either way.
+
+**Tests.** `tests/test_web_open_pages.py` grows from 47 to 78 collected tests (14 to 33 test functions);
+`tests/test_migrations_step0011.py` and `tests/test_example_bundle.py` gain one each. Mutation checks: no list check (1
+test fails), no handler check (5), a failed check not caught (4), a route that rebuilds the CSV (3), an open page that
+writes (2), the re-run's name shown to everyone (1).
