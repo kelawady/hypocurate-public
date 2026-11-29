@@ -72,6 +72,11 @@ other address needs sign-in as before, and so does every method other than GET o
   The tests check where it sends the visitor, which is stricter than checking the status code alone. The check that
   no page shows the password still reads `/assumptions`, with the signed-in menu.
 
+- **`tests/test_assumptions.py::test_the_page_needs_the_login`** is now
+  `test_the_page_is_open_to_reading_and_its_lookalikes_need_the_login`. The register is open to reading, and
+  `/assumptions/`, `/assumptions/x` and a POST still send the visitor to sign in. (Found by the whole suite after the
+  first version of this note.)
+
 No test was skipped or deleted, and no tolerance was widened.
 
 ## 5. What this does not claim

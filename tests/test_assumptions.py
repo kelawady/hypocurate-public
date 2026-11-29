@@ -461,11 +461,16 @@ def signed_in(register=None):
     return c
 
 
-def test_the_page_needs_the_login():
+def test_the_page_is_open_to_reading_and_its_lookalikes_need_the_login():
+    # Stage B merge 1, step 9 (owner's decision 1, 2026-11-29): the register is read without signing in; it was
+    # sign-in only before. Lookalikes and other methods still need sign-in (tests/test_web_open_pages.py walks every
+    # address).
     c = page_client()
-    for path in ["/assumptions", "/assumptions?review=not_reviewed", "/assumptions/"]:
-        r = c.get(path)
-        assert r.status_code == 303 and r.headers["location"] == "/login", path
+    for path in ["/assumptions", "/assumptions?review=not_reviewed"]:
+        assert c.get(path).status_code == 200, path
+    for method, path in [("GET", "/assumptions/"), ("GET", "/assumptions/x"), ("POST", "/assumptions")]:
+        r = c.request(method, path)
+        assert r.status_code == 303 and r.headers["location"] == "/login", (method, path)
 
 
 HEADINGS = ["Open decisions", "Direction approved, pending technical review",
