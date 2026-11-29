@@ -11,7 +11,7 @@ import io
 from typing import Mapping
 
 from sqlalchemy import text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Connection, Engine
 
 # The spall plan's reasons a record is left out, in plain words (the keys are offline.run_v2's decision reasons).
 REASON_WORDS = {
@@ -128,14 +128,27 @@ CSV_FIELDS = ("spall_strength", "strain_rate", "initial_temperature", "material"
 def spall_records_csv(engine: Engine, project_id: int) -> str:
     """Every record kept for a read project, one row each, with the value used for each main field, its unit, its
     tags and labels and where it came from. Possible duplicates are included and marked."""
+    with engine.connect() as c:
+        return spall_records_csv_in(c, project_id)
+
+
+def records_csv(conn: Connection, project_id: int, run_id: int | None) -> str | None:
+    """A project version's records CSV, as stored when the version is loaded (records_file): its run's records CSV
+    for an example tested by a site run, otherwise built from its readings."""
+    if run_id is not None:
+        from hypocurate.pipeline import workbook
+        return workbook.records_csv(conn.engine, run_id)
+    return spall_records_csv_in(conn, project_id)
+
+
+def spall_records_csv_in(c: Connection, project_id: int) -> str:
     from hypocurate.pipeline.workbook import csv_cell
     from hypocurate.projects.records import tags
-    with engine.connect() as c:
-        rows = c.execute(text(
-            "SELECT pp.label AS paper, pp.doi, rr.id AS rid, rr.label AS shot, rr.possible_duplicate, v.field, v.raw "
-            "FROM project_paper pp JOIN reading r ON r.project_paper_id = pp.id JOIN reader_record rr "
-            "ON rr.reading_id = r.id LEFT JOIN reader_value v ON v.record_id = rr.id AND v.used "
-            "WHERE pp.project_id = :p ORDER BY pp.position, rr.position, v.field"), dict(p=project_id)).all()
+    rows = c.execute(text(
+        "SELECT pp.label AS paper, pp.doi, rr.id AS rid, rr.label AS shot, rr.possible_duplicate, v.field, v.raw "
+        "FROM project_paper pp JOIN reading r ON r.project_paper_id = pp.id JOIN reader_record rr "
+        "ON rr.reading_id = r.id LEFT JOIN reader_value v ON v.record_id = rr.id AND v.used "
+        "WHERE pp.project_id = :p ORDER BY pp.position, rr.position, v.field"), dict(p=project_id)).all()
     records: dict[int, dict] = {}
     for x in rows:
         rec = records.setdefault(x.rid, {"paper": x.paper, "doi": x.doi or "", "shot": x.shot,

@@ -17,10 +17,16 @@ def add_parser(sub) -> None:
     load.add_argument("bundle", help="the bundle (.zip)")
     load.add_argument("--sha256", required=True, help="the bundle's SHA-256, as its builder printed it")
     load.add_argument("--by", required=True, help="who loads it (stored with every row)")
+    ex_sub.add_parser("check-files", help="compare every version's stored records CSV with a fresh build")
 
 
 def command(args, engine: Engine) -> int:
-    from hypocurate.projects.bundle import BundleRefused, load
+    from hypocurate.projects.bundle import BundleRefused, check_stored_files, load
+
+    if args.examples_command == "check-files":
+        report = check_stored_files(engine)
+        print(json.dumps(report, indent=1))
+        return 0 if report and all(r["stored"] and r["equal_after_first_line"] for r in report) else 1
 
     try:
         report = load(engine, Path(args.bundle).read_bytes(), args.sha256.strip().lower(), by=args.by)

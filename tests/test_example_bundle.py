@@ -158,3 +158,15 @@ def test_a_run_or_document_that_is_not_in_this_database_is_refused(db):
 def test_a_bundle_for_another_schema_is_refused(db):
     with pytest.raises(B.BundleRefused, match="schema"):
         B.load(db, *bundle(example(), schema="0010"), by="loader test")
+
+
+def test_the_stored_records_csv_equals_a_fresh_build_and_a_change_is_found(db):
+    """The rehearsal's check (owner, 2026-11-29; the second-model review of stop 3, finding 5)."""
+    B.load(db, *bundle(example()), by="loader test")
+    report = B.check_stored_files(db)
+    assert [(r["slug"], r["stored"], r["equal"], r["equal_after_first_line"]) for r in report] == \
+           [("spall-test", True, True, True)]
+    with db.begin() as conn:                  # this test's own database: a later change to the records under it
+        conn.execute(text("ALTER TABLE reader_record DISABLE TRIGGER hc_reader_record_append_only"))
+        conn.execute(text("UPDATE reader_record SET label = 'changed'"))
+    assert [r["equal"] for r in B.check_stored_files(db)] == [False]

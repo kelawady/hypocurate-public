@@ -389,3 +389,68 @@ def test_a_private_version_committed_after_the_check_is_not_served(own, monkeypa
     resp = make_client(engine, url).get(path)
     assert resp.status_code == 303 and resp.headers["location"] == "/login"
     assert PRIVATE_TITLE not in resp.text
+
+
+# --- finding 5: each records CSV is built once at load and served as stored ---------------------------------------
+
+def _no_rebuild(monkeypatch):
+    from hypocurate.pipeline import workbook
+    from hypocurate.projects import steps
+    def never(*a, **k):
+        raise AssertionError("a records CSV may not be rebuilt on a request")
+    for mod, name in ((steps, "records_csv"), (steps, "spall_records_csv"), (steps, "spall_records_csv_in"),
+                      (workbook, "records_csv")):
+        monkeypatch.setattr(mod, name, never)
+
+
+def stored_csv(engine, slug, version=1):
+    with engine.connect() as conn:
+        return conn.execute(text("SELECT f.content FROM project_file f JOIN project p ON p.id = f.project_id "
+                                 "WHERE p.slug = :s AND p.version = :v AND f.name = 'records.csv'"),
+                            dict(s=slug, v=version)).scalar()
+
+
+def test_the_spall_csv_is_the_stored_file_and_is_not_rebuilt_on_a_request(own, monkeypatch):
+    from hypocurate.projects import steps
+    engine, url = own
+    load(engine, stored())
+    stored_bytes = stored_csv(engine, SLUG)
+    assert stored_bytes == steps.spall_records_csv(engine, pv_id(engine, SLUG)).encode("utf-8")   # a fresh build
+    _no_rebuild(monkeypatch)
+    for c in (make_client(engine, url), signed_in(engine, url)):
+        resp = c.get(f"/projects/{SLUG}/export/records.csv")
+        assert resp.status_code == 200 and resp.content == stored_bytes
+
+
+def test_the_grain_size_csv_is_the_stored_file_equal_to_a_fresh_build_and_is_not_rebuilt(grain, monkeypatch):
+    from hypocurate.pipeline import workbook
+    engine, url, rid = grain
+    stored_bytes = stored_csv(engine, GRAIN)
+    assert stored_bytes == workbook.records_csv(engine, rid).encode("utf-8")
+    _no_rebuild(monkeypatch)
+    resp = make_client(engine, url).get(f"/projects/{GRAIN}/export/records.csv")
+    assert resp.status_code == 200 and resp.content == stored_bytes
+
+
+def test_a_missing_stored_file_answers_as_closed_and_is_never_rebuilt(own, monkeypatch):
+    engine, url = own
+    load(engine, stored())
+    with engine.begin() as conn:              # this test's own database: the append-only trigger lifted to remove it
+        conn.execute(text("ALTER TABLE project_file DISABLE TRIGGER hc_project_file_append_only"))
+        conn.execute(text("DELETE FROM project_file"))
+    _no_rebuild(monkeypatch)
+    resp = make_client(engine, url).get(f"/projects/{SLUG}/export/records.csv")
+    assert resp.status_code == 303 and resp.headers["location"] == "/login"
+    assert signed_in(engine, url).get(f"/projects/{SLUG}/export/records.csv").status_code == 404
+
+
+def test_the_csv_is_not_under_static():
+    from pathlib import Path
+    static = Path(A.__file__).with_name("static")
+    assert not [p for p in static.rglob("*") if p.suffix.lower() in (".csv", ".xlsx")]
+
+
+def pv_id(engine, slug, version=1):
+    with engine.connect() as conn:
+        return conn.execute(text("SELECT id FROM project WHERE slug = :s AND version = :v"),
+                            dict(s=slug, v=version)).scalar_one()

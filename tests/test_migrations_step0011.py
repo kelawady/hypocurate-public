@@ -181,11 +181,30 @@ def test_one_stored_result_and_a_re_run_says_whether_it_matches(w):
 
 # --- append-only, and the downgrade ------------------------------------------------------------------------------
 
+def stored_file(w, pid, content=b"paper,shot\nPaper 1,AGA1\n", name="records.csv", sha=None):
+    import hashlib
+    return w.val("INSERT INTO project_file (project_id, name, content, sha256, built_by, code_version) VALUES "
+                 "(:p, :n, :c, :h, 'loader', 'abc1234') RETURNING id", p=pid, n=name, c=content,
+                 h=sha or hashlib.sha256(content).hexdigest())
+
+
 def fill(w):
     pid = project(w)
     rec = record(w, reading(w, paper(w, pid)))
     value(w, rec)
     result(w, pid)
+    stored_file(w, pid)
+
+
+def test_a_stored_file_is_one_per_name_named_from_the_list_and_its_hash_is_of_its_bytes(w):
+    """Owner, 2026-11-29 (the second-model review of stop 3, finding 5): a version's records CSV is built once at load
+    and stored; the database checks its name, its size and that its SHA-256 is of its own bytes."""
+    pid = project(w)
+    stored_file(w, pid)
+    refused(stored_file, w, pid)                                   # one file of each name per version
+    refused(stored_file, w, pid, name="workbook.xlsx")             # only the listed names
+    refused(stored_file, w, project(w, slug="other-one"), sha="b" * 64)   # a hash that is not of the bytes
+    refused(stored_file, w, project(w, slug="third-one"), content=b"")    # never empty
 
 
 @pytest.mark.parametrize("table", M11.APPEND_ONLY)

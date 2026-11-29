@@ -136,7 +136,48 @@ def _load_example(conn: Connection, e: Mapping, bundle_sha: str, by: str, papers
     for paper in e["papers"]:
         _load_paper(conn, pid, slug, paper, by, papers_listed, counts)
     counts["result"] = _load_result(conn, pid, slug, e["result"], run_id, by)
+    counts["records_csv"] = _store_records_csv(conn, pid, slug, run_id, by)
     return counts
+
+
+def _store_records_csv(conn: Connection, pid: int, slug: str, run_id: int | None, by: str) -> dict:
+    """The version's records CSV, built once now and stored (owner, 2026-11-29; the open address serves these bytes
+    and never rebuilds them)."""
+    from hypocurate.projects import steps
+    body = steps.records_csv(conn, pid, run_id)
+    if not body:
+        raise BundleRefused(f"{slug}: its records CSV is empty")
+    data = body.encode("utf-8")
+    digest = hashlib.sha256(data).hexdigest()
+    conn.execute(text("INSERT INTO project_file (project_id, name, content, sha256, built_by, code_version) VALUES "
+                      "(:p, 'records.csv', :c, :h, :by, :cv)"), dict(p=pid, c=data, h=digest, by=by, cv=code_version()))
+    return {"bytes": len(data), "sha256": digest}
+
+
+def check_stored_files(engine: Engine) -> list[dict]:
+    """For the rehearsal (owner, 2026-11-29): every project version's stored records CSV against a fresh build now.
+    `equal` is byte equality; `equal_after_first_line` sets aside the grain-size CSV's first line, which names the code
+    version that built it, so a build by a later commit differs there only."""
+    from hypocurate.projects import steps
+    out = []
+    with engine.connect() as c:
+        versions = c.execute(text("SELECT p.id, p.slug, p.version, p.run_id, f.content, f.code_version FROM project p "
+                                  "LEFT JOIN project_file f ON f.project_id = p.id AND f.name = 'records.csv' "
+                                  "ORDER BY p.slug, p.version")).all()
+        for v in versions:
+            fresh = (steps.records_csv(c, v.id, v.run_id) or "").encode("utf-8")
+            stored = bytes(v.content) if v.content is not None else None
+            rest = (lambda b: b.split(b"\n", 1)[1] if b and b.startswith(b"#") and b"\n" in b else b)
+            out.append({"slug": v.slug, "version": v.version, "stored": stored is not None,
+                        "built_by_code": v.code_version, "equal": stored == fresh,
+                        "equal_after_first_line": stored is not None and rest(stored) == rest(fresh)})
+    return out
+
+
+def stored_file(engine: Engine, project_id: int, name: str) -> bytes | None:
+    with engine.connect() as c:
+        return c.execute(text("SELECT content FROM project_file WHERE project_id = :p AND name = :n"),
+                         dict(p=project_id, n=name)).scalar()
 
 
 def _load_paper(conn, pid, slug, paper, by, papers_listed, counts) -> None:

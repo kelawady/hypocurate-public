@@ -1577,12 +1577,14 @@ class AnnotationRow(Base):
 
 # --- Stage B merge 1 (migration 0011; owner, 2026-11-29): projects, imported readings, project results -------------
 # Merge 1 only: example projects loaded as versions (a corrected load is a new version that replaces the one before),
-# readings imported from reader version 2's offline reads, and the stored result with its re-runs. All six tables are
-# append-only; nothing is updated or deleted.
+# readings imported from reader version 2's offline reads, the stored result with its re-runs, and the files built when
+# a version is loaded (its records CSV). All seven tables are append-only; nothing is updated or deleted.
 
 PROJECT_KINDS = ("example",)
 READING_KINDS = ("imported",)
 RESULT_KINDS = ("stored", "re_run")
+PROJECT_FILE_NAMES = ("records.csv",)        # files built once when a version is loaded (owner, 2026-11-29)
+PROJECT_FILE_MAX_BYTES = 20 * 1024 * 1024
 READER_VALUE_TAGS = ("stated", "calculated", "figure", "figure_by_eye", "reference", "assumed")
 READER_VALUE_STATUSES = ("usable", "alternate", "not_readable", "unknown_field", "tag_not_allowed", "not_carried")
 READER_TEXT_MAX = 2000
@@ -1701,6 +1703,8 @@ class Reading(Base):
         CheckConstraint(f"profile_sha256 {SHA256}", name="profile_sha256"),
         CheckConstraint("cost_usd IS NULL OR cost_usd >= 0", name="cost"),
         CheckConstraint("(cost_usd IS NULL) = (cost_source IS NULL)", name="cost_pair"),
+        # owner, 2026-11-29: a stored cost is the Stage A ledger's copy, for an imported reading only
+        CheckConstraint("cost_usd IS NULL OR kind = 'imported'", name="cost_imported_only"),
         CheckConstraint(_named("cost_source", nullable=True), name="cost_source"),
         CheckConstraint(f"source_sha256 {SHA256}", name="source_sha256"),
         CheckConstraint("jsonb_typeof(paper_info) = 'object'", name="paper_info"),
@@ -1783,4 +1787,26 @@ class ProjectResult(Base):
         CheckConstraint(f"dataset_sha256 {SHA256}", name="dataset_sha256"),
         CheckConstraint("jsonb_typeof(numbers) = 'object'", name="numbers"),
         CheckConstraint("(kind = 'stored') = (matches_stored IS NULL)", name="matches"),
+    )
+
+
+class ProjectFile(Base):
+    """A file built once when a project version is loaded and served as stored, never rebuilt on a request (owner,
+    2026-11-29, the second-model review of stop 3, finding 5): the version's records CSV. Its SHA-256 is of its bytes."""
+    __tablename__ = "project_file"
+    id: Mapped[int] = pk()
+    project_id: Mapped[int] = mapped_column(ForeignKey("project.id"), index=True)
+    name: Mapped[str] = mapped_column(Text)
+    content: Mapped[bytes] = mapped_column(LargeBinary)
+    sha256: Mapped[str] = mapped_column(Text)
+    built_at: Mapped[datetime] = created()
+    built_by: Mapped[str] = mapped_column(Text)
+    code_version: Mapped[str] = mapped_column(Text)
+    __table_args__ = (
+        UniqueConstraint("project_id", "name"),
+        CheckConstraint(one_of("name", PROJECT_FILE_NAMES), name="name"),
+        CheckConstraint(f"octet_length(content) BETWEEN 1 AND {PROJECT_FILE_MAX_BYTES}", name="content"),
+        CheckConstraint("sha256 = encode(sha256(content), 'hex')", name="sha256"),
+        CheckConstraint(_named("built_by"), name="built_by"),
+        CheckConstraint(_named("code_version"), name="code_version"),
     )

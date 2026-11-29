@@ -3,7 +3,7 @@
 Merge 1 only (decision 7): example projects, each loaded as a version (a corrected load is a new version that replaces
 the one before; nothing is updated or deleted); readings imported from reader version 2's offline reads; the stored
 result and its re-runs. Live readings, uploads, the caps' history and model_call's link to a reading are migration
-0012 (merge 2). All six tables are append-only (hc_append_only, migration 0001). The downgrade refuses while any of
+0012 (merge 2). All seven tables are append-only (hc_append_only, migration 0001). The downgrade refuses while any of
 them holds a row.
 
 Revision ID: 0011
@@ -25,9 +25,11 @@ NAME_RX = "~ '^[a-z][a-z0-9_]{1,62}$'"
 PROJECT_KINDS = ("example",)                      # merge 2 adds the uploaded paper (0012)
 READING_KINDS = ("imported",)                     # merge 2 adds first reads and re-reads (0012)
 RESULT_KINDS = ("stored", "re_run")
+PROJECT_FILE_NAMES = ("records.csv",)            # built once when a version is loaded (owner, 2026-11-29)
+PROJECT_FILE_MAX_BYTES = 20 * 1024 * 1024
 VALUE_TAGS = ("stated", "calculated", "figure", "figure_by_eye", "reference", "assumed")
 VALUE_STATUSES = ("usable", "alternate", "not_readable", "unknown_field", "tag_not_allowed", "not_carried")
-APPEND_ONLY = ["project", "project_paper", "reading", "reader_record", "reader_value", "project_result"]
+APPEND_ONLY = ["project", "project_paper", "reading", "reader_record", "reader_value", "project_result", "project_file"]
 
 
 def ck(name: str) -> str:
@@ -227,6 +229,26 @@ def upgrade() -> None:
     op.create_index('ix_project_result_project_id', 'project_result', ['project_id'])
     op.create_index('uq_project_result_one_stored', 'project_result', ['project_id'], unique=True,
                     postgresql_where=sa.text("kind = 'stored'"))
+    op.create_table('project_file',
+        sa.Column('id', sa.BigInteger(), sa.Identity(always=False), nullable=False),
+        sa.Column('project_id', sa.BigInteger(), nullable=False),
+        sa.Column('name', sa.Text(), nullable=False),
+        sa.Column('content', sa.LargeBinary(), nullable=False),
+        sa.Column('sha256', sa.Text(), nullable=False),
+        sa.Column('built_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+        sa.Column('built_by', sa.Text(), nullable=False),
+        sa.Column('code_version', sa.Text(), nullable=False),
+        sa.ForeignKeyConstraint(['project_id'], ['project.id'], name=ck('fk_project_file_project_id')),
+        sa.PrimaryKeyConstraint('id', name=ck('pk_project_file')),
+        sa.UniqueConstraint('project_id', 'name', name=ck('uq_project_file_project_id_name')),
+        sa.CheckConstraint(_in('name', PROJECT_FILE_NAMES), name=ck('ck_project_file_name')),
+        sa.CheckConstraint(f"octet_length(content) BETWEEN 1 AND {PROJECT_FILE_MAX_BYTES}",
+                           name=ck('ck_project_file_content')),
+        sa.CheckConstraint("sha256 = encode(sha256(content), 'hex')", name=ck('ck_project_file_sha256')),
+        sa.CheckConstraint(_named('built_by'), name=ck('ck_project_file_built_by')),
+        sa.CheckConstraint(_named('code_version'), name=ck('ck_project_file_code_version')),
+    )
+    op.create_index('ix_project_file_project_id', 'project_file', ['project_id'])
     for t in APPEND_ONLY:
         op.execute(f"CREATE TRIGGER hc_{t}_append_only BEFORE UPDATE OR DELETE ON {t} "
                    f"FOR EACH ROW EXECUTE FUNCTION hc_append_only()")
@@ -235,7 +257,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Refuses once any of the six tables holds a row: stored examples are never dropped by a downgrade.
+    # Refuses once any of the seven tables holds a row: stored examples are never dropped by a downgrade.
     op.execute("DO $$\nBEGIN\n    IF " + "\n       OR ".join(f"EXISTS (SELECT 1 FROM {t})" for t in APPEND_ONLY)
                + "\n    THEN\n        RAISE EXCEPTION 'migration 0011 holds data: downgrade refused';"
                + "\n    END IF;\nEND\n$$;")
