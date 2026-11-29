@@ -18,12 +18,13 @@ to a query sends the version it showed and its fingerprint, which the pipeline c
 """
 from __future__ import annotations
 
+import asyncio
 from decimal import Decimal, InvalidOperation
 import re
 from pathlib import Path
 
 from fastapi import FastAPI, Form, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
@@ -56,6 +57,13 @@ OPEN_PROJECT_PATH = re.compile(r"^/projects/(?P<slug>[a-z0-9-]+)(?:/(?:claim|pla
 # so it does not reveal which projects exist. Home and the projects list show only these kinds without signing in.
 # Merge 2's uploaded papers are another kind, and so are signed-in only.
 OPEN_PROJECT_KINDS = frozenset({"example"})
+# Owner, 2026-11-29 (the second-model review of stop 3, findings 2 and 6): and only these published slugs, checked
+# first, before any database connection, so an unlisted slug costs no lookup. A slug opens only when it is on this list
+# AND every version is of an open kind. If the database check fails or takes longer than its limit, the page stays
+# closed with a generic answer (OPEN_CHECK_FAILED) and no handler runs.
+OPEN_PROJECT_SLUGS = frozenset({"grain-size-fcc-run-11", "spall-strength-30-papers"})
+OPEN_CHECK_SECONDS = 3.0
+OPEN_CHECK_FAILED = "This page could not be opened just now. Try again later."
 STATIC_PREFIX = "/static/"
 # What the run page says after an action: fixed words, chosen by a fixed key (never text from the address).
 DONE = {"confirmed": "Confirmed under your name. The run waits for a worker to take it up; this page updates by itself.",
@@ -113,9 +121,13 @@ def create_app(
             project_path = OPEN_PROJECT_PATH.match(path) if request.method in OPEN_READ_METHODS else None
             public = path in PUBLIC_PATHS or path.startswith(STATIC_PREFIX) or (
                 request.method in OPEN_READ_METHODS and path in OPEN_READ_PATHS)
-            if not public and project_path is not None:
+            if not public and project_path is not None and project_path["slug"] in OPEN_PROJECT_SLUGS:
                 from hypocurate.projects import view as pv
-                public = await run_in_threadpool(pv.open_to_all, engine, project_path["slug"], OPEN_PROJECT_KINDS)
+                try:
+                    public = await asyncio.wait_for(run_in_threadpool(
+                        pv.open_to_all, engine, project_path["slug"], OPEN_PROJECT_KINDS), OPEN_CHECK_SECONDS)
+                except Exception:       # a failed or slow check keeps the page closed: no project content, no handler
+                    return PlainTextResponse(OPEN_CHECK_FAILED, status_code=503, headers={"Cache-Control": "no-store"})
             if not public:
                 return RedirectResponse("/login", status_code=303)
         return await call_next(request)
@@ -142,16 +154,28 @@ def create_app(
             "spending": run_view.spending(engine) if spending and request.session.get("signed_in") else None},
             status_code=status_code)
 
+    def open_kinds(request: Request) -> frozenset[str] | None:
+        """The kinds a visitor may read: every kind signed in (None), OPEN_PROJECT_KINDS otherwise."""
+        return None if request.session.get("signed_in") else OPEN_PROJECT_KINDS
+
+    def closed() -> RedirectResponse:
+        """The answer to a visitor who has not signed in, for a project that is not open: the middleware's own."""
+        return RedirectResponse("/login", status_code=303)
+
     def project_cards(request: Request) -> list[dict]:
         """Home's and the projects list's cards: each project's latest version, with its sources in words. Without
-        signing in, only the projects whose every version is of an open kind (OPEN_PROJECT_KINDS)."""
+        signing in, only the published slugs (OPEN_PROJECT_SLUGS) whose every version is of an open kind."""
         from hypocurate.projects import view as pv
         cards = []
+        kinds = open_kinds(request)
         rows = pv.latest(engine)
-        if not request.session.get("signed_in"):
-            rows = [r for r in rows if set(r["kinds"]) <= OPEN_PROJECT_KINDS]
+        if kinds is not None:
+            rows = [r for r in rows if r["slug"] in OPEN_PROJECT_SLUGS and all(k in kinds for k in r["kinds"])]
         for row in rows:
-            p = pv.project(engine, row["slug"])
+            try:
+                p = pv.project(engine, row["slug"], open_kinds=kinds)
+            except pv.NotOpen:
+                continue
             n = len(p["papers"])
             sources = f"the MPEA dataset and {n} papers" if p["run"] is not None else f"{n} papers"
             cards.append({"p": p, "sources": sources})
@@ -168,10 +192,12 @@ def create_app(
         return page(request, "projects.html", {"projects": project_cards(request)})
 
     @app.get("/projects/{slug}")
-    def project_start(slug: str):
+    def project_start(request: Request, slug: str):
         from hypocurate.projects import view as pv
         try:
-            p = pv.project(engine, slug)
+            p = pv.project(engine, slug, open_kinds=open_kinds(request))
+        except pv.NotOpen:
+            return closed()
         except pv.NoSuchProject as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
         # A finished example opens on its result; any other project on its first step.
@@ -202,7 +228,9 @@ def create_app(
         from hypocurate.projects import view as pv
         from hypocurate.pipeline import workbook
         try:
-            p = pv.project(engine, slug)
+            p = pv.project(engine, slug, open_kinds=open_kinds(request))
+        except pv.NotOpen:
+            return closed()
         except pv.NoSuchProject as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
         data = (workbook.records_csv(engine, p["run_id"]) if p["run_id"] is not None
@@ -221,7 +249,9 @@ def create_app(
         if step not in pv.STEP_KEYS:
             raise HTTPException(status_code=404, detail=f"no step {step}")
         try:
-            p = pv.project(engine, slug, version)
+            p = pv.project(engine, slug, version, open_kinds=open_kinds(request))
+        except pv.NotOpen:
+            return closed()
         except pv.NoSuchProject as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
         extra = {}

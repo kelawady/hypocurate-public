@@ -20,6 +20,10 @@ class NoSuchProject(LookupError):
     pass
 
 
+class NotOpen(LookupError):
+    """The project, or the version about to be shown, may not be read without signing in."""
+
+
 def _verdict_label(verdict: str | None) -> str | None:
     """'Supported' or 'Not supported', from the stored verdict wording ('supported under the stated model, …' or
     'not supported under …'); None when there is no verdict."""
@@ -44,17 +48,27 @@ def latest(engine: Engine) -> list[dict]:
     return sorted((dict(r) for r in rows), key=lambda r: (order.get(r["slug"], len(order)), r["slug"]))
 
 
+OPEN_CHECK_TIMEOUT_MS = 2000   # the open rule's database check: longer than this and the page stays closed
+
+
 def open_to_all(engine: Engine, slug: str, kinds: frozenset[str]) -> bool:
     """True only when the slug exists and every one of its versions is of one of `kinds` (the web app's open rule,
-    OPEN_PROJECT_KINDS). A slug that does not exist is not open: the same answer as one that needs sign-in."""
-    with engine.connect() as c:
-        found = c.execute(text("SELECT array_agg(DISTINCT kind) FROM project WHERE slug = :s"), dict(s=slug)).scalar()
-    return bool(found) and set(found) <= kinds
+    OPEN_PROJECT_KINDS). A slug that does not exist, or a kind that is unknown or missing, is not open. The query may
+    take at most OPEN_CHECK_TIMEOUT_MS; an error or a timeout raises, and the caller keeps the page closed."""
+    with engine.begin() as c:
+        c.execute(text(f"SET LOCAL statement_timeout = {int(OPEN_CHECK_TIMEOUT_MS)}"))
+        found = c.execute(text("SELECT array_agg(kind) FROM project WHERE slug = :s"), dict(s=slug)).scalar()
+    return bool(found) and all(k in kinds for k in found)
 
 
-def project(engine: Engine, slug: str, version: int | None = None) -> dict:
+def project(engine: Engine, slug: str, version: int | None = None, open_kinds: frozenset[str] | None = None) -> dict:
+    """A project's version (the latest unless `version` is given). With `open_kinds` (a visitor who has not signed
+    in), the versions fetched by this one query must all be of those kinds, the one about to be shown included, or
+    NotOpen is raised: a version committed after the middleware's check is seen here (owner, 2026-11-29)."""
     with engine.connect() as c:
         rows = c.execute(text("SELECT * FROM project WHERE slug = :s ORDER BY version"), dict(s=slug)).mappings().all()
+        if open_kinds is not None and (not rows or not all(r["kind"] in open_kinds for r in rows)):
+            raise NotOpen(slug)
         if not rows:
             raise NoSuchProject(f"no project {slug}")
         chosen = rows[-1] if version is None else next((r for r in rows if r["version"] == version), None)

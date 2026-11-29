@@ -18,9 +18,18 @@ from test_web_projects import load, own, stored  # noqa: F401
 from test_web_runs import make_client, plain, signed_in
 
 SLUG = "spall-test"
+PUBLISHED = A.OPEN_PROJECT_SLUGS          # read at import, before the fixture below stands the test slugs in
 STEPS = ("claim", "plan", "papers", "reading", "records", "dataset", "result", "export")
 OPEN = ["/", "/projects", "/help", "/assumptions", f"/projects/{SLUG}", f"/projects/{SLUG}/export/records.csv"] + \
        [f"/projects/{SLUG}/{s}" for s in STEPS]
+
+
+@pytest.fixture(autouse=True)
+def published(monkeypatch):
+    """The test examples' slugs stand in for the two published ones (OPEN_PROJECT_SLUGS). The upload's and the mixed
+    project's slugs are on the list too, so that the kind rule is tested on its own; the list's own tests take a slug
+    off it."""
+    monkeypatch.setattr(A, "OPEN_PROJECT_SLUGS", frozenset({SLUG, "grain-test", "upload-test", "mixed-test"}))
 
 
 def sample(path: str) -> str:
@@ -258,3 +267,125 @@ def test_the_grain_size_csv_is_closed_when_the_project_is_not_an_example(grain):
         assert resp.status_code == 303 and resp.headers["location"] == "/login"
     finally:
         make_kind(engine, GRAIN, "example")           # the module's other tests read it as an example
+
+
+# --- the published slugs, the check before any connection, and failing closed (second-model review of stop 3,
+# --- findings 2 and 6; owner, 2026-11-29) -------------------------------------------------------------------------
+
+def test_the_published_list_holds_the_two_examples():
+    assert PUBLISHED == {"grain-size-fcc-run-11", "spall-strength-30-papers"}
+
+
+def test_an_example_not_on_the_published_list_is_closed_without_a_database_lookup(own, monkeypatch):
+    from hypocurate.projects import view as pv
+    engine, url = own
+    load(engine, stored())
+    monkeypatch.setattr(A, "OPEN_PROJECT_SLUGS", frozenset({"spall-strength-30-papers"}))
+    def no_lookup(*a, **k):
+        raise AssertionError("an unlisted slug must cost no lookup")
+    monkeypatch.setattr(pv, "open_to_all", no_lookup)
+    c = make_client(engine, url)
+    for path in addresses(SLUG):
+        resp = c.get(path)
+        assert resp.status_code == 303 and resp.headers["location"] == "/login", path
+    for where in ("/", "/projects"):
+        assert f"/projects/{SLUG}" not in c.get(where).text
+    assert f"/projects/{SLUG}" in signed_in(engine, url).get("/projects").text
+
+
+@pytest.mark.parametrize("path", [f"/projects/{SLUG}", f"/projects/{SLUG}/records", f"/projects/{SLUG}/export/records.csv"])
+def test_a_failed_check_keeps_the_page_closed_with_a_generic_answer_and_runs_no_handler(own, monkeypatch, path):
+    from sqlalchemy.exc import OperationalError
+    from hypocurate.projects import view as pv
+    engine, url = own
+    load(engine, stored())
+    def fails(*a, **k):
+        raise OperationalError("SELECT", {}, Exception("the database is not answering"))
+    def no_handler(*a, **k):
+        raise AssertionError("no handler may run after a failed check")
+    monkeypatch.setattr(pv, "open_to_all", fails)
+    monkeypatch.setattr(pv, "project", no_handler)
+    resp = make_client(engine, url).get(path)
+    assert resp.status_code == 503 and resp.text == A.OPEN_CHECK_FAILED
+    assert "Spall" not in resp.text and SLUG not in resp.text
+
+
+def test_a_slow_check_keeps_the_page_closed(own, monkeypatch):
+    import time
+    from hypocurate.projects import view as pv
+    engine, url = own
+    load(engine, stored())
+    monkeypatch.setattr(A, "OPEN_CHECK_SECONDS", 0.2)
+    real = pv.open_to_all
+    monkeypatch.setattr(pv, "open_to_all", lambda *a, **k: (time.sleep(1.0), real(*a, **k))[1])
+    resp = make_client(engine, url).get(f"/projects/{SLUG}/records")
+    assert resp.status_code == 503 and resp.text == A.OPEN_CHECK_FAILED
+
+
+def test_the_check_query_has_a_time_limit(own, monkeypatch):
+    """A lock that holds the project table makes the check wait; its statement time limit ends the wait with an
+    error, which the middleware answers as closed."""
+    from sqlalchemy.exc import DBAPIError
+    from hypocurate.projects import view as pv
+    engine, _ = own
+    load(engine, stored())
+    monkeypatch.setattr(pv, "OPEN_CHECK_TIMEOUT_MS", 200)
+    with engine.connect() as holder:
+        tx = holder.begin()
+        holder.execute(text("LOCK TABLE project IN ACCESS EXCLUSIVE MODE"))
+        with pytest.raises(DBAPIError, match="statement timeout"):
+            pv.open_to_all(engine, SLUG, A.OPEN_PROJECT_KINDS)
+        tx.rollback()
+
+
+def test_an_uploaded_version_after_an_example_closes_every_version(own):
+    """The reverse history of the mixed test: version 1 an example, version 2 uploaded."""
+    engine, url = own
+    load(engine, stored(), {**stored(), "slug": "mixed-test"})
+    load(engine, {**stored(), "slug": "mixed-test", "version": 2, "replace_reason": "corrected load"})
+    make_kind(engine, "mixed-test", "uploaded", version=2)
+    c = make_client(engine, url)
+    for path in addresses("mixed-test") + [f"/projects/mixed-test/{s}?version={v}" for s in ("result", "records")
+                                           for v in (1, 2)]:
+        resp = c.get(path)
+        assert resp.status_code == 303 and resp.headers["location"] == "/login", path
+    assert "mixed-test" not in c.get("/projects").text and "mixed-test" not in c.get("/").text
+
+
+@pytest.mark.parametrize("kind", ["draft", None])
+def test_an_unknown_or_missing_kind_is_closed(own, kind):
+    engine, url = own
+    load(engine, stored(), {**stored(), "slug": UPLOAD})
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE project ALTER COLUMN kind DROP NOT NULL"))
+    make_kind(engine, UPLOAD, kind)
+    c = make_client(engine, url)
+    for path in addresses(UPLOAD):
+        assert c.get(path).headers.get("location") == "/login", path
+    assert UPLOAD not in c.get("/projects").text
+
+
+# --- finding 1, the light version: the handler checks the versions it fetches ----------------------------------
+
+PRIVATE_TITLE = "Private upload title 7Q3ZK"
+
+
+@pytest.mark.parametrize("path", [f"/projects/{SLUG}", f"/projects/{SLUG}/claim", f"/projects/{SLUG}/records",
+                                  f"/projects/{SLUG}/result", f"/projects/{SLUG}/export/records.csv"])
+def test_a_private_version_committed_after_the_check_is_not_served(own, monkeypatch, path):
+    """The middleware's check passes; before the handler runs, a private version 2 of the same slug is committed.
+    The handler's own query sees it and answers as closed, with none of the private version's content."""
+    from hypocurate.projects import view as pv
+    engine, url = own
+    load(engine, stored())
+    real = pv.open_to_all
+
+    def check_then_commit(*a, **k):
+        ok = real(*a, **k)
+        load(engine, {**stored(), "version": 2, "replace_reason": "a private correction", "title": PRIVATE_TITLE})
+        make_kind(engine, SLUG, "uploaded", version=2)
+        return ok
+    monkeypatch.setattr(pv, "open_to_all", check_then_commit)
+    resp = make_client(engine, url).get(path)
+    assert resp.status_code == 303 and resp.headers["location"] == "/login"
+    assert PRIVATE_TITLE not in resp.text
