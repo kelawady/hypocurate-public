@@ -274,8 +274,14 @@ Still owed:
      information only.
    - This replaces section 3's proposal. It saves the clean-up job (about 2 hours) and adds the delete action and
      the space line (about 2 hours).
-4. **The per-paper limit** (asked 2026-11-29): $2, or $3 until the first rehearsal reads measure a fresh read (section 7).
-5. **The caps and the register:** how Render-set values sit with rule 11's history (section 7).
+4. **The per-paper limit. Decided (owner, 2026-11-29): option A.**
+   - **Start:** $3.
+   - **Measure:** the first merge-2 rehearsal reads several papers fresh on a scratch database, including a
+     figure-heavy one such as Paper 29, and reports the highest and the typical cost, and how many re-reads the $15
+     total would then cover.
+   - **Set:** the owner sets the live value in Render before anything goes live, and decides whether to raise the
+     total.
+5. **The caps and the register** (asked 2026-11-29): how Render-set values sit with rule 11's history (section 7).
 6. **The PDF check changes** (section 5), when they are made.
 7. **Migration 0011** (section 6), when it is written.
 
