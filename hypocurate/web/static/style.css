@@ -210,3 +210,6 @@ nav.pages a[aria-current="page"] { font-weight: 600; text-decoration: none; }
 table.records a.value { color: var(--fg); text-decoration: underline dotted; }
 
 .list.papers td { vertical-align: top; } .paper-title { font-weight: 500; }
+.list.counts td.num, .list.counts th.num { text-align: right; } .list.counts tr.total td { font-weight: 600; }
+.claim-text { font-size: 1.125rem; }
+.list.plan-rules td:first-child { width: 14rem; font-weight: 500; vertical-align: top; }

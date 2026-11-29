@@ -135,7 +135,9 @@ def headline(p: Mapping, step: str) -> str:
         d = 3 if abs(r["k"] or 0) < 10 else 1
         return f"{r['label']}: slope {_n(r['k'], d)} ± {_n(r['se'], d)}{unit} from {r['records']} records."
     if step == "export":
-        return "Take the dataset and the report away as files."
+        if p["run"] is not None:
+            return "Take the records and the workbook away as files."
+        return "Take the records away as a file."
     raise ValueError(step)
 
 

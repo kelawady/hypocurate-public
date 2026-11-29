@@ -164,6 +164,21 @@ def create_app(
         pr.rerun(engine, p, by=name)
         return RedirectResponse(f"/projects/{slug}/result#rerun", status_code=303)
 
+    @app.get("/projects/{slug}/export/records.csv")
+    def project_records_csv(request: Request, slug: str):
+        """A read project's records, one row each (Stage B merge 1, step 8). Grain size uses its run's CSV."""
+        from hypocurate.projects import steps as ps
+        from hypocurate.projects import view as pv
+        try:
+            p = pv.project(engine, slug)
+        except pv.NoSuchProject as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        if p["run"] is not None:
+            raise HTTPException(status_code=404, detail="this example's records are in its run's CSV")
+        return Response(ps.spall_records_csv(engine, p["id"]), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="hypocurate-{slug}-v{p["version"]}-records.csv"',
+                                 "Cache-Control": "no-store"})
+
     @app.get("/projects/{slug}/{step}", response_class=HTMLResponse)
     def project_step(request: Request, slug: str, step: str, version: int | None = Query(None),
                      paper: int | None = Query(None), value: int | None = Query(None),
@@ -191,6 +206,16 @@ def create_app(
                                 "value": rc.spall_value(engine, p["id"], value) if value else None,
                                 "fields": rc.TABLE_FIELDS, "tag_words": rc.TAG_WORDS,
                                 "estimate_words": rc.ESTIMATE_WORDS, "shown_as": rc.known_issues()["shown_as"]}
+        if step in ("plan", "dataset", "claim"):
+            from hypocurate.projects import steps as ps
+            extra["counts"] = ps.dataset_counts(p) if p["stored"] else None
+            if p["run"] is None and p["plan_key"]:
+                from hypocurate import profiles as P
+                from hypocurate.offline import plan as PL
+                plan = PL.load(p["plan_key"], P.load(p["profile"]))
+                extra["plan"] = {"rows": ps.spall_plan_rows(plan), "sets": ps.spall_sets(plan),
+                                 "written_after": (plan.get("drafted") or {}).get("written_after"),
+                                 "record_rules": plan.get("record_rules") or {}}
         back, forward = pv.neighbours(step)
         return page(request, "project_step.html", {
             "p": p, "step": step, "step_name": dict(pv.STEPS)[step], "steps": pv.STEPS, "back": back,
