@@ -69,9 +69,10 @@ button.link { background: none; color: var(--accent); padding: 0; margin: 0 0 0 
 .verdict-card.yes { border-left-color: var(--good); }
 .verdict-word { font-size: 2.25rem; font-weight: 700; margin: 0.25rem 0; }
 .verdict-card.yes .verdict-word { color: var(--good); }
-.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 16px; margin: 1rem 0; }
+.numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 1rem 0; }
+@media (max-width: 40rem) { .numbers { grid-template-columns: 1fr; } }
 .number { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.25rem; display: flex; flex-direction: column; }
-.number strong { font-size: 1.75rem; white-space: nowrap; }
+.number strong { font-size: 1.375rem; overflow-wrap: anywhere; }
 table.list { width: 100%; border-collapse: collapse; background: #fff; }
 table.list td, table.list th { padding: 8px 12px; border-bottom: 1px solid var(--line); }
 dl.rows { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }

@@ -66,11 +66,46 @@ def test_possible_duplicates_are_hidden_by_default_with_their_count_and_a_contro
     assert "Paper1_fig4: point 2" in shown and "Hide them" in shown
 
 
-def test_a_series_value_is_stated_once_above_the_table(own):
+def bundle_with_shared_series_values():
+    """Two shots sharing a series temperature (a group value) and a series strain rate (not a group value)."""
+    e = example()
+    reading = e["papers"][0]["reading"]
+    first = reading["records"][0]
+    first["values"] += [
+        {"position": 2, "used": True, "raw": {
+            "field": "strain_rate", "text": "1.1e5", "unit": "s^-1", "value": 1.1e5, "tag": "stated",
+            "status": "usable", "labels": ["series value"], "page": 12, "location": "text",
+            "quote": "approximately 1.1×10^5/s", "figure": None}},
+        {"position": 3, "used": True, "raw": {
+            "field": "initial_temperature", "text": "296", "unit": "K", "value": 296.0, "tag": "stated",
+            "status": "usable", "labels": ["series value"], "page": 3, "location": "text",
+            "quote": "at room temperature (296 K)", "figure": None}}]
+    second = copy.deepcopy(first)
+    second.update(position=1, label="AGA2")
+    reading["records"].append(second)
+    return e
+
+
+def test_only_shared_group_values_are_stated_once_above_the_table_and_the_rest_are_folded(own):
+    # owner, 2026-11-29 (Records fix 3): the line above the table holds only values that group the shots (material,
+    # temperature); other values stated once for several shots are folded under it.
     engine, url = own
-    load(engine, bundle_with_a_duplicate_and_a_series_value())
+    load(engine, bundle_with_shared_series_values())
     text = plain(signed_in(engine, url).get("/projects/spall-test/records?paper=1").text)
-    assert "Stated once for these shots: strain rate 1.1e5" in text
+    line = text[text.index("Stated once for a group of shots:"):]
+    line = line[:line.index(".")]
+    assert "temperature 296 K (2 shots)" in line and "strain rate" not in line
+    folded = text[text.index("Other values the paper states once for a series"):]
+    assert "Strain rate 1.1 × 10⁵" in folded[:300]
+
+
+def test_numbers_are_shown_to_three_significant_figures_with_powers_of_ten():
+    # owner, 2026-11-29 (Records fix 1): never more digits than the paper printed, at most three; strain rates as a
+    # power of ten
+    assert RC.shown({"field": "strain_rate", "tag": "stated", "text": "308000", "value": 308000.0}) == "3.08 × 10⁵"
+    assert RC.shown({"field": "strain_rate", "tag": "stated", "text": "1e4", "value": 1e4}) == "10⁴"
+    assert RC.shown({"field": "spall_strength", "tag": "stated", "text": "2.1534", "value": 2.1534}) == "2.15"
+    assert RC.shown({"field": "spall_strength", "tag": "stated", "text": "1.1", "value": 1.1}) == "1.1"
 
 
 def test_the_side_panel_says_where_a_value_came_from(own):
@@ -95,3 +130,24 @@ def test_grain_size_records_are_the_runs_used_records_with_their_sources(admin, 
         with engine.connect() as conn:
             n = conn.execute(sql("SELECT n_records FROM run_snapshot WHERE run_id = :r"), dict(r=rid)).scalar_one()
         assert len(rows) == n and all(r["source"] and r["grain_size"] and r["yield_strength"] for r in rows)
+
+
+def test_records_with_neither_main_value_are_folded_with_their_count_and_the_headline_counts_shown_records(own):
+    # owner, 2026-11-29 (Records fixes 4 and 5)
+    engine, url = own
+    e = example()
+    reading = e["papers"][0]["reading"]
+    reading["records"].append({"position": 1, "label": "AGA9", "possible_duplicate": False, "seen_only_in_figures": [],
+                               "values": [{"position": 0, "used": True, "raw": {
+                                   "field": "material", "text": "silver", "unit": "", "value": None, "tag": "stated",
+                                   "labels": [], "status": "usable", "page": 2, "location": "text",
+                                   "quote": "silver", "figure": None}}]})
+    load(engine, e)
+    c = signed_in(engine, url)
+    text = plain(c.get("/projects/spall-test/records?paper=1").text)
+    assert "1 more records with neither a spall strength nor a strain rate" in text
+    table = text[text.index("Shot"):text.index("1 more records")]
+    assert "AGA1" in table and "AGA9" not in table
+    head = plain(c.get("/projects/spall-test/records").text)
+    assert "1 paper, 2 records shown; 0 values need a look." in head
+    assert "1 have a spall strength or a strain rate and are in the papers' tables; the other 1 have neither" in head

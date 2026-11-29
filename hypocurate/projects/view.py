@@ -72,6 +72,10 @@ def project(engine: Engine, slug: str, version: int | None = None) -> dict:
         from hypocurate.pipeline import run_view
         p["run"] = run_view.run_page(engine, p["run_id"])
     p["result"] = result_summary(p)
+    p["counts"] = None
+    if p["run"] is None and any(x["read_at"] for x in p["papers"]):
+        from hypocurate.projects.records import spall_counts
+        p["counts"] = spall_counts(engine, p["id"])
     return p
 
 
@@ -119,7 +123,8 @@ def headline(p: Mapping, step: str) -> str:
     if step == "records":
         if p["run"] is not None:
             return f"The test used {r['records']} records; every record kept is listed with its source."
-        return f"The reader found {values:,} values in {read} papers."
+        n = p.get("counts") or {}
+        return f"{n.get('papers', read)} paper{'' if n.get('papers', read) == 1 else 's'}, {n.get('shown', 0):,} records shown; {n.get('to_look', 0):,} values need a look."
     if step == "dataset":
         return f"{r['records']} records entered the test under the plan's rules, from {r['groups']} {r['groups_word']}."
     if step == "result":

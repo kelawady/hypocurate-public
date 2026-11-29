@@ -55,21 +55,33 @@
   </tbody></table>
   <p class="muted small">Values from the MPEA dataset are as the dataset gives them, cited to their papers; the pilot's extracted values carry their quote. The full list of every record, including those left out, is in the export.</p></section>
   {% else %}
+  {% if p.counts %}<details class="small"><summary>What the counts include</summary><p>Of the
+    {{ "{:,}".format(p.counts.shown) }} records, {{ "{:,}".format(p.counts.in_tables) }} have a spall strength or a strain rate
+    and are in the papers' tables; the other {{ "{:,}".format(p.counts.shown - p.counts.in_tables) }} have neither and are
+    folded under each table. The reader stored
+    {{ "{:,}".format(p.counts["values"]) }} values in all: every reading of every field, including the {{ "{:,}".format(p.counts.not_used) }}
+    readings not used (alternates and other candidates) and the values of the {{ p.counts.hidden }} possible-duplicate records,
+    which are hidden here. "Need a look" counts the values shown that carry the ! tag.</p></details>{% endif %}
   <p class="legend">No tag: printed in the paper. {% for k, w in rec.tag_words.items() %}<span class="tag tag-{{ 'review' if k == '!' else k|lower }}" aria-hidden="true">{{ k }}</span> {{ w|capitalize }}. {% endfor %}</p>
   <div class="records-grid">
     <nav class="paper-list" aria-label="Papers"><h2 class="small muted">Papers</h2><ul>
     {% for x in rec.papers %}<li><a href="?paper={{ x.position }}"{% if x.position == rec.chosen %} aria-current="true"{% endif %}>{{ x.label }}</a>
       <span class="muted small">{{ x.to_look }} to look at</span></li>{% endfor %}</ul></nav>
     <section class="paper-table">{% set t = rec.table %}
-      <h2>{{ t.paper.label }}{% if t.paper.material %}: {{ t.paper.material }}{% endif %}, {{ t.records|length }} records</h2>
-      {% if t.series %}<p class="series-line">Stated once for these shots: {% for s in t.series %}{{ s.field|lower }} {{ s.text|units }} {{ s.unit|units }}{% if s.shots > 1 %} ({{ s.shots }} shots){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
-      <table class="list records"><thead><tr><th>Shot</th>{% for f, name in rec.fields %}<th>{{ name }}</th>{% endfor %}</tr></thead><tbody>
+      <h2>{{ t.paper.label }}{% if t.paper.material %}: {{ t.paper.material }}{% endif %}, {{ t.records|length + t.empty|length }} records</h2>
+      {% if t.series %}<p class="series-line">Stated once for a group of shots: {% for s in t.series[:4] %}{{ s.field|lower }} {{ s.text }} {{ s.unit|units }} ({{ s.shots }} shots){% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+      {% if t.series[4:] or t.series_other %}<details class="small"><summary>Other values the paper states once for a series</summary><ul>
+        {% for s in t.series[4:] + t.series_other %}<li>{{ s.field }} {{ s.text }} {{ s.unit|units }} ({{ s.shots }} shot{{ "s" if s.shots != 1 }}){% if s.quote %}: <q>{{ s.quote }}</q>{% endif %}</li>{% endfor %}</ul></details>{% endif %}
+      <table class="list records"><thead><tr><th>Shot</th>{% for f, name in rec.fields %}<th>{{ name|units }}</th>{% endfor %}</tr></thead><tbody>
       {% for r in t.records %}<tr><td>{{ r.label }}</td>{% for f, name in rec.fields %}{% set c = r.cells.get(f) %}<td>{% if c %}
         <a href="?paper={{ rec.chosen }}&value={{ c.id }}{% if rec.duplicates %}&duplicates=1{% endif %}" class="value">{{ c.text|units }}</a>
         {% for g in c.tags %}<span class="tag tag-{{ 'review' if g == '!' else g|lower }}" title="{{ rec.tag_words[g] }}"><span class="visually-hidden">{{ rec.tag_words[g] }}: </span>{{ g }}</span>{% endfor %}
         {% if c.estimate %}<span class="estimate">estimate</span>{% endif %}{% if c.issues %}<span class="issue-mark" title="see the note below the table">†</span>{% endif %}
       {% else %}—{% endif %}</td>{% endfor %}</tr>{% endfor %}
       </tbody></table>
+      {% if t.empty %}<details class="small"><summary>{{ t.empty|length }} more records with neither a spall strength nor a strain rate</summary>
+        <p class="muted">The reader found neither value in the paper for these shots (for example shots the paper lists for other
+          measurements). Their other values: {% for r in t.empty %}{{ r.label }}{% if not loop.last %}; {% endif %}{% endfor %}.</p></details>{% endif %}
       {% for e in t.notes %}<p class="small">† {{ e.note }} <span class="muted">({{ rec.shown_as|lower }}.)</span></p>{% endfor %}
       <p class="muted small">{% if t.hidden %}{{ t.hidden }} possible duplicates (figure points that may repeat a shot already listed) are hidden.
         <a href="?paper={{ rec.chosen }}&duplicates=1">Show them</a>{% elif rec.duplicates %}Possible duplicates are shown, each marked !.

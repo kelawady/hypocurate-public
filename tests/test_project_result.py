@@ -136,3 +136,17 @@ def test_the_baselines_are_removed_so_the_shared_slope_is_the_line():
     pts = [("a", 1.0, 10.0), ("a", 2.0, 12.0), ("b", 1.0, 20.0), ("b", 3.0, 24.0)]
     assert PP.baselines_removed(pts, 2.0) == [(1.0, 2.0), (2.0, 4.0), (1.0, 2.0), (3.0, 6.0)]
     assert PP.sup("1/√(grain size), µm^-0.5") == "1/√(grain size), µm⁻⁰·⁵" and PP.sup("MPa·µm^0.5") == "MPa·µm⁰·⁵"
+
+
+def test_the_plot_raises_the_axis_unit_and_keeps_line_labels_inside_its_width():
+    # owner, 2026-11-29 (Result fixes 2 and 3): the plot area fills the card; the unit's exponent is a real superscript
+    from hypocurate.projects import plot as PP
+    t = str(PP.svg_text("1/√(grain size), µm^-0.5"))
+    assert t == '1/√(grain size), µm<tspan baseline-shift="super" font-size="80%">−0.5</tspan>'
+    assert str(PP.svg_text("a <b>")) == "a &lt;b&gt;"
+    out = str(PP.svg([(0.1, 1.0), (0.3, 2.0)], [{"k": 5.0, "x0": 0.2, "y0": 1.5, "label": "Slope 5.0"}],
+                     "x^2", "y"))
+    import re
+    xs = [float(v) for v in re.findall(r'<text x="([0-9.]+)"[^>]*class="fit-label', out)]
+    assert xs and all(x < PP.W - PP.RIGHT for x in xs)
+    assert PP.RIGHT < 0.05 * PP.W

@@ -235,12 +235,12 @@ def result_screen(engine: Engine, project: Mapping) -> dict:
             npk = comp["no_plan"]["k"]
             if npk is not None:
                 lines.append({"k": npk, "x0": 0.0, "y0": 0.0, "label": f"Without the rules: {npk:.1f}", "light": True})
-            out["plot"] = PP.svg(adjusted, lines, PP.sup("1/√(grain size), µm^-0.5"),
+            out["plot"] = PP.svg(adjusted, lines, "1/√(grain size), µm^-0.5",
                                  "Strength minus alloy baseline, MPa", x_from_zero=True)
             raw = [(x, y) for _, x, y in used]
             x0, y0 = PP.mean_point(raw)
             out["plot_raw"] = PP.svg(raw, [{"k": r["k"], "x0": x0, "y0": y0, "label": f"Slope {r['k']:.1f}"}],
-                                     PP.sup("1/√(grain size), µm^-0.5"), "Yield strength, MPa", x_from_zero=True)
+                                     "1/√(grain size), µm^-0.5", "Yield strength, MPa", x_from_zero=True)
             out["plot_left_out"] = sum(1 for p in d.get("points", []) if p["use"] != run_plot.USED)
             out["plot_caption"] = ("Each point is one record the plan's test used: its yield strength minus its own "
                                    "alloy's fitted baseline, so the slope all alloys share is what the eye sees. Each "
@@ -253,11 +253,11 @@ def result_screen(engine: Engine, project: Mapping) -> dict:
             adjusted = PP.baselines_removed(logs, r["k"])
             out["plot"] = PP.svg(adjusted, [{"k": r["k"], "x0": 0.0, "y0": 0.0,
                                              "label": f"Under the plan: {r['k']:+.3f}"}],
-                                 PP.sup("log₁₀ strain rate (s^-1)"), "log₁₀ spall strength minus baseline")
+                                 "log₁₀ strain rate (s^-1)", "log₁₀ spall strength minus baseline")
             raw = [(x, y) for _, x, y in logs]
             x0, y0 = PP.mean_point(raw)
             out["plot_raw"] = PP.svg(raw, [{"k": r["k"], "x0": x0, "y0": y0, "label": f"Slope {r['k']:+.3f}"}],
-                                     PP.sup("log₁₀ strain rate (s^-1)"), "log₁₀ spall strength (GPa)")
+                                     "log₁₀ strain rate (s^-1)", "log₁₀ spall strength (GPa)")
             out["plot_caption"] = ("Each point is one record the plan's test used: log₁₀ of its spall strength minus "
                                    "its own material's fitted baseline, against log₁₀ of its strain rate. The line is "
                                    "the slope all materials share.")

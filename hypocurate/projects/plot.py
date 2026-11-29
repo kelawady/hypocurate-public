@@ -10,8 +10,9 @@ from typing import Mapping, Sequence
 
 from markupsafe import Markup, escape
 
-W, H = 820, 440
-LEFT, RIGHT, TOP, BOTTOM = 80, 250, 18, 64
+W, H = 1080, 540              # about the card's width on a wide screen, so text drawn at 17 units reads as body text
+LEFT, RIGHT, TOP, BOTTOM = 88, 24, 18, 112   # the line labels sit in a key under the x-axis title, not at the right
+KEY_GAP = 300
 FAINT_LIMIT = 400
 
 
@@ -26,6 +27,19 @@ def _ticks(lo: float, hi: float, n: int = 5) -> list[float]:
             break
     first = math.ceil(lo / step) * step
     return [round(first + i * step, 10) for i in range(int((hi - first) / step) + 1)]
+
+
+def svg_text(s: str) -> Markup:
+    """Escaped text for SVG with each exponent after '^' raised as a superscript (owner, 2026-11-29: a readable unit;
+    SVG text cannot use <sup>, and Unicode superscript digits are too small to read)."""
+    import re
+    parts, last = [], 0
+    for m in re.finditer(r"\^(-?[0-9.]+(?:/[0-9]+)?)", s):
+        parts.append(str(escape(s[last:m.start()])))
+        parts.append(f'<tspan baseline-shift="super" font-size="80%">{escape(m.group(1).replace("-", "−"))}</tspan>')
+        last = m.end()
+    parts.append(str(escape(s[last:])))
+    return Markup("".join(parts))
 
 
 def svg(used: Sequence[tuple[float, float]], lines: Sequence[Mapping], x_title: str, y_title: str,
@@ -52,16 +66,20 @@ def svg(used: Sequence[tuple[float, float]], lines: Sequence[Mapping], x_title: 
     if len(faint) <= FAINT_LIMIT:
         out += [f'<circle cx="{sx(x):.1f}" cy="{sy(y):.1f}" r="2" class="faint"/>' for x, y in faint]
     out += [f'<circle cx="{sx(x):.1f}" cy="{sy(y):.1f}" r="3.5" class="used"/>' for x, y in used]
-    for ln in lines:
+    key_y = H - 18
+    for i, ln in enumerate(lines):
         y_at = lambda x: ln["y0"] + ln["k"] * (x - ln["x0"])  # noqa: E731
         x1, x2 = x_lo, x_hi
         cls = "fit light" if ln.get("light") else "fit"
+        kx = LEFT + i * KEY_GAP
         out.append(f'<line x1="{sx(x1):.1f}" y1="{sy(y_at(x1)):.1f}" x2="{sx(x2):.1f}" y2="{sy(y_at(x2)):.1f}" '
-                   f'class="{cls}"/><text x="{sx(x2) + 6:.1f}" y="{sy(y_at(x2)) + 4:.1f}" class="fit-label'
-                   f'{" light" if ln.get("light") else ""}">{escape(ln["label"])}</text>')
-    out.append(f'<text x="{LEFT + pw / 2:.1f}" y="{H - 12}" class="axis-title" text-anchor="middle">{escape(x_title)}</text>'
-               f'<text transform="translate(20 {TOP + ph / 2:.1f}) rotate(-90)" class="axis-title" '
-               f'text-anchor="middle">{escape(y_title)}</text></svg>')
+                   f'class="{cls}"/><line x1="{kx}" x2="{kx + 32}" y1="{key_y - 5}" y2="{key_y - 5}" class="{cls}"/>'
+                   f'<text x="{kx + 40}" y="{key_y}" class="fit-label{" light" if ln.get("light") else ""}">'
+                   f'{escape(ln["label"])}</text>')
+    out.append(f'<text x="{LEFT + pw / 2:.1f}" y="{TOP + ph + 56}" class="axis-title" text-anchor="middle">'
+               f'{svg_text(x_title)}</text>'
+               f'<text transform="translate(22 {TOP + ph / 2:.1f}) rotate(-90)" class="axis-title" '
+               f'text-anchor="middle">{svg_text(y_title)}</text></svg>')
     return Markup("".join(out))
 
 
