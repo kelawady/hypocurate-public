@@ -398,3 +398,20 @@ def test_the_address_comes_from_the_environment_only_and_a_dotenv_file_is_not_re
     monkeypatch.setenv("DATABASE_URL", migrated_database)
     asked.clear()
     assert cli.main(["examples", "status"]) == 0 and asked == []
+
+
+def test_a_run_number_that_is_not_finite_is_refused_not_passed(two_runs, monkeypatch):
+    """The expected-numbers check refuses a NaN or infinite stored number (a NaN compared as 'not beyond tolerance')."""
+    engine, url, ids, fps = two_runs
+    real = B.run_numbers
+
+    def odd(conn, run_id):
+        numbers, dataset = real(conn, run_id)
+        numbers["pooled"]["estimate"] = float("nan")
+        return numbers, dataset
+
+    monkeypatch.setattr(B, "run_numbers", odd)
+    grain = {**example(slug="grain-nan", test={"run_freeze_fingerprint": fps[0]}), "plan_after_data": False,
+             "result": {"expected": {"estimate": 1.0}}}
+    with pytest.raises(B.BundleRefused, match="the run's estimate is nan"):
+        B.load(engine, *bundle(grain), by="nan")

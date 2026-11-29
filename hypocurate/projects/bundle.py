@@ -352,7 +352,8 @@ def _load_result(conn, pid, slug, result, run_id, by) -> dict:
         expected = result.get("expected") or {}
         for key, want in expected.items():
             got = numbers["pooled"].get(key)
-            if got is None or abs(got - want) > NUMBER_TOLERANCE * max(1.0, abs(want)):
+            if got is None or not math.isfinite(got) or not math.isfinite(want) \
+                    or abs(got - want) > NUMBER_TOLERANCE * max(1.0, abs(want)):
                 raise BundleRefused(f"{slug}: the run's {key} is {got}, the bundle expects {want}")
     else:
         numbers, dataset = result["numbers"], result["dataset_sha256"]

@@ -157,9 +157,14 @@ def spall_test(engine: Engine, project: Mapping) -> dict:
 
 
 def same(a, b) -> bool:
+    """A re-run's value against the stored one: both missing agree; one missing differs; numbers agree within
+    RERUN_TOLERANCE (relative, absolute below 1); a number that is not finite agrees with nothing, itself included
+    (the review of the merge 1 packet, point 6, found an infinite stored value agreeing with any finite one)."""
     if a is None or b is None:
         return a is b
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        if not (math.isfinite(a) and math.isfinite(b)):
+            return False
         return abs(a - b) <= RERUN_TOLERANCE * max(1.0, abs(b))
     return a == b
 

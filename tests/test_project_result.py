@@ -54,6 +54,27 @@ def test_a_re_run_that_differs_says_what_differs():
     assert R.compare_spall(base, other) == ["eligible: stored 178, re-run 184", "k: stored -0.0373, re-run -0.0377"]
 
 
+def test_the_re_run_tolerance_and_missing_and_non_finite_values():
+    """The review of the merge 1 packet, point 6: RERUN_TOLERANCE is relative (absolute below 1); counts are equal only
+    when they are the same whole number; a value missing on one side only differs; two missing values agree; a value
+    that is not finite never equals anything, itself included, so it is always reported."""
+    t = R.RERUN_TOLERANCE
+    assert t == 1e-9
+    assert R.same(424.9, 424.9 * (1 + 0.5 * t)) and not R.same(424.9, 424.9 * (1 + 2 * t))
+    assert R.same(0.001, 0.001 + 0.5 * t) and not R.same(0.001, 0.001 + 2 * t)          # below 1: absolute
+    assert R.same(178, 178) and not R.same(179, 178)
+    assert R.same(None, None) and not R.same(None, 0.5) and not R.same(0.5, None)
+    nan, inf = float("nan"), float("inf")
+    assert not R.same(nan, nan) and not R.same(inf, inf) and not R.same(nan, 1.0) and not R.same(1.0, inf)
+    base = {"primary": {"eligible": 178, "papers": 17, "materials": 21, "k": -0.0373, "se": 0.1215, "p": 0.6185}}
+    beyond = {"primary": {**base["primary"], "k": -0.0373 * (1 + 3 * t) - 3 * t}}
+    assert R.compare_spall(base, beyond) == [f"k: stored -0.0373, re-run {beyond['primary']['k']}"]
+    within = {"primary": {**base["primary"], "k": -0.0373 + 0.5 * t}}
+    assert R.compare_spall(base, within) == []
+    missing = {"primary": {**base["primary"], "p": None}}
+    assert R.compare_spall(base, missing) == ["p: stored 0.6185, re-run None"]
+
+
 def test_the_result_page_for_a_not_supported_example(own):
     engine, url = own
     load(engine, stored())

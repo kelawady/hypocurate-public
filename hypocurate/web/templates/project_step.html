@@ -155,7 +155,14 @@
   </div>
   {% if res.comparison %}{% set c = res.comparison.no_plan %}
   <p class="comparison">Without the plan's rules, the same data give a slope of {{ "%.1f"|format(c.k) }} ± {{ "%.1f"|format(c.se) }}
-    {{ w.unit|units }} from {{ c.records_used }} records. This is a comparison, not a second test: it has no verdict.</p>{% endif %}
+    {{ w.unit|units }} from {{ c.records_used }} records in {{ c.groups }} {{ w.groups_word }} (the plan's test:
+    {{ x.records }} records in {{ x.groups }} {{ w.groups_word }}). This is a comparison, not a second test: it has no
+    verdict. The locked plan's test is the only basis for the verdict.</p>
+  <p class="muted small comparison-rules">Switched off: every rule of the plan for which records the test uses (its
+    scope, exclusion and duplicate rules). Kept as in the test: the model, one baseline per alloy, at least two grain
+    sizes per alloy, and the grouping (each paper; the Texas A&amp;M dataset as one group). A record with no paper of its
+    own counts as its own group here; the test leaves it out. Every record that gives both a grain size and a yield
+    strength is used.</p>{% endif %}
   <section class="plot-card"><h2>{{ "Strength against grain size" if p.run else "Spall strength against strain rate" }}</h2>
     {% if res.plot %}{{ res.plot }}<p class="muted small">{{ res.plot_caption }}{% if res.plot_left_out %} The
       {{ res.plot_left_out }} records the plan left out are not drawn.{% endif %}</p>
@@ -207,7 +214,9 @@
       {% for x in res.reruns[1:] %}<li class="{{ 'ok' if x.matches_stored else 'error' }}">{{ x.computed_at.strftime('%-d %b %Y, %H:%M UTC') }}{% if signed_in %}, by {{ x.computed_by }}{% endif %}:
         {% if x.matches_stored %}the same numbers as stored{% else %}differs: {{ x.numbers.differences|join("; ") }}{% endif %}.</li>{% endfor %}</ul></details>{% endif %}
     {% if r %}<p class="muted small">The re-run rebuilds the run's frozen records from the stored rows and checks every stored analysis. The
-      dataset fingerprint is the one stored when the dataset was frozen; it is not recomputed.</p>{% endif %}
+      dataset fingerprint is the one stored when the dataset was frozen; it is not recomputed.</p>
+    {% else %}<p class="muted small">The re-run rebuilds the records from the stored rows, recomputes the dataset
+      fingerprint from them, and compares it and the plan's numbers with the stored ones.</p>{% endif %}
   </div>
   </aside>
   </div>

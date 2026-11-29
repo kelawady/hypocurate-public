@@ -240,6 +240,23 @@ def test_the_grain_size_examples_records_csv_is_open_at_the_projects_address_and
     assert f'filename="hypocurate-{GRAIN}-v1-records.csv"' in resp.headers["content-disposition"]
 
 
+def test_the_comparison_names_what_is_switched_off_and_kept_with_counts_beside_both_and_the_basis_of_the_verdict(grain):
+    """The review of the merge 1 packet, point 6 (owner, 2026-11-29)."""
+    from hypocurate.projects import results as R
+    from hypocurate.projects import view as pv
+    engine, url, rid = grain
+    page = plain(make_client(engine, url).get(f"/projects/{GRAIN}/result").text)
+    c = R.grain_comparison(engine, rid)["no_plan"]
+    x = pv.project(engine, GRAIN)["stored"]["numbers"]["pooled"]
+    assert (f"Without the plan's rules, the same data give a slope of {c['k']:.1f} ± {c['se']:.1f} MPa·µm^0.5 from "
+            f"{c['records_used']} records in {c['groups']} papers or datasets (the plan's test: {x['n_records']} records "
+            f"in {x['n_groups']} papers or datasets). This is a comparison, not a second test: it has no verdict. The "
+            f"locked plan's test is the only basis for the verdict.") in page
+    assert ("Switched off: every rule of the plan for which records the test uses (its scope, exclusion and duplicate "
+            "rules). Kept as in the test: the model, one baseline per alloy, at least two grain sizes per alloy, and the "
+            "grouping (each paper; the Texas A&M dataset as one group).") in page
+
+
 def test_no_run_address_is_opened_and_the_workbook_still_needs_sign_in(grain):
     engine, url, rid = grain
     c = make_client(engine, url)

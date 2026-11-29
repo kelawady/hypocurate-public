@@ -15640,7 +15640,7 @@
     "key": "result_comparison_without_plan",
     "name": "The Result screen's comparison without the plan",
     "state": "in_force",
-    "statement": "Beside the test, the Result screen gives the same data without the plan's rules: the same model and code as the test (statistics.descriptive_fit), on every record of the frozen pool that gives both values, with the plan's eligibility rules switched off. Only the model's own requirement stays on: at least two distinct predictor values per material. It is a comparison, not a second test: no p-value, no verdict, and it never changes the verdict. For grain size each scope rule of the locked plan (phase, test type, temperature) is also applied alone; the temperature rule keeps a record only when a number is stated within 20 to 25 °C, as the site's eligibility does (a band with no number is 'scope not confirmed'), which gives 195.8 ± 45.6 where the owner's figure counting three such records gave 196.7 ± 45.8. Each record is grouped as the test groups it, under the locked plan's grouping for its source (MPEA and the pilot's records by paper, Texas A&M by the whole dataset); a record with no group under it (a paper-grouped record without a DOI, which the test leaves out) is its own group in the comparison. For spall the comparison is stored with the result and not shown.",
+    "statement": "Beside the test, the Result screen gives the same data without the plan's rules: the same model and code as the test (statistics.descriptive_fit), on every record of the frozen pool that gives both values, with the plan's eligibility rules switched off. Only the model's own requirement stays on: at least two distinct predictor values per material. It is a comparison, not a second test: no p-value, no verdict, and it never changes the verdict. For grain size each scope rule of the locked plan (phase, test type, temperature) is also applied alone; the temperature rule keeps a record only when a number is stated within 20 to 25 °C, as the site's eligibility does (a band with no number is 'scope not confirmed'), which gives 195.8 ± 45.6 where the owner's figure counting three such records gave 196.7 ± 45.8. Each record is grouped as the test groups it, under the locked plan's grouping for its source (MPEA and the pilot's records by paper, Texas A&M by the whole dataset); a record with no group under it (a paper-grouped record without a DOI, which the test leaves out) is its own group in the comparison. For spall the comparison is stored with the result and not shown. The grain-size screen states, beside the comparison, its records and groups and the plan's test's records and groups; that it is a comparison with no verdict and that the locked plan's test is the only basis for the verdict; what is switched off (every rule of the plan for which records the test uses: its scope, exclusion and duplicate rules) and what is kept (the model, one baseline per alloy, at least two grain sizes per alloy, and the grouping); and that a record with no paper of its own is its own group here while the test leaves it out.",
     "value": {
       "text": "the same fit with the plan's rules off; grain size shown with each rule alone; spall stored, not shown",
       "unit": null
@@ -15690,6 +15690,12 @@
         "from": "2026-11-29",
         "to": "2026-11-29",
         "note": "Owner, 2026-11-29, option A: grouped as the test groups them, by the source's own grouping; run 11's numbers unchanged (byte-identical comparison on the preview)."
+      },
+      {
+        "value": "Beside the test, the Result screen gives the same data without the plan's rules: the same model and code as the test (statistics.descriptive_fit), on every record of the frozen pool that gives both values, with the plan's eligibility rules switched off. Only the model's own requirement stays on: at least two distinct predictor values per material. It is a comparison, not a second test: no p-value, no verdict, and it never changes the verdict. For grain size each scope rule of the locked plan (phase, test type, temperature) is also applied alone; the temperature rule keeps a record only when a number is stated within 20 to 25 °C, as the site's eligibility does (a band with no number is 'scope not confirmed'), which gives 195.8 ± 45.6 where the owner's figure counting three such records gave 196.7 ± 45.8. Each record is grouped as the test groups it, under the locked plan's grouping for its source (MPEA and the pilot's records by paper, Texas A&M by the whole dataset); a record with no group under it (a paper-grouped record without a DOI, which the test leaves out) is its own group in the comparison. For spall the comparison is stored with the result and not shown.",
+        "from": "2026-11-29",
+        "to": "2026-11-29",
+        "note": "Before the review of the merge 1 packet, point 6: the screen did not name the rules switched off and kept, did not show the groups beside both estimates, and did not say that the locked plan is the only basis for the verdict."
       }
     ],
     "notes": [],
@@ -15697,7 +15703,8 @@
       "tests/test_project_result.py::test_the_comparison_without_the_plan_counts_and_fits_what_the_rules_say",
       "tests/test_project_result.py::test_the_comparison_groups_each_record_as_the_test_does_texas_am_as_one_dataset",
       "tests/test_a1_profiles.py::test_the_descriptive_fit_is_the_same_fit_and_gives_no_verdict",
-      "tests/test_a1_profiles.py::test_the_descriptive_fit_states_why_there_is_no_uncertainty"
+      "tests/test_a1_profiles.py::test_the_descriptive_fit_states_why_there_is_no_uncertainty",
+      "tests/test_web_open_pages.py::test_the_comparison_names_what_is_switched_off_and_kept_with_counts_beside_both_and_the_basis_of_the_verdict"
     ]
   },
   {
@@ -15753,14 +15760,14 @@
     "key": "example_number_tolerance",
     "name": "When a re-run or a loaded example equals the stored numbers",
     "state": "in_force",
-    "statement": "'Re-run the test' says the re-run equals the stored result when every number agrees within a relative 1e-9; the example loader refuses a grain-size bundle whose run's stored numbers differ from the bundle's expected ones by more than the same relative 1e-9. Both compare numbers the same code computed; the tolerance only absorbs floating-point rounding.",
+    "statement": "'Re-run the test' says the re-run equals the stored result when every compared value agrees: numbers within a relative 1e-9 (absolute 1e-9 below 1), so counts agree only when they are the same whole number; two missing values agree and a value missing on one side differs; a number that is not finite (NaN or infinite) agrees with nothing, itself included. For grain size every stored analysis of the run (pooled, per source, sensitivity) is compared on records, alloys, groups, residual degrees of freedom, slope, standard error and p-value, and the number of analyses must match; the dataset fingerprint is the run's stored freeze, not recomputed. For spall the primary set's eligible records, papers, materials, slope, standard error and p-value are compared, and the dataset fingerprint is recomputed from the stored records and must be equal. The example loader refuses a grain-size bundle whose run's stored numbers differ from the bundle's expected ones by more than the same relative 1e-9, or are not finite. Both compare numbers the same code computed; the tolerance only absorbs floating-point rounding.",
     "value": {
       "text": "relative 1e-9",
       "unit": null
     },
     "category": "statistical",
     "affects": "Whether a re-run is reported as matching, and whether an example loads.",
-    "reason": "Owner, 2026-11-29: re-run option 2 (the same statistics function on the stored records, every stored analysis equal).",
+    "reason": "Owner, 2026-11-29: re-run option 2 (the same statistics function on the stored records, every stored analysis equal). The review of the merge 1 packet (owner, 2026-11-29): non-finite values never agree.",
     "evidence": [
       "docs/sprint2/stage_b_merge1_plan.md"
     ],
@@ -15788,12 +15795,21 @@
       ],
       "note": null
     },
-    "history": [],
+    "history": [
+      {
+        "value": "'Re-run the test' says the re-run equals the stored result when every number agrees within a relative 1e-9; the example loader refuses a grain-size bundle whose run's stored numbers differ from the bundle's expected ones by more than the same relative 1e-9. Both compare numbers the same code computed; the tolerance only absorbs floating-point rounding.",
+        "from": "2026-11-29",
+        "to": "2026-11-29",
+        "note": "Before the review of the merge 1 packet, point 6: a number that is not finite could pass (an infinite stored value agreed with any finite re-run; a NaN in a run's numbers passed the loader's check)."
+      }
+    ],
     "notes": [],
     "tests": [
       "tests/test_project_result.py::test_the_grain_size_re_run_reproduces_every_stored_analysis_of_the_run",
       "tests/test_project_result.py::test_a_grain_size_re_run_that_reads_a_value_differently_is_caught",
-      "tests/test_project_result.py::test_a_re_run_that_differs_says_what_differs"
+      "tests/test_project_result.py::test_a_re_run_that_differs_says_what_differs",
+      "tests/test_project_result.py::test_the_re_run_tolerance_and_missing_and_non_finite_values",
+      "tests/test_example_load_safety.py::test_a_run_number_that_is_not_finite_is_refused_not_passed"
     ]
   },
   {
