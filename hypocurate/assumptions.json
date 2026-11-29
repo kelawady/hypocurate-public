@@ -16137,5 +16137,57 @@
       "tests/test_migrations_step0011.py::test_a_stored_file_is_one_per_name_named_from_the_list_and_its_hash_is_of_its_bytes",
       "tests/test_example_bundle.py::test_the_stored_records_csv_equals_a_fresh_build_and_a_change_is_found"
     ]
+  },
+  {
+    "key": "open_records_csv_contents",
+    "name": "What the two open records CSVs publish",
+    "state": "in_force",
+    "statement": "The owner approved the contents of both open records CSVs for publication. The spall CSV has 29 columns: paper, DOI, shot, possible duplicate, then for each of spall strength, strain rate, initial temperature, material and experiment type its value, unit, tags, labels and source; it holds the version's own records only. The grain-size CSV is its run's records CSV, 86 columns (record, source, item, alloy, kind of data, paper reference and DOI, source document, value and link provenance, extraction method, compilation match, each harmonised field with its unit, status and citation, values as reported, used in the test, eligible, rule, flags, sensitivity sets), with the run's own records only. It is published as it is, including the reviewer's attribution 'accepted by K. El-Awady (AI-assisted review: ChatGPT; adjudication: Claude)' in five rows (the pilot's extracted records).",
+    "value": {
+      "text": "spall 29 columns; grain size 86 columns, as they are",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "What anyone can download from the two published examples.",
+    "reason": "Owner, 2026-11-29: finding 3 of the second-model review of stop 3; both column lists approved, and the grain-size CSV published as it is (option A).",
+    "evidence": [
+      "docs/reviews/stage_b_step9_open_pages.md (version 4, section 9)"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-29"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.projects.steps:CSV_FIELDS",
+          "equals": [
+            "spall_strength",
+            "strain_rate",
+            "initial_temperature",
+            "material",
+            "experiment_type"
+          ]
+        },
+        {
+          "ref": "python:hypocurate.pipeline.workbook:records_csv"
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_project_steps.py::test_the_spall_csv_has_one_row_per_record_and_neutralises_formulas",
+      "tests/test_web_open_pages.py::test_the_grain_size_csv_is_the_stored_file_equal_to_a_fresh_build_and_is_not_rebuilt",
+      "tests/test_web_open_pages.py::test_no_private_value_reaches_an_open_page_link_header_or_export"
+    ]
   }
 ]
