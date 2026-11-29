@@ -281,8 +281,15 @@ Still owed:
      total would then cover.
    - **Set:** the owner sets the live value in Render before anything goes live, and decides whether to raise the
      total.
-5. **The caps and the register** (asked 2026-11-29): how Render-set values sit with rule 11's history (section 7).
-6. **The PDF check changes** (section 5), when they are made.
+5. **The caps and the register. Decided (owner, 2026-11-29): option B.**
+   - **The register:** one entry holds the three starting values ($3 per paper, 3 per visit, $15 total) and says the
+     live values are set in the Render dashboard.
+   - **The site's own history:** at each start-up the site compares the three live values with the last ones it
+     recorded and stores any change with its date. The table for this is added to migration 0011, and the /assumptions
+     entry shows that history. About 3 hours, in merge 2.
+   - **`render.yaml`:** the three settings stay out of it. The code uses its defaults until the owner sets them in the
+     dashboard.
+6. **The PDF check changes** (section 5) (asked 2026-11-29).
 7. **Migration 0011** (section 6), when it is written.
 
 ## 5. The 30 spall PDFs: storage, and what blocks them today
@@ -318,6 +325,7 @@ The JHU reference table stays out.
 - **Changed tables:**
   - `document`: new allowed values for an uploaded paper and an example paper.
   - `model_call`: a link to its reading, so each request's cost counts against its paper.
+- **cap_value_seen** (decision 5): each live cap value with the date the site first saw it.
 
 **No migration 0012:**
 - The caps are Render settings, so there is no settings table.
