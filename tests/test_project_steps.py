@@ -98,3 +98,10 @@ def test_the_export_step_links_the_csv(own):
     page = signed_in(engine, url).get("/projects/spall-test/export").text
     assert 'href="/projects/spall-test/export/records.csv"' in page
     assert "Take the records away as a file." in plain(page)
+
+
+def test_help_links_the_projects_and_the_pages_that_left_the_menu(own):
+    engine, url = own
+    page = signed_in(engine, url).get("/help").text
+    for href in ("/projects", "/queries", "/runs", "/review", "/sources", "/agents", "/pilot/h2"):
+        assert f'href="{href}"' in page, href
