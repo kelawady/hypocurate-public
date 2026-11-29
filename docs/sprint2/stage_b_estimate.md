@@ -263,8 +263,18 @@ Still owed:
      - An uploaded paper's Records screen shows one fixed line, chosen by code because the project is an upload: this
        reader does not check whether a strain rate is tensile, compressive or a model rate, and does not check that a
        figure point belongs to the right panel or inset.
-3. **Keeping uploads** (asked 2026-11-29): who sees them and for how long (section 3's proposal).
-4. **The per-paper limit:** $2, or $3 until the first rehearsal reads measure a fresh read (section 7).
+3. **Keeping uploads. Decided (owner, 2026-11-29): option C, kept until deleted.**
+   - **No clean-up:** no automatic deletion and no clean-up job.
+   - **Who sees them:** anyone signed in sees every uploaded paper and its records.
+   - **Deleting:** a signed-in visitor can delete an uploaded paper from its project page. It asks once for
+     confirmation, removes the PDF and its records, and leaves a stub saying when it was removed. The model calls
+     stay in the spending records.
+   - **Limits:** the file size limit is the `document` table's existing 50 MB. There is no rights checkbox.
+   - **Disk:** the Papers screen shows how much space uploads use against the live database's 1 GB disk, as
+     information only.
+   - This replaces section 3's proposal. It saves the clean-up job (about 2 hours) and adds the delete action and
+     the space line (about 2 hours).
+4. **The per-paper limit** (asked 2026-11-29): $2, or $3 until the first rehearsal reads measure a fresh read (section 7).
 5. **The caps and the register:** how Render-set values sit with rule 11's history (section 7).
 6. **The PDF check changes** (section 5), when they are made.
 7. **Migration 0011** (section 6), when it is written.
