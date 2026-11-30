@@ -46,9 +46,11 @@ HELD_OUT = {1, 2, 4, 5, 6, 8, 9, 14, 19, 20, 21, 23, 24, 26, 29, 30}
 V2_FROZEN = "d0bbac372ec54ca8130d88636c4b5cdb561fbd3c7d4147b22bcb40cd669274e1"
 SPALL_PROFILE = "spall_strength_v2_1"
 GRAIN_PROFILE = "grain_size_strengthening"
-# Run 11 (live): the dataset freeze fingerprint of the run-11-shaped rerun of the A1 proofs (77 records); live run 12
-# was checked by the owner to have run 11's freeze fingerprint (docs/reviews/midway_publish.md).
-RUN11_FREEZE = "7831493794c5cc996eb1fedc7844422fa2a7624252b655599a86cfc793a23ece"
+# Run 11 (live): its dataset freeze fingerprint, read from the live database by the owner (2026-11-30, read only; runs
+# 11 and 12 both completed with it, 77 records). A freeze is particular to its database: the plan it covers holds the
+# question's hypothesis version id, so a run rebuilt elsewhere has another (run 16 of the scratch databases: 7831…).
+# Rehearsals on a scratch database name their own run's freeze with --grain-run-freeze.
+RUN11_FREEZE = "e872ac75edb3dc010214775bd34fb69d4ce1aa66ac4a78f009f81b9b9134ee8f"
 RUN11_EXPECTED = {"estimate": 419.73474127880974, "std_error": 62.309086460668425, "n_records": 77}
 
 
@@ -136,7 +138,7 @@ def spall_example():
             "result": {"dataset_sha256": primary["freeze_fingerprint"], "numbers": numbers}}
 
 
-def grain_example(engine):
+def grain_example(engine, run_freeze: str = RUN11_FREEZE):
     prof = P.load(GRAIN_PROFILE)
     with engine.connect() as c:
         docs = c.execute(text(
@@ -154,20 +156,33 @@ def grain_example(engine):
     return {"slug": "grain-size-fcc-run-11", "version": 1, "replace_reason": None,
             "title": "Grain size and yield strength in FCC high-entropy alloys",
             "claim": "Yield strength rises as grain size falls.", "profile": GRAIN_PROFILE,
-            "profile_sha256": P.fingerprint(prof), "test": {"run_freeze_fingerprint": RUN11_FREEZE},
+            "profile_sha256": P.fingerprint(prof), "test": {"run_freeze_fingerprint": run_freeze},
             "plan_after_data": False, "papers": papers, "result": {"expected": RUN11_EXPECTED}}
 
 
-def main():
+def freeze_argument(value: str) -> str:
+    if not re.fullmatch(r"[0-9a-f]{64}", value):
+        raise argparse.ArgumentTypeError("a dataset freeze fingerprint is 64 lowercase hexadecimal characters")
+    return value
+
+
+def arguments(argv=None) -> argparse.Namespace:
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--version-of", action="append", default=[],
                     help='SLUG=N:"reason": build that example as version N, replacing N-1, with the reason')
-    a = ap.parse_args()
+    ap.add_argument("--grain-run-freeze", type=freeze_argument, default=RUN11_FREEZE,
+                    help="the dataset freeze the grain-size example names (default: the live run 11's); for "
+                         "rehearsals on a scratch database only")
+    return ap.parse_args(argv)
+
+
+def main():
+    a = arguments()
     engine = make_engine(os.environ["DATABASE_URL"])
     with engine.connect() as c:
         schema = c.execute(text("SELECT version_num FROM alembic_version")).scalar()
-    examples = [grain_example(engine), spall_example()]
+    examples = [grain_example(engine, a.grain_run_freeze), spall_example()]
     for spec in a.version_of:
         m = re.match(r"^([a-z0-9-]+)=(\d+):(.+)$", spec)
         if not m:
@@ -180,6 +195,9 @@ def main():
     print(B.sha256(content))
     print(f"  its contents (manifest) {B.manifest_sha256(content)}")
     print("\n".join(B.contents_lines(examples)))     # the load prints the same lines before it asks to confirm
+    if a.grain_run_freeze != RUN11_FREEZE:
+        print(f"  NOT FOR THE LIVE DATABASE: the grain-size example names the freeze {a.grain_run_freeze}, "
+              f"not the live run 11's ({RUN11_FREEZE[:12]}…)")
 
 
 if __name__ == "__main__":
