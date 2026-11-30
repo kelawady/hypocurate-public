@@ -1,6 +1,7 @@
 # Stage B, merge 2: the plan (for the owner's approval)
 
-Version 2026-11-30 v1. Branch `stage-b-merge2-plan`, from main `2ada0e7`. **A plan only: no code, no migration
+Version 2026-11-30 v1.1: approved by the owner (2026-11-30), with live step L7 reworded (no wording about rights anywhere
+in this merge) and Paper 13's stored cost sourced. Branch `stage-b-merge2-plan`, from main `2ada0e7`. **A plan only: no code, no migration
 written, no model call, nothing pushed. No build work starts until the owner approves this plan.**
 
 **What merge 2 delivers.** These were decided earlier (`stage_b_estimate.md`, section 4, and the owner's message of
@@ -16,7 +17,7 @@ written, no model call, nothing pushed. No build work starts until the owner app
      read-only with their sources, and exports a CSV.
    - **Keeping:** an upload is kept until someone deletes it. Any signed-in visitor can see it and delete it, with one
      confirmation; a stub is left in its place.
-   - **Limits:** the existing 50 MB size limit, and no rights checkbox.
+   - **Limits:** the existing 50 MB size limit; nothing to tick before uploading.
    - **Disk:** the Papers screen shows how much disk uploads use, as information only.
    - **The Records screen:** an upload's Records screen carries a fixed line about what the reader does not check.
 4. **Three caps:**
@@ -61,8 +62,8 @@ What I found while planning, and what each finding changes. File references are 
      From the ledger I estimate about $2.7 to $3.0 for a fresh read of it, about 14 to 15 minutes of model time.
      Paper 29, with 22 plots and 2 traces, cost $1.73 on the held-out read and would cost about $2.0 to $2.3 fresh
      (UNVERIFIED; the rehearsal in section 7 measures both).
-   - **On the $3.01 for Paper 13:** I could not find that figure, or the phrase "trace readings reused", in `docs/`.
-     The docs say "Stage A's saved trace readings reused". My estimate above agrees roughly with $3.01.
+   - **Paper 13's stored cost, $3.01,** is the cost shown on the spall example's Reading screen (owner, 2026-11-30).
+     My estimate for a fresh read agrees roughly with it.
 3. **The reader records its calls in its own ledger, not in `model_call`.**
    - **How it works today:** `reader/client.py` uses the `anthropic` SDK and the Stage A ledger
      (`~/hc-work/spall/ledger.jsonl`). The ledger reserves each request's largest possible cost first, against
@@ -116,7 +117,7 @@ Hours are working hours. The waiting is counted separately in the next table.
 | 8 | The image (section 6): pymupdf, Pillow and the `anthropic` SDK; the helper interpreter; the change to `test_skeleton.py`; a practice reading inside the image limited to 2 GB and 1 CPU | 5 | **Stop 5**: the test change, the image's digest, and its memory and time |
 | 9 | **The cost-measuring rehearsal** (section 7): paid fresh reads on a scratch database, inside the image limited as on Render | 5 | **Stop 6** and **Preview 2**: a real re-read to watch; the report of highest and typical costs and what $15 covers |
 | 10 | The light upload: the upload card, the upload project, its Reading and Records, the fixed line, the CSV, delete with its stub, the disk line | 12 | The upload, end to end, in the preview |
-| 11 | The caps on screen: the buttons turned off with the reason, what is left, the caps' history | 4 | The Papers screen as in the image (without the rights checkbox) |
+| 11 | The caps on screen: the buttons turned off with the reason, what is left, the caps' history | 4 | The Papers screen as in the image, with no checkbox on the upload card |
 | 12 | Stage B items 4 and 28 (section 8); README and Help wording; today's web tests updated; the register entries | 8 | The suite green |
 | 13 | The rehearsal: a scratch database built like the live one, the merge's upgrade, every screen and the caps checked; one paid re-read and one paid upload in it | 6 | **Stop 7**: the rehearsal record |
 | 14 | The whole suite, the review packet, the second-model review of the whole merge | 8 | **Stop 8**: the packet |
@@ -466,7 +467,7 @@ of the 30 papers is always a re-read on the spall example; a paper is uploaded o
 | # | What | Paper | Database | Purpose | Estimate |
 |---|---|---|---|---|---|
 | 1 | Fresh re-read | Paper 8 | scratch `hc_m2_rehearsal` | The first paid read: the cheapest paper (held-out $0.44 with traces reused); proves the path end to end; Preview 2 | $0.70 |
-| 2 | Fresh re-read | Paper 13 | same | The highest cost expected (14 trace figures; stored $3.01 with trace readings reused, as the owner gives it); the per-paper limit raised to $6 for this line only, so its full cost is measured | $3.00 |
+| 2 | Fresh re-read | Paper 13 | same | The highest cost expected (14 trace figures; stored cost $3.01, as the spall example's Reading screen shows it); the per-paper limit raised to $6 for this line only, so its full cost is measured | $3.00 |
 | 3 | Fresh re-read | Paper 29 | same | The most figures (22 plots, 2 traces) | $2.30 |
 | 4 | Fresh re-read | Paper 24 | same | A long text reading (228 seconds), and the unconverted km/s value (item 23) shown as stored | $1.60 |
 | 5 | Fresh re-read | Paper 1 | same | A typical paper | $1.60 |
@@ -561,7 +562,7 @@ Each step names what to look at, and what to do if it is not so. Nothing here is
   - Note the time it took: Render's own time.
   - **If the reading fails:** its reason is on the Reading screen (item 4). Nothing else is changed.
 - **L7: one live upload (budget line 13).**
-  1. Upload a PDF you have the right to use.
+  1. Upload a PDF of your choice.
   2. Watch it read, open its Records and export the CSV.
   3. Delete it with its one confirmation.
   4. Check that the stub remains and that the spending still shows the calls.
