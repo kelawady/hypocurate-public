@@ -107,3 +107,10 @@ Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
     pre-deploy migrates before the new code serves. It is the same case as packet section 7.2 (a downgrade first leaves
     Home answering 500 until main is deployed). The CI smoke step that runs on a database never migrated now checks
     `/queries` instead of `/` (`aa1184c`, owner-approved).
+
+## Stage B list (owner, 2026-11-30, with the merge 2 plan)
+
+29. **Revisit the reader fixes after merge 2 (items 16, 21, 22, 23, 24, 25, 26),** as the next merge or a reader
+    version 3 with its own freeze and held-out check. Items 19 and 20 are already inside version 2: two readings
+    combined (19), and version 2's own number parser (20). Merge 2 runs version 2 exactly as frozen (owner's decision
+    B, 2026-11-30).
