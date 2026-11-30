@@ -1,5 +1,9 @@
 # Review packet: Stage B, merge 1 (the example projects) to main
 
+Version 5, 2026-11-30, after the live load. Pull request #2 merged (merge commit `de1de5a`); the owner ran section 6
+in full and the load succeeded. Section 14 records it with the values the owner read. Section 5.2's made-up host is
+written in a neutral form (section 14). Nothing else changed.
+
 Version 4, 2026-11-30, after the merge (pull request #1, merge commit `7bea50a`). The live load stopped at section 6
 step 2: the bundle named a dataset freeze that is not the live run 11's. Section 13 records what went wrong, how it
 was caught and the fix (pull request #2, branch `stage-b-run11-freeze`); section 6 steps 2, 5 and 9 carry the new
@@ -204,9 +208,9 @@ on commit `2b550d9`. Between `2b550d9` and the packet commit: documents only.
 Every command is bound to the scratch database with `--expect-host`, `--expect-port` and `--expect-database`, and the
 load with `--expect-run 16` (the scratch database's run). **Result: 21 checks, all passed** (record `~/hc-work/stage-b/rehearsal3/rehearsal_record.json`, database
 `hc_rehearsal3`, commit `2b550d9cf1bb…`). The 19 checks of version 2, and two new ones:
-- **another database refused:** given `--expect-host db-another.example.com`, the load answered
-  `refused, nothing read or written: the database is not the expected one: host is localhost, expected
-  db-another.example.com`, and wrote nothing (0 projects);
+- **another database refused:** given `--expect-host` naming another host (a made-up one, written here as
+  `db-another.example.com`), the load answered `refused, nothing read or written: the database is not the expected
+  one: host is localhost, expected db-another.example.com`, and wrote nothing (0 projects);
 - **another run refused:** given `--expect-run 11` on a database whose matching run is 16, the load answered
   `refused, nothing written: grain-size-fcc-run-11 would be loaded against run 16, expected run 11`, before the
   confirmation.
@@ -679,6 +683,42 @@ new ones:
 **The rollback:** pull request #2 changes files that merge 1 created, so the rollback `436b936` no longer applies on
 top of it. After the merge of pull request #2 I make it again on the new main with the same script and repeat its
 proofs (section 7.3), before the owner starts the live load.
+
+## 14. The live load (version 5)
+
+The owner ran section 6 on 2026-11-30, on main `de1de5a` (pull request #2's merge commit). Every step passed; the
+values below are as the owner read them.
+
+- **Steps 1 to 5:** `HEAD` `de1de5a86bcb5598d3a10be8fdf065f7ce99b08a`; the live run 11's dataset freeze `e872ac75…`;
+  both services live at `de1de5a`; point-in-time recovery available (3 days); the bundle
+  `cfb5c00212be0ebc3fb7d1b5eaca31062c1617e49d48fb758958597d54bff5be` with manifest `6c902591…` and no `NOT FOR THE
+  LIVE DATABASE` line. (The bundle's own hash differs from build to build; the manifest is the fixed value.)
+- **Step 8:** `status` printed `[]` before the load.
+- **Step 9:** confirmed and loaded. The load took about 15 to 20 minutes over the network.
+  - grain size: version 1, project 1, run 11; `records.csv` 2,364,929 bytes, SHA-256 `ec5bde9f…`;
+  - spall strength: version 1, project 2; 30 papers, 30 readings, 841 records, 16,489 values; dataset `7fd7bdd5…`;
+    `records.csv` 330,878 bytes, SHA-256 `106a3853…`.
+- **Step 10:** `status` shows both examples at version 1 from this bundle; `check-files` reports `"equal": true` for
+  both, built by `de1de5a`.
+- **Step 11:** signed out, Home, both Results pages and both CSV files are right. Signed in, one re-run each: grain
+  size matched all 12 stored analyses; spall strength matched (178 records).
+- **Step 12:** the Codespace's access rule is removed from Render; the two earlier rules are unchanged.
+
+**The rollback, made again on the new main** (section 7.3) before the load, and not used: commit `e33455f` on the local
+branch `rollback-merge1-de1de5a`, unpushed. Because pull request #2 changed files that merge 1 created, it reverts pull
+request #2 and then merge 1, keeping the same six files (`~/hc-work/stage-b/make_rollback2.sh`). Its tree is the
+intended tree (main before merge 1, `9a27acf`, plus the six kept files) and the same tree as the earlier rollback
+`436b936`. The whole suite: 3090 passed. Image `hypocurate:rollback-e33455f`,
+`sha256:a363e7e9920db3eb0f242bea505802c94e443e8de1e92a39a7eb4c6841e53097`. The loaded-database check on a copy of the
+rehearsal database: pre-deploy at `0011`, every project address 303 signed out and 404 signed in, no project content
+anywhere, the worker running. It still reverts the workflow's smoke checks too; if it is ever used, that part needs the
+owner's review (rule 9).
+
+**The public copy.** Its scan flagged the made-up host in section 5.2 and in one test
+(`tests/test_example_load_safety.py`): written in the shape of a Render database host, though not the live database's.
+Both now read `db-another.example.com` and `db-other.example.com`; the test still refuses a host that is not the
+expected one. Because the scan reads every version in the history, `scripts/publish/replacements.txt` gains the two
+old strings as literal lines, so the public copy's older versions are rewritten too (owner, 2026-11-30).
 
 ## Appendix A. Migration 0011's checks, as the database reports them
 
