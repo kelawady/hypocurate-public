@@ -110,7 +110,9 @@ def _scanned_files(root):
     for path in sorted((REPO_ROOT / root).rglob("*")):
         rel = path.relative_to(REPO_ROOT).as_posix()
         if path.is_file() and rel not in FROZEN_SOURCE_FILES and "__pycache__" not in path.parts:
-            yield rel, path.read_text(encoding="utf-8").lower()
+            # Stage B merge 1: data/papers/ holds PDFs, which are not UTF-8; every byte is still scanned (an undecodable
+            # byte becomes U+FFFD, so no text is skipped).
+            yield rel, path.read_bytes().decode("utf-8", errors="replace").lower()
 
 
 def test_no_expected_outcomes_under_data():

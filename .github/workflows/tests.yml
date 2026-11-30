@@ -70,7 +70,8 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8001/health && break; sleep 2; done
           echo
           curl -fsS http://127.0.0.1:8001/health | grep -q '"database":"ok"'
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8001/)" = 303
+          # Home is open (Stage B); a page that still needs sign-in sends a signed-out visitor to it.
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8001/queries)" = 303
           docker rm -f default-web
 
       - name: Start web, worker and database with Compose; check /health
@@ -79,7 +80,9 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/health && break; sleep 2; done
           echo
           curl -fsS http://127.0.0.1:8000/health | grep -q '"database":"ok"'
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/)" = 303
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/queries)" = 303
+          # The database is migrated here, so the open Home answers a signed-out visitor.
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/)" = 200
           docker compose ps worker --format '{{.State}}' | grep -q running
 
       - name: Logs

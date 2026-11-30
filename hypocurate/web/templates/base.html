@@ -7,39 +7,33 @@
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/info.js" defer></script>
   <script src="/static/poll.js" defer></script>
+  <script src="/static/rerun.js" defer></script>
 </head>
 <body{% if signed_in_as is defined %} class="app"{% endif %}>
 {% if signed_in_as is defined %}
+  {# Stage B merge 1 (owner, 2026-11-29): the menu is Projects, then Assumptions and Help. The earlier pages (queries,
+     review, runs, agents, sources) keep their addresses and are reached from a project's steps. #}
   <nav class="menu" aria-label="Main">
-    <div class="brand">HypoCurate</div>
+    <a class="brand" href="/">HypoCurate</a>
     <ul>
-      <li><a href="/"{% if active == "home" %} aria-current="page"{% endif %}>Home</a></li>
-      <li><a href="/queries"{% if active == "queries" %} aria-current="page"{% endif %}>Queries</a></li>
-      <li><a href="/queries/new"{% if active == "new" %} aria-current="page"{% endif %}>New query</a></li>
-      <li><a href="/review"{% if active == "review" %} aria-current="page"{% endif %}>Review and dispatch</a></li>
-      <li><a href="/runs"{% if active == "runs" %} aria-current="page"{% endif %}>Runs</a></li>
-      <li><a href="/agents"{% if active == "agents" %} aria-current="page"{% endif %}>Agents</a></li>
-      <li><a href="/sources"{% if active == "sources" %} aria-current="page"{% endif %}>Data sources</a></li>
-      <li><a href="/help"{% if active == "help" %} aria-current="page"{% endif %}>Help</a></li>
-      <li><a href="/assumptions"{% if active == "assumptions" %} aria-current="page"{% endif %}>Assumptions</a></li>
+      <li><a href="/projects"{% if active in ("projects", "home") %} aria-current="page"{% endif %}>Projects</a></li>
     </ul>
-    {% if spending %}
-    <section class="spending" aria-label="Spending">
-      <h2>Spending {{ info("spending") }}</h2>
-      <dl>
-        <dt>Per-run cap</dt><dd>{{ spending.per_run_cap }}</dd>
-        <dt>Monthly cap</dt><dd>{{ spending.monthly_cap }}</dd>
-        <dt>Counted this month</dt><dd>{{ spending.month_counted }}</dd>
-        <dt>Tokens this month</dt><dd>{{ spending.month_tokens }}</dd>
-      </dl>
-    </section>
-    {% endif %}
-    <div class="who">Signed in: <strong>{{ signed_in_as or "no name (sign in again)" }}</strong>
+    <ul class="menu-right">
+      <li><a href="/assumptions"{% if active == "assumptions" %} aria-current="page"{% endif %}>Assumptions</a></li>
+      <li><a href="/help"{% if active == "help" %} aria-current="page"{% endif %}>Help</a></li>
+    </ul>
+    {% if signed_in %}<div class="who">Signed in: <strong>{{ signed_in_as or "no name (sign in again)" }}</strong>
       <form method="post" action="/logout" class="logout"><button type="submit" class="link">Sign out</button></form></div>
+    {% else %}<div class="who">Reading without signing in <a href="/login">Sign in</a></div>{% endif %}
   </nav>
 {% else %}
   <header><span class="brand">HypoCurate</span></header>
 {% endif %}
+  {% block project_head %}{% endblock %}
   <main{% block main_attrs %}{% endblock %}>{% block content %}{% endblock %}</main>
+{% if signed_in_as is defined and spending %}
+  <footer class="spending-line" aria-label="Spending">Model spending this month: {{ spending.month_counted_cents }} of the
+    {{ spending.monthly_cap_short }} monthly cap {{ info("spending") }}</footer>
+{% endif %}
 </body>
 </html>

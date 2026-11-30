@@ -7,10 +7,22 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 
 from hypocurate.config import load_settings
 from hypocurate.db.engine import database_reachable, make_engine
+
+
+DATABASE_PROMPT = "Database address (hidden; it is not shown, stored or kept in the history): "
+
+
+def ask_database_address() -> str:
+    """Owner, 2026-11-29: the live load and its check ask for the database address at a hidden prompt when DATABASE_URL
+    is not set for them, so the address (which holds the password) is never in a command, a file or the history. It is
+    passed to this command's settings only, not put in the environment."""
+    import getpass
+    return getpass.getpass(DATABASE_PROMPT).strip()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -80,13 +92,25 @@ def main(argv: list[str] | None = None) -> int:
     add_documents(sub)
     from hypocurate.scoring.cli import add_parser as add_scoring  # Sprint 2 pilot (R7)
     add_scoring(sub)
+    from hypocurate.projects.cli import add_parser as add_examples  # Stage B merge 1 (step 3)
+    add_examples(sub)
     args = parser.parse_args(argv)
 
-    settings = load_settings(web=False)
+    environ = None
+    if args.command == "examples" and not os.environ.get("DATABASE_URL"):
+        environ = {**os.environ, "DATABASE_URL": ask_database_address()}
+    settings = load_settings(web=False, environ=environ)
     if args.command == "version":
         print(settings.version)
         return 0
     engine = make_engine(settings.database_url)
+    try:
+        return _command(args, engine)
+    finally:
+        engine.dispose()       # Stage B item 27: no pooled connection outlives the command
+
+
+def _command(args, engine) -> int:
     if args.command == "check-db":
         reachable = database_reachable(engine)
         print("database reachable" if reachable else "database NOT reachable")
@@ -108,6 +132,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "scoring":
         from hypocurate.scoring.cli import command as scoring_command
         return scoring_command(args, engine)
+    if args.command == "examples":
+        from hypocurate.projects.cli import command as examples_command
+        return examples_command(args, engine)
     if args.command == "documents":
         from hypocurate.documents.cli import command as documents_command
         return documents_command(args, engine)

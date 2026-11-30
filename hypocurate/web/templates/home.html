@@ -1,7 +1,27 @@
 {% extends "base.html" %}
 {% set active = "home" %}
+{% block main_attrs %} class="wide"{% endblock %}
 {% block content %}
-<h1>Signed in</h1>
-<p><a href="/queries">Queries</a> lists every hypothesis and its runs; <a href="/runs">Runs</a> lists every dispatched run, and a run waiting at the rules lock is confirmed or cancelled from its page. <a href="/help">Help</a> explains the terms.</p>
-<p><a href="/runs">Runs</a> · <a href="/assumptions">Assumptions</a> · <a href="/health">Health</a></p>
+<h1 class="hero">Turn papers into a dataset you can test</h1>
+<p class="lead">Read papers, check every value against its source, then test a claim under rules fixed first.</p>
+<h2>Example projects (both finished; either can be re-run)</h2>
+{% if not examples %}
+<p class="card">The examples are being loaded.</p>
+{% endif %}
+{% for x in examples %}
+<article class="card example">
+  <div class="card-top">
+    <div>
+      <h3><a href="/projects/{{ x.p.slug }}">{{ x.p.title }}</a></h3>
+      <p class="muted">Claim: {{ x.p.claim }} Sources: {{ x.sources }}.</p>
+    </div>
+    {% if x.p.result.label %}<p class="result-label {{ 'yes' if x.p.result.label == 'Supported' else 'no' }}">Result: claim {{ x.p.result.label|lower }}</p>{% endif %}
+  </div>
+  <div class="card-bottom">
+    {% with p = x.p, current = None, latest_version = x.p.version %}{% include "_stepbar.html" %}{% endwith %}
+    <span class="actions"><a class="button secondary" href="/projects/{{ x.p.slug }}/result">Re-run</a>
+      <a href="/projects/{{ x.p.slug }}">Open project</a></span>
+  </div>
+</article>
+{% endfor %}
 {% endblock %}

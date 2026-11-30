@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+{% set active = "projects" %}
+{% block title %}{{ p.title }}: {{ step_name }} · HypoCurate{% endblock %}
+{% block project_head %}
+<div class="project-head">
+  <p class="project-title">{{ p.title }}{% if p.versions|length > 1 %} <span class="muted small">version {{ p.version }}</span>{% endif %}</p>
+  {% with current = step %}{% include "_stepbar.html" %}{% endwith %}
+</div>
+{% endblock %}
+{% block main_attrs %} class="wide"{% endblock %}
+{% block content %}
+{% if p.replaced_by %}
+<p class="notice">Replaced by version {{ p.replaced_by.version }} on {{ p.replaced_by.at.strftime('%-d %B %Y') }}: {{ p.replaced_by.reason }}
+  <a href="/projects/{{ p.slug }}/{{ step }}">See the current version</a>.</p>
+{% endif %}
+<h1 class="headline">{{ headline|units }}</h1>
+{% set r = p.run %}
+
+{% if step == "claim" %}
+  <section><h2>The claim</h2><p class="claim-text">{{ p.claim }}</p>
+  <h3>The question as tested</h3><p>{{ (r.question_as_tested.text if r.question_as_tested is mapping else r.question_as_tested) if r else plan.rows[0].setting }}</p>
+  <p class="muted">{% if r %}Property: yield strength against grain size, in FCC high-entropy alloys.{% else %}Property: spall
+    strength against strain rate, in metals and alloys.{% endif %} The test asks whether the slope k is above zero.</p>
+  <details><summary>Where this claim comes from</summary>
+    {% if r %}<p>It was entered as a query on the site: {% if signed_in %}<a href="/queries/{{ r.query }}">query {{ r.query }}</a>{% else %}query {{ r.query }}{% endif %}, tested in
+      {% if signed_in %}<a href="/runs/{{ r.run }}">run {{ r.run }}</a>{% else %}run {{ r.run }} (<a href="/login">sign in</a> to open the query and run pages){% endif %}. As the query was written: {{ r.claim }}</p>
+    {% else %}<p>It is the claim of the spall study's plan ({{ p.plan_key }}), with the reader's profile {{ p.profile }}.</p>{% endif %}
+  </details></section>
+
+{% elif step == "plan" %}
+  <section><h2>The plan's rules</h2>
+  {% if not r and p.plan_after_data %}<p class="caution">{{ plan.after_data_words }}</p>
+    {% if plan.written_after %}<details><summary>How the plan came to be written</summary><p>{{ plan.written_after }}</p></details>{% endif %}{% endif %}
+  {% set rows = r.plan_rows if r else plan.rows %}
+  <table class="list plan-rules"><thead><tr><th>Part of the plan</th><th>Setting</th></tr></thead><tbody>
+    {% for row in rows %}<tr><td>{{ row.part }}</td><td>{{ row.setting|units }}</td></tr>{% endfor %}</tbody></table>
+  {% if not r %}<details><summary>The {{ plan.sets|length }} sensitivity sets</summary><table class="list"><tbody>
+    {% for s in plan.sets %}<tr><td>{{ s.name }}</td><td>{{ s.description }}</td></tr>{% endfor %}</tbody></table></details>
+  <details><summary>How values are chosen for each record</summary><dl class="rows">
+    {% for k, v in plan.record_rules.items() %}<dt>{{ k|replace("_", " ") }}</dt><dd>{{ v }}</dd>{% endfor %}</dl></details>{% endif %}
+  <details><summary>The locked plan's fingerprint</summary>
+    {% if r %}<p>Rules locked {{ r.checkpoints.rules_lock.at }}: <span class="mono">{{ r.checkpoints.rules_lock.fingerprint }}</span></p>
+    {% else %}<p>Plan {{ p.plan_key }}: <span class="mono">{{ p.plan_sha256 }}</span></p>{% endif %}</details>
+  </section>
+
+{% elif step in ("papers", "reading") %}
+  {% if r %}<p class="caution">They cannot be re-read here: grain size has no reader version 2 profile.</p>{% endif %}
+  <section><h2>{{ "Papers in this project" if step == "papers" else "Readings" }}</h2>
+  <table class="list papers"><thead><tr><th>Paper</th>{% if not r %}<th>Material</th>{% endif %}<th>Pages</th>
+    {% if step == "papers" %}<th>Values found</th><th>Status</th>{% else %}<th>Read</th><th>Cost</th>{% endif %}</tr></thead><tbody>
+  {% for x in p.papers %}<tr><td>{% if not r %}<strong>{{ x.label }}</strong><br>{% endif %}{% if x.title %}<span class="paper-title">{{ x.title }}</span>
+      <br><span class="muted small">{% if x.first_author %}First author {{ x.first_author }}{% endif %}{% if x.journal %}; {{ x.journal }}{% endif %}{% if x.year %}, {{ x.year }}{% endif %}{% if x.doi %}.
+      <a href="https://doi.org/{{ x.doi }}" rel="noopener noreferrer">doi:{{ x.doi }}</a>{% endif %}</span>{% else %}{{ x.label }}{% endif %}</td>
+    {% if not r %}<td>{{ x.material or "—" }}</td>{% endif %}<td>{{ x.pages or "—" }}</td>
+    {% if step == "papers" %}<td>{{ "{:,}".format(x.values_found) if x.read_at else "—" }}</td><td>{{ "Read" if x.read_at else ("Read by the pilot" if r else "Not read") }}</td>
+    {% else %}<td>{{ x.read_at.strftime('%-d %b %Y') if x.read_at else ("October 2026, by the pilot" if r else "—") }}</td><td>{{ "$%.2f"|format(x.cost_usd) if x.cost_usd is not none else "—" }}</td>{% endif %}</tr>{% endfor %}
+  </tbody></table>
+  <p class="muted small">Titles, authors, years and journals are from Crossref, found by each paper's DOI.
+    {% if step == "papers" %}Re-reading a paper and adding papers come in a later version of the site; here the papers are shown as they were read.{% endif %}</p></section>
+
+{% elif step == "records" %}
+  {% if rec.grain is defined %}
+  <section><h2>The {{ rec.grain|length }} records the test used, with their sources</h2>
+  <table class="list records"><thead><tr><th>Alloy</th><th>Grain size (µm)</th><th>Yield strength (MPa)</th><th>Test</th><th>Temp. (°C)</th><th>Source</th></tr></thead><tbody>
+  {% for x in rec.grain %}<tr><td>{{ x.alloy }}</td><td>{{ x.grain_size }}</td><td>{{ x.yield_strength }}</td><td>{{ x.test_type }}</td><td>{{ x.temperature or "—" }}</td>
+    <td>{% if x.source == "mpea" %}MPEA dataset{% else %}Paper read by the pilot's extractor{% endif %}{% if x.doi %}, <a href="https://doi.org/{{ x.doi }}">doi:{{ x.doi }}</a>{% endif %}
+      {% if x.provenance %}<details><summary>Where in the paper</summary><p class="small">{{ x.provenance }}</p><p class="muted small">{{ x.extraction }}</p></details>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  <p class="muted small">Values from the MPEA dataset are as the dataset gives them, cited to their papers; the pilot's extracted values carry their quote. The full list of every record, including those left out, is in the export.</p></section>
+  {% else %}
+  {% if p.counts %}<details class="small"><summary>What the counts include</summary><p>Of the
+    {{ "{:,}".format(p.counts.shown) }} records, {{ "{:,}".format(p.counts.in_tables) }} have a spall strength or a strain rate
+    and are in the papers' tables; the other {{ "{:,}".format(p.counts.shown - p.counts.in_tables) }} have neither and are
+    folded under each table. The reader stored
+    {{ "{:,}".format(p.counts["values"]) }} values in all: every reading of every field, including the {{ "{:,}".format(p.counts.not_used) }}
+    readings not used (alternates and other candidates) and the values of the {{ p.counts.hidden }} possible-duplicate records,
+    which are hidden here. "Need a look" counts the values shown that carry the ! tag.</p></details>{% endif %}
+  <p class="legend">No tag: printed in the paper. {% for k, w in rec.tag_words.items() %}<span class="tag tag-{{ 'review' if k == '!' else k|lower }}" aria-hidden="true">{{ k }}</span> {{ w|capitalize }}. {% endfor %}</p>
+  <div class="records-grid">
+    <nav class="paper-list" aria-label="Papers"><h2 class="small muted">Papers</h2><ul>
+    {% for x in rec.papers %}<li><a href="?paper={{ x.position }}"{% if x.position == rec.chosen %} aria-current="true"{% endif %}>{{ x.label }}</a>
+      <span class="muted small">{{ x.to_look }} to look at</span></li>{% endfor %}</ul></nav>
+    <section class="paper-table">{% set t = rec.table %}
+      <h2>{{ t.paper.label }}{% if t.paper.material %}: {{ t.paper.material }}{% endif %}, {{ t.records|length + t.empty|length }} records</h2>
+      {% if t.series %}<p class="series-line">Stated once for a group of shots: {% for s in t.series[:4] %}{{ s.field|lower }} {{ s.text }} {{ s.unit|units }} ({{ s.shots }} shots){% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+      {% if t.series[4:] or t.series_other %}<details class="small"><summary>Other values the paper states once for a series</summary><ul>
+        {% for s in t.series[4:] + t.series_other %}<li>{{ s.field }} {{ s.text }} {{ s.unit|units }} ({{ s.shots }} shot{{ "s" if s.shots != 1 }}){% if s.quote %}: <q>{{ s.quote }}</q>{% endif %}</li>{% endfor %}</ul></details>{% endif %}
+      <table class="list records"><thead><tr><th>Shot</th>{% for f, name in rec.fields %}<th>{{ name|units }}</th>{% endfor %}</tr></thead><tbody>
+      {% for r in t.records %}<tr><td>{{ r.label }}</td>{% for f, name in rec.fields %}{% set c = r.cells.get(f) %}<td>{% if c %}
+        <a href="?paper={{ rec.chosen }}&value={{ c.id }}{% if rec.duplicates %}&duplicates=1{% endif %}" class="value">{{ c.text|units }}</a>
+        {% for g in c.tags %}<span class="tag tag-{{ 'review' if g == '!' else g|lower }}" title="{{ rec.tag_words[g] }}"><span class="visually-hidden">{{ rec.tag_words[g] }}: </span>{{ g }}</span>{% endfor %}
+        {% if c.estimate %}<span class="estimate">estimate</span>{% endif %}{% if c.issues %}<span class="issue-mark" title="see the note below the table">†</span>{% endif %}
+      {% else %}—{% endif %}</td>{% endfor %}</tr>{% endfor %}
+      </tbody></table>
+      {% if t.empty %}<details class="small"><summary>{{ t.empty|length }} more records with neither a spall strength nor a strain rate</summary>
+        <p class="muted">The reader found neither value in the paper for these shots (for example shots the paper lists for other
+          measurements). Their other values: {% for r in t.empty %}{{ r.label }}{% if not loop.last %}; {% endif %}{% endfor %}.</p></details>{% endif %}
+      {% for e in t.notes %}<p class="small">† {{ e.note }} <span class="muted">({{ rec.shown_as|lower }}.)</span></p>{% endfor %}
+      <p class="muted small">{% if t.hidden %}{{ t.hidden }} possible duplicates (figure points that may repeat a shot already listed) are hidden.
+        <a href="?paper={{ rec.chosen }}&duplicates=1">Show them</a>{% elif rec.duplicates %}Possible duplicates are shown, each marked !.
+        <a href="?paper={{ rec.chosen }}">Hide them</a>{% endif %}</p>
+    </section>
+    <aside class="value-panel">{% set v = rec.value %}
+      {% if v %}<p class="muted small">Where this value came from</p><h2>{{ v.record }}, {{ v.raw.field|replace("_", " ") }} {{ v.raw.text|units }} {{ (v.raw.unit or "")|units }}</h2>
+        {% if v.estimate %}<p class="caution">This strain rate is {{ rec.estimate_words }}.</p>{% endif %}
+        {% for e in v.issues %}<p class="caution">{{ e.note }}<br><span class="small">{{ rec.shown_as }}{% if e.quote %}: “{{ e.quote }}”{% if e.page %} (p. {{ e.page }}){% endif %}{% endif %}.</span></p>{% endfor %}
+        {% if v.raw.quote %}<p>The paper says{% if v.raw.page %} (p. {{ v.raw.page }}){% endif %}: <q>{{ v.raw.quote }}</q></p>{% endif %}
+        {% if v.raw.figure %}<p>Read from {{ v.raw.figure|replace("_", " ") }}{% if v.raw.location %} ({{ v.raw.location }}){% endif %}. The figure crop with the points the reader used is shown once the reader is part of the site (the next merge).</p>
+        {% elif v.raw.location and not v.raw.quote %}<p>{{ v.raw.location }}</p>{% endif %}
+        {% if v.raw.formula %}<p>Calculated by code with the formula <span class="mono">{{ v.raw.formula }}</span>{% if v.inputs %}, from:{% endif %}</p>
+          {% if v.inputs %}<dl class="rows">{% for k, x in v.inputs.items() %}<dt>{{ k|replace("_", " ") }}</dt><dd>{{ x }}</dd>{% endfor %}</dl>{% endif %}{% endif %}
+        {% if v.raw.labels %}<p class="small">Labels: {{ v.raw.labels|join(", ") }}.</p>{% endif %}
+        {% if v.others %}<h3>Other readings of this field on this record</h3><ul>{% for o in v.others %}<li>{{ o.raw.text|units }} {{ (o.raw.unit or "")|units }}
+          {% for g in o.tags %}<span class="tag tag-{{ 'review' if g == '!' else g|lower }}">{{ g }}</span>{% endfor %} <span class="muted small">({{ o.raw.status }}{% if o.raw.location %}; {{ o.raw.location }}{% endif %})</span></li>{% endfor %}</ul>{% endif %}
+        <p class="muted small">Read-only here: accepting, correcting or rejecting values is not part of this version of the site.</p>
+      {% else %}<p class="muted">Select a value to see where it came from.</p>{% endif %}
+    </aside>
+  </div>
+  {% endif %}
+
+{% elif step == "dataset" %}
+  <section><h2>The counts</h2>
+  {% if counts and not r %}<table class="list counts"><tbody>
+    <tr><td>Records kept from the reading{% if p.counts %} ({{ "{:,}".format(p.counts.shown) }} records and {{ "{:,}".format(p.counts.hidden) }} possible duplicates){% endif %}</td><td class="num">{{ "{:,}".format(counts.kept) }}</td></tr>
+    {% for x in counts.left_out %}<tr><td>Left out: {{ x.why }}</td><td class="num">{{ "{:,}".format(x.n) }}</td></tr>{% endfor %}
+    <tr class="total"><td>Entered the test</td><td class="num">{{ "{:,}".format(counts.entered) }}</td></tr></tbody></table>
+    <p>{{ counts.entered }} records from {{ counts.groups }} {{ counts.groups_word }}, {{ counts.materials }} {{ counts.materials_word }}.
+      Every record is kept and stays on the Records step; leaving one out of the test removes nothing.</p>
+  {% elif counts %}<table class="list counts"><tbody>
+    <tr class="total"><td>Entered the test</td><td class="num">{{ counts.entered }}</td></tr>
+    <tr><td>{{ counts.materials_word|capitalize }}</td><td class="num">{{ counts.materials }}</td></tr>
+    <tr><td>{{ counts.groups_word|capitalize }}</td><td class="num">{{ counts.groups }}</td></tr></tbody></table>
+    <p>Every record found is kept; the run page lists the records left out, each with its reason.</p>
+    {% if counts.per_source|length > 1 %}<details><summary>Each source alone</summary><table class="list counts"><thead><tr><th>Source</th><th class="num">Records</th><th class="num">Alloys</th><th class="num">Papers or datasets</th></tr></thead><tbody>
+    {% for s in counts.per_source[1:] %}<tr><td>{{ s.name }}</td><td class="num">{{ s.records }}</td><td class="num">{{ s.alloys }}</td><td class="num">{{ s.groups }}</td></tr>{% endfor %}</tbody></table>
+    <p class="muted small">A source alone counts only its alloys with at least two grain sizes in that source, so the sources alone can add up to fewer records than the test used.</p></details>{% endif %}{% endif %}
+  <details><summary>The frozen dataset's fingerprint</summary><p>{% if counts and counts.frozen_at %}Frozen {{ counts.frozen_at }}. {% endif %}Fingerprint
+    <span class="mono">{{ p.stored.dataset_sha256 }}</span>. Nothing in it changes after the freeze.</p>
+    {% if r %}<p>{% if signed_in %}<a href="/runs/{{ r.run }}">The run page</a>{% else %}The run page (<a href="/login">sign in</a> to open it){% endif %} lists the records used and left out, each with its reason.</p>{% endif %}</details>
+  </section>
+
+{% elif step == "result" %}
+  {% set x = p.result %}{% set w = res.words %}
+  <div class="result-grid">
+  <div class="result-main">
+  <section class="verdict-card {{ 'yes' if x.label == 'Supported' else 'no' }}"><p class="muted">Claim: {{ p.claim }}</p>
+    <p class="verdict-word">{{ x.label or "No verdict" }}</p>
+    {% for s in res.verdict_sentences %}<p>{{ s }}</p>{% endfor %}</section>
+  {% set d = 3 if (x.k or 0)|abs < 10 else 1 %}
+  <div class="numbers">
+    <div class="number"><span class="muted">Slope</span><strong>{{ ("%." ~ d ~ "f")|format(x.k) }} ± {{ ("%." ~ d ~ "f")|format(x.se) }}</strong>
+      <span class="muted">{% if w.unit %}{{ w.unit|units }}: {% endif %}{{ w.what }}</span></div>
+    <div class="number"><span class="muted">Records used</span><strong>{{ x.records }}</strong><span class="muted">after the plan's rules</span></div>
+    <div class="number"><span class="muted">{{ w.materials_word|capitalize }}</span><strong>{{ x.materials }}</strong><span class="muted">in {{ x.groups }} {{ w.groups_word }}</span></div>
+  </div>
+  {% if res.comparison %}{% set c = res.comparison.no_plan %}
+  <p class="comparison">Without the plan's rules, the same data give a slope of {{ "%.1f"|format(c.k) }} ± {{ "%.1f"|format(c.se) }}
+    {{ w.unit|units }} from {{ c.records_used }} records in {{ c.groups }} {{ w.groups_word }} (the plan's test:
+    {{ x.records }} records in {{ x.groups }} {{ w.groups_word }}). This is a comparison, not a second test: it has no
+    verdict. The locked plan's test is the only basis for the verdict.</p>
+  <p class="muted small comparison-rules">Switched off: every rule of the plan for which records the test uses (its
+    scope, exclusion and duplicate rules). Kept as in the test: the model, one baseline per alloy, at least two grain
+    sizes per alloy, and the grouping (each paper; the Texas A&amp;M dataset as one group). A record with no paper of its
+    own counts as its own group here; the test leaves it out. Every record that gives both a grain size and a yield
+    strength is used.</p>{% endif %}
+  <section class="plot-card"><h2>{{ "Strength against grain size" if p.run else "Spall strength against strain rate" }}</h2>
+    {% if res.plot %}{{ res.plot }}<p class="muted small">{{ res.plot_caption }}{% if res.plot_left_out %} The
+      {{ res.plot_left_out }} records the plan left out are not drawn.{% endif %}</p>
+      {% if res.plot_raw %}<details><summary>The same records without the baselines removed</summary>{{ res.plot_raw }}
+        <p class="muted small">Raw values, with one line of the shared slope through their middle. Each material has
+        its own baseline in the model, so points sit above and below this line by their material's baseline.</p></details>{% endif %}
+    {% else %}<p class="muted">{{ res.plot_note }}</p>{% endif %}</section>
+  </div>
+  <aside class="result-side">
+  {% if res.cautions %}<section class="cautions" aria-label="Cautions"><h2>{{ {1: "One thing", 2: "Two things", 3: "Three things"}[res.cautions|length] }} to keep in mind</h2>
+    <ol>{% for c in res.cautions %}<li>{{ c }}</li>{% endfor %}</ol></section>{% endif %}
+  <h2 class="small muted">Details (closed until you open them)</h2>
+  <details><summary>The plan and its rules</summary>
+    {% if r %}<dl class="rows">{% for row in r.plan_rows %}<dt>{{ row.part }}</dt><dd>{{ row.setting|units }}</dd>{% endfor %}</dl>
+    {% else %}<p>Locked plan {{ p.plan_key }}; its rules are on the <a href="/projects/{{ p.slug }}/plan">Plan</a> step.</p>{% endif %}</details>
+  <details><summary>Records used and left out, with reasons</summary>
+    {% if r %}<p>{% if signed_in %}<a href="/runs/{{ r.run }}">The run page</a>{% else %}The run page (<a href="/login">sign in</a> to open it){% endif %} lists every record with the plan's decision.</p>
+    {% else %}<dl class="rows">{% for reason, n in p.stored.numbers.primary.reasons.items() %}<dt>{{ reason|replace("_", " ") }}</dt><dd>{{ n }}</dd>{% endfor %}</dl>{% endif %}</details>
+  {% if res.comparison %}<details><summary>What each of the plan's rules changes on its own</summary>
+    <table class="list"><thead><tr><th>Rule applied alone</th><th>Slope</th><th>Records</th><th>Alloys</th></tr></thead><tbody>
+    <tr><td>None (all records)</td><td>{{ "%.1f"|format(res.comparison.no_plan.k) }} ± {{ "%.1f"|format(res.comparison.no_plan.se) }}</td><td>{{ res.comparison.no_plan.records_used }}</td><td>{{ res.comparison.no_plan.materials }}</td></tr>
+    {% for q in res.comparison.per_rule %}<tr><td>{{ q.rule }}: {{ q.words }}</td><td>{{ "%.1f"|format(q.k) }} ± {{ "%.1f"|format(q.se) }}</td><td>{{ q.records_used }}</td><td>{{ q.materials }}</td></tr>{% endfor %}
+    <tr><td>All three together</td><td>{{ "%.1f"|format(res.comparison.all_rules.k) }} ± {{ "%.1f"|format(res.comparison.all_rules.se) }}</td><td>{{ res.comparison.all_rules.records_used }}</td><td>{{ res.comparison.all_rules.materials }}</td></tr>
+    </tbody></table><p class="muted small">Same model and code as the plan's test, with only the rules shown applied; comparisons, not tests.
+      The plan's own result ({{ x.records }} records) also applies its exclusion and duplicate rules.</p></details>{% endif %}
+  <details><summary>Sensitivity checks</summary>
+    {% if r %}<table class="list"><tbody>{% for key, s in (p.stored.numbers.sensitivity or {}).items() %}<tr><td>{{ key|replace("_", " ") }}</td><td>{{ "%.1f"|format(s.estimate) if s.estimate is not none else "—" }}{% if s.std_error is not none %} ± {{ "%.1f"|format(s.std_error) }}{% endif %}</td><td>{{ s.n_records }} records</td></tr>{% endfor %}</tbody></table>
+    {% else %}<table class="list"><tbody>{% for key, s in (p.stored.numbers.sets or {}).items() if key != "primary" %}<tr><td>{{ key|replace("_", " ") }}</td><td>{{ "%.3f"|format(s.k) if s.k is not none else "—" }}{% if s.se is not none %} ± {{ "%.3f"|format(s.se) }}{% endif %}</td><td>{{ s.eligible }} records</td></tr>{% endfor %}</tbody></table>{% endif %}</details>
+  <details><summary>Full statistics</summary><dl class="rows">
+    <dt>Slope</dt><dd>{{ x.k }} ± {{ x.se }} (one cluster-robust standard error)</dd><dt>p-value (one-sided)</dt><dd>{{ x.p }}</dd>
+    <dt>Outcome</dt><dd>{{ x.outcome }}</dd><dt>Verdict as recorded</dt><dd>{{ x.verdict }}</dd>
+    <dt>Dataset fingerprint</dt><dd class="mono">{{ p.stored.dataset_sha256 }}</dd></dl></details>
+  <details><summary>Assumptions applied</summary><p>Every default and assumption is on the <a href="/assumptions">Assumptions</a> page.</p></details>
+  <div class="rerun" id="rerun">
+    {% if signed_in %}<form method="post" action="/projects/{{ p.slug }}/rerun" class="rerun-form"><input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+      <button type="submit" class="secondary" data-working="Re-running… (a few seconds)">Re-run the test</button></form>
+    {% else %}<p class="muted"><a href="/login">Sign in</a> to re-run the test.</p>{% endif %}
+    {% set latest = res.reruns[0] if res.reruns else none %}
+    {% if latest %}<div class="rerun-result {{ 'match' if latest.matches_stored else 'differs' }}" id="rerun-result" role="status">
+      <p class="rerun-head">{% if rerun_finished %}Re-run finished{% else %}Latest re-run, {{ latest.computed_at.strftime('%-d %b %Y, %H:%M UTC') }}{% endif %}:
+        {% if latest.matches_stored %}the same numbers as stored{% if r %} (every one of the run's {{ latest.numbers.compared }} stored analyses){% endif %}.{% else %}differs from the stored result.{% endif %}</p>
+      <table class="list rerun-numbers"><thead><tr><th></th><th>Stored</th><th>Re-run</th></tr></thead><tbody>
+        {% for row in latest.side_by_side %}<tr><td>{{ row.what }}</td><td>{{ row.stored }}</td><td>{{ row.again }}</td></tr>{% endfor %}</tbody></table>
+      {% if not latest.matches_stored %}<p>What differs: {{ latest.numbers.differences|join("; ") }}.</p>{% endif %}
+      {% if signed_in %}<p class="muted small">Run by {{ latest.computed_by }}.</p>{% endif %}
+    </div>{% endif %}
+    <p class="muted small">The same records and the same locked plan, the statistics again: a few seconds, no model call. It never changes the stored result.</p>
+    {% if res.reruns|length > 1 %}<details class="earlier-reruns"><summary>Earlier re-runs: {{ res.rerun_count - 1 }}{% if res.rerun_count > res.reruns|length %} (the newest {{ res.reruns|length - 1 }} listed){% endif %}</summary><ul>
+      {% for x in res.reruns[1:] %}<li class="{{ 'ok' if x.matches_stored else 'error' }}">{{ x.computed_at.strftime('%-d %b %Y, %H:%M UTC') }}{% if signed_in %}, by {{ x.computed_by }}{% endif %}:
+        {% if x.matches_stored %}the same numbers as stored{% else %}differs: {{ x.numbers.differences|join("; ") }}{% endif %}.</li>{% endfor %}</ul></details>{% endif %}
+    {% if r %}<p class="muted small">The re-run rebuilds the run's frozen records from the stored rows and checks every stored analysis. The
+      dataset fingerprint is the one stored when the dataset was frozen; it is not recomputed.</p>
+    {% else %}<p class="muted small">The re-run rebuilds the records from the stored rows, recomputes the dataset
+      fingerprint from them, and compares it and the plan's numbers with the stored ones.</p>{% endif %}
+  </div>
+  </aside>
+  </div>
+
+{% elif step == "export" %}
+  <section><h2>Files</h2><ul class="downloads">
+  {% if r %}<li><a href="/projects/{{ p.slug }}/export/records.csv">The records (CSV)</a>: every record the run kept, with its source and whether it entered the test.</li>
+    <li>{% if signed_in %}<a href="/runs/{{ r.run }}/workbook">The workbook (Excel)</a>{% else %}The workbook (Excel){% endif %}: the records, the plan, the result and the checks, one sheet each.{% if not signed_in %}
+      <span class="muted"><a href="/login">Sign in</a> to download the workbook.</span>{% endif %}</li>
+  {% else %}<li><a href="/projects/{{ p.slug }}/export/records.csv">The records (CSV)</a>: every record the reader kept, one row each, with the
+      value used for each main field, its unit, its tags and labels, and where in the paper it came from. Possible duplicates are included and marked.</li>{% endif %}
+  </ul>
+  <details><summary>What the files do not hold</summary><p>{% if r %}The papers' own text is not in them.{% else %}The papers'
+    own text is not in them, and neither are the readings not used (alternates and other candidates); those stay on the Records step.{% endif %}</p></details>
+  </section>
+{% endif %}
+<nav class="step-nav" aria-label="Back and next">
+  {% if back %}<a href="/projects/{{ p.slug }}/{{ back[0] }}">Back: {{ back[1] }}</a>{% else %}<span></span>{% endif %}
+  {% if forward %}<a href="/projects/{{ p.slug }}/{{ forward[0] }}">Next: {{ forward[1] }}</a>{% endif %}
+</nav>
+{% endblock %}

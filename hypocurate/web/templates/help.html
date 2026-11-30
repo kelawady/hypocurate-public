@@ -4,6 +4,10 @@
 {% block content %}
 <h1>Help</h1>
 <p class="muted">Every explanation the information buttons show, in one place, from the one glossary file.</p>
+<nav class="help-links" aria-label="Other pages"><p>The example projects are under <a href="/projects">Projects</a>.
+  The pages that left the menu keep their addresses: <a href="/queries">Queries</a> · <a href="/runs">Runs</a> ·
+  <a href="/review">Review</a> · <a href="/sources">Sources</a> · <a href="/agents">Agents</a> ·
+  <a href="/pilot/h2">The pilot's evidence inventory</a>.</p></nav>
 <form method="get" action="/help" class="help-search">
   <label for="q">Search the explanations</label>
   <input id="q" name="q" value="{{ q }}" type="search">

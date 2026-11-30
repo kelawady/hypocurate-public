@@ -1573,3 +1573,240 @@ class AnnotationRow(Base):
         CheckConstraint(_named("annotator"), name="annotator_named"),
         CheckConstraint("minutes IS NULL OR minutes >= 0", name="minutes"),
     )
+
+
+# --- Stage B merge 1 (migration 0011; owner, 2026-11-29): projects, imported readings, project results -------------
+# Merge 1 only: example projects loaded as versions (a corrected load is a new version that replaces the one before),
+# readings imported from reader version 2's offline reads, the stored result with its re-runs, and the files built when
+# a version is loaded (its records CSV). All seven tables are append-only; nothing is updated or deleted.
+
+PROJECT_KINDS = ("example",)
+READING_KINDS = ("imported",)
+RESULT_KINDS = ("stored", "re_run")
+PROJECT_FILE_NAMES = ("records.csv",)        # files built once when a version is loaded (owner, 2026-11-29)
+PROJECT_FILE_MAX_BYTES = 20 * 1024 * 1024
+READER_VALUE_TAGS = ("stated", "calculated", "figure", "figure_by_eye", "reference", "assumed")
+READER_VALUE_STATUSES = ("usable", "alternate", "not_readable", "unknown_field", "tag_not_allowed", "not_carried")
+READER_TEXT_MAX = 2000
+NAME_RX = "~ '^[a-z][a-z0-9_]{1,62}$'"
+
+
+def _named_up_to(column: str, most: int, nullable: bool = False) -> str:
+    rule = f"({column} = btrim({column}) AND length({column}) BETWEEN 1 AND {most})"
+    return f"{column} IS NULL OR {rule}" if nullable else rule
+
+
+class Project(Base):
+    """One version of a project. A corrected load is a new version of the same slug that replaces the version before
+    it (`replaces_version` = version - 1, with a reason); the site shows the latest version of each slug."""
+    __tablename__ = "project"
+    id: Mapped[int] = pk()
+    slug: Mapped[str] = mapped_column(Text)
+    version: Mapped[int] = mapped_column(Integer)
+    replaces_version: Mapped[int | None] = mapped_column(Integer)
+    replace_reason: Mapped[str | None] = mapped_column(Text)
+    bundle_sha256: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    claim: Mapped[str] = mapped_column(Text)
+    profile: Mapped[str] = mapped_column(Text)
+    profile_sha256: Mapped[str] = mapped_column(Text)
+    run_id: Mapped[int | None] = mapped_column(ForeignKey("run.id"))
+    plan_key: Mapped[str | None] = mapped_column(Text)
+    plan_sha256: Mapped[str | None] = mapped_column(Text)
+    plan_after_data: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[datetime] = created()
+    created_by: Mapped[str] = mapped_column(Text)
+    __table_args__ = (
+        UniqueConstraint("slug", "version"),
+        ForeignKeyConstraint(["slug", "replaces_version"], ["project.slug", "project.version"]),
+        CheckConstraint("slug ~ '^[a-z0-9][a-z0-9-]{2,59}$'", name="slug"),
+        CheckConstraint("version >= 1", name="version"),
+        CheckConstraint("(version = 1 AND replaces_version IS NULL AND replace_reason IS NULL) "
+                        "OR (version > 1 AND replaces_version IS NOT NULL AND replaces_version = version - 1 "
+                        "AND replace_reason IS NOT NULL)",
+                        name="replaces"),
+        CheckConstraint(_named_up_to("replace_reason", 500, nullable=True), name="replace_reason"),
+        CheckConstraint(f"bundle_sha256 {SHA256}", name="bundle_sha256"),
+        CheckConstraint(one_of("kind", PROJECT_KINDS), name="kind"),
+        CheckConstraint(_named("title"), name="title"),
+        CheckConstraint(_named_up_to("claim", 500), name="claim"),
+        CheckConstraint(f"profile {NAME_RX}", name="profile"),
+        CheckConstraint(f"profile_sha256 {SHA256}", name="profile_sha256"),
+        CheckConstraint(f"plan_key IS NULL OR plan_key {NAME_RX}", name="plan_key"),
+        CheckConstraint(f"plan_sha256 IS NULL OR plan_sha256 {SHA256}", name="plan_sha256"),
+        CheckConstraint("(run_id IS NULL) <> (plan_key IS NULL)", name="one_test_source"),
+        CheckConstraint("(plan_key IS NULL) = (plan_sha256 IS NULL)", name="plan_pair"),
+        CheckConstraint(_named("created_by"), name="created_by"),
+    )
+
+
+class ProjectPaper(Base):
+    """A paper of a project: a PDF in one folder under data/papers/ (an example's papers), or a stored document."""
+    __tablename__ = "project_paper"
+    id: Mapped[int] = pk()
+    project_id: Mapped[int] = mapped_column(ForeignKey("project.id"))
+    position: Mapped[int] = mapped_column(Integer)
+    label: Mapped[str] = mapped_column(Text)
+    data_file: Mapped[str | None] = mapped_column(Text)
+    document_id: Mapped[int | None] = mapped_column(ForeignKey("document.id"))
+    pdf_sha256: Mapped[str] = mapped_column(Text)
+    pages: Mapped[int | None] = mapped_column(Integer)
+    material: Mapped[str | None] = mapped_column(Text)
+    title: Mapped[str | None] = mapped_column(Text)
+    first_author: Mapped[str | None] = mapped_column(Text)
+    year: Mapped[int | None] = mapped_column(Integer)
+    journal: Mapped[str | None] = mapped_column(Text)
+    doi: Mapped[str | None] = mapped_column(Text)
+    __table_args__ = (
+        UniqueConstraint("project_id", "position"),
+        UniqueConstraint("project_id", "label"),
+        CheckConstraint("position >= 1", name="position"),
+        CheckConstraint(_named("label"), name="label"),
+        CheckConstraint("data_file IS NULL OR data_file ~ '^data/papers/[a-z0-9_-]+/[^/]+[.]pdf$'", name="data_file"),
+        CheckConstraint("(data_file IS NULL) <> (document_id IS NULL)", name="one_source"),
+        CheckConstraint(f"pdf_sha256 {SHA256}", name="pdf_sha256"),
+        CheckConstraint("pages IS NULL OR pages >= 1", name="pages"),
+        CheckConstraint(_named("material", nullable=True), name="material"),
+        CheckConstraint(_named_up_to("title", 500, nullable=True), name="title"),
+        CheckConstraint(_named("first_author", nullable=True), name="first_author"),
+        CheckConstraint("year IS NULL OR year BETWEEN 1900 AND 2100", name="year"),
+        CheckConstraint(_named("journal", nullable=True), name="journal"),
+        CheckConstraint("doi IS NULL OR doi ~ '^10[.][0-9]{4,9}/\\S+$'", name="doi"),
+    )
+
+
+class Reading(Base):
+    """One reading of one paper. Merge 1: imported only (reader version 2's offline reads, with their date and their
+    cost from the Stage A ledger, never counted as live model calls)."""
+    __tablename__ = "reading"
+    id: Mapped[int] = pk()
+    project_paper_id: Mapped[int] = mapped_column(ForeignKey("project_paper.id"), index=True)
+    kind: Mapped[str] = mapped_column(Text)
+    reader: Mapped[str] = mapped_column(Text)
+    reader_sha256: Mapped[str] = mapped_column(Text)
+    profile: Mapped[str] = mapped_column(Text)
+    profile_sha256: Mapped[str] = mapped_column(Text)
+    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(10, 6))
+    cost_source: Mapped[str | None] = mapped_column(Text)
+    source_sha256: Mapped[str] = mapped_column(Text)
+    paper_info: Mapped[dict] = mapped_column(JSONB)       # the reading's paper-level facts, as the reader gave them
+    imported_at: Mapped[datetime] = created()
+    imported_by: Mapped[str] = mapped_column(Text)
+    __table_args__ = (
+        Index("uq_reading_one_import", "project_paper_id", unique=True, postgresql_where=sql("kind = 'imported'")),
+        CheckConstraint(one_of("kind", READING_KINDS), name="kind"),
+        CheckConstraint(_named("reader"), name="reader"),
+        CheckConstraint(f"reader_sha256 {SHA256}", name="reader_sha256"),
+        CheckConstraint(f"profile {NAME_RX}", name="profile"),
+        CheckConstraint(f"profile_sha256 {SHA256}", name="profile_sha256"),
+        CheckConstraint("cost_usd IS NULL OR cost_usd >= 0", name="cost"),
+        CheckConstraint("(cost_usd IS NULL) = (cost_source IS NULL)", name="cost_pair"),
+        # owner, 2026-11-29: a stored cost is the Stage A ledger's copy, for an imported reading only
+        CheckConstraint("cost_usd IS NULL OR kind = 'imported'", name="cost_imported_only"),
+        CheckConstraint(_named("cost_source", nullable=True), name="cost_source"),
+        CheckConstraint(f"source_sha256 {SHA256}", name="source_sha256"),
+        CheckConstraint("jsonb_typeof(paper_info) = 'object'", name="paper_info"),
+        CheckConstraint(_named("imported_by"), name="imported_by"),
+    )
+
+
+class ReaderRecord(Base):
+    """A record of one reading, as the reader assembled it (its index in the reading, its label)."""
+    __tablename__ = "reader_record"
+    id: Mapped[int] = pk()
+    reading_id: Mapped[int] = mapped_column(ForeignKey("reading.id"))
+    position: Mapped[int] = mapped_column(Integer)
+    label: Mapped[str] = mapped_column(Text)
+    possible_duplicate: Mapped[bool] = mapped_column(Boolean)
+    seen_only_in_figures: Mapped[list] = mapped_column(JSONB)
+    __table_args__ = (
+        UniqueConstraint("reading_id", "position"),
+        CheckConstraint("position >= 0", name="position"),
+        CheckConstraint(_named_up_to("label", 500), name="label"),
+        CheckConstraint("jsonb_typeof(seen_only_in_figures) = 'array'", name="seen_only"),
+    )
+
+
+class ReaderValue(Base):
+    """A candidate value of a record, for any property: typed columns for the screens and the value as stored
+    offline (`raw`). At most one used value per record and field."""
+    __tablename__ = "reader_value"
+    id: Mapped[int] = pk()
+    record_id: Mapped[int] = mapped_column(ForeignKey("reader_record.id"))
+    position: Mapped[int] = mapped_column(Integer)
+    field: Mapped[str] = mapped_column(Text)
+    text: Mapped[str] = mapped_column(Text)
+    unit: Mapped[str | None] = mapped_column(Text)
+    value: Mapped[float | None] = mapped_column(Double)
+    low: Mapped[float | None] = mapped_column(Double)
+    high: Mapped[float | None] = mapped_column(Double)
+    tag: Mapped[str] = mapped_column(Text)
+    labels: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=sql("'{}'"))
+    status: Mapped[str] = mapped_column(Text)
+    page: Mapped[int | None] = mapped_column(Integer)
+    location: Mapped[str | None] = mapped_column(Text)
+    quote: Mapped[str | None] = mapped_column(Text)
+    figure: Mapped[str | None] = mapped_column(Text)
+    formula: Mapped[str | None] = mapped_column(Text)
+    used: Mapped[bool] = mapped_column(Boolean)
+    raw: Mapped[dict] = mapped_column(JSONB)
+    __table_args__ = (
+        UniqueConstraint("record_id", "position"),
+        Index("uq_reader_value_one_used", "record_id", "field", unique=True, postgresql_where=sql("used")),
+        CheckConstraint("position >= 0", name="position"),
+        CheckConstraint("field ~ '^[a-z][a-z0-9_]{0,62}$'", name="field"),
+        CheckConstraint(f"length(text) <= {READER_TEXT_MAX}", name="text"),
+        CheckConstraint(one_of("tag", READER_VALUE_TAGS), name="tag"),
+        CheckConstraint(one_of("status", READER_VALUE_STATUSES), name="status"),
+        CheckConstraint("page IS NULL OR page >= 1", name="page"),
+        CheckConstraint(f"location IS NULL OR length(location) <= {READER_TEXT_MAX}", name="location"),
+        CheckConstraint(f"quote IS NULL OR length(quote) <= {READER_TEXT_MAX}", name="quote"),
+        CheckConstraint("jsonb_typeof(raw) = 'object' AND raw->>'field' = field AND raw->>'tag' = tag", name="raw"),
+    )
+
+
+class ProjectResult(Base):
+    """A project's test result: the stored one (one per project version) and every 'Re-run the test' beside it."""
+    __tablename__ = "project_result"
+    id: Mapped[int] = pk()
+    project_id: Mapped[int] = mapped_column(ForeignKey("project.id"), index=True)
+    kind: Mapped[str] = mapped_column(Text)
+    computed_at: Mapped[datetime] = created()
+    computed_by: Mapped[str] = mapped_column(Text)
+    code_version: Mapped[str] = mapped_column(Text)
+    dataset_sha256: Mapped[str] = mapped_column(Text)
+    numbers: Mapped[dict] = mapped_column(JSONB)
+    matches_stored: Mapped[bool | None] = mapped_column(Boolean)
+    __table_args__ = (
+        Index("uq_project_result_one_stored", "project_id", unique=True, postgresql_where=sql("kind = 'stored'")),
+        CheckConstraint(one_of("kind", RESULT_KINDS), name="kind"),
+        CheckConstraint(_named("computed_by"), name="computed_by"),
+        CheckConstraint(_named("code_version"), name="code_version"),
+        CheckConstraint(f"dataset_sha256 {SHA256}", name="dataset_sha256"),
+        CheckConstraint("jsonb_typeof(numbers) = 'object'", name="numbers"),
+        CheckConstraint("(kind = 'stored') = (matches_stored IS NULL)", name="matches"),
+    )
+
+
+class ProjectFile(Base):
+    """A file built once when a project version is loaded and served as stored, never rebuilt on a request (owner,
+    2026-11-29, the second-model review of stop 3, finding 5): the version's records CSV. Its SHA-256 is of its bytes."""
+    __tablename__ = "project_file"
+    id: Mapped[int] = pk()
+    project_id: Mapped[int] = mapped_column(ForeignKey("project.id"), index=True)
+    name: Mapped[str] = mapped_column(Text)
+    content: Mapped[bytes] = mapped_column(LargeBinary)
+    sha256: Mapped[str] = mapped_column(Text)
+    built_at: Mapped[datetime] = created()
+    built_by: Mapped[str] = mapped_column(Text)
+    code_version: Mapped[str] = mapped_column(Text)
+    __table_args__ = (
+        UniqueConstraint("project_id", "name"),
+        CheckConstraint(one_of("name", PROJECT_FILE_NAMES), name="name"),
+        CheckConstraint(f"octet_length(content) BETWEEN 1 AND {PROJECT_FILE_MAX_BYTES}", name="content"),
+        CheckConstraint("sha256 = encode(sha256(content), 'hex')", name="sha256"),
+        CheckConstraint(_named("built_by"), name="built_by"),
+        CheckConstraint(_named("code_version"), name="code_version"),
+    )
