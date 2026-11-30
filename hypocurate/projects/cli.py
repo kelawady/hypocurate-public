@@ -35,8 +35,33 @@ def add_parser(sub) -> None:
     load.add_argument("bundle", help="the bundle (.zip)")
     load.add_argument("--sha256", required=True, help="the bundle's SHA-256, as its builder printed it")
     load.add_argument("--by", required=True, help="who loads it (stored with every row)")
-    ex_sub.add_parser("status", help="read only: every example version, its counts, results and stored files")
-    ex_sub.add_parser("check-files", help="compare every version's stored records CSV with a fresh build")
+    load.add_argument("--expect-run", type=int, help="refuse unless a site run's example matches this run number")
+    status = ex_sub.add_parser("status", help="read only: every example version, its counts, results and stored files")
+    check = ex_sub.add_parser("check-files", help="compare every version's stored records CSV with a fresh build")
+    for p in (load, status, check):
+        p.add_argument("--expect-host", help="refuse unless the database's host is this one (not secret)")
+        p.add_argument("--expect-port", type=int, help="refuse unless the database's port is this one")
+        p.add_argument("--expect-database", help="refuse unless the database's name is this one")
+
+
+def destination_refusal(args, url: str) -> str | None:
+    """The owner's binding to the exact database (the review of packet version 2, point 2): each expected part that
+    is given must equal the address's own; a mismatch is refused before anything is read or written."""
+    d = destination(url)
+    wanted = {"host": getattr(args, "expect_host", None), "port": getattr(args, "expect_port", None),
+              "database": getattr(args, "expect_database", None)}
+    wrong = [f"{k} is {d[k]}, expected {w}" for k, w in wanted.items()
+             if w is not None and (str(d[k]).lower() != str(w).strip().lower())]
+    return None if not wrong else "the database is not the expected one: " + "; ".join(wrong)
+
+
+def run_refusal(args, seen: dict) -> str | None:
+    expect = getattr(args, "expect_run", None)
+    if expect is None:
+        return None
+    wrong = [f"{e['slug']} would be loaded against run {e['run']['used']}, expected run {expect}"
+             for e in seen["examples"] if "run" in e and e["run"]["used"] != expect]
+    return "; ".join(wrong) or None
 
 
 def scrub(message: str, url: str) -> str:
@@ -93,6 +118,10 @@ class _LostDuringLoad(Exception):
 def _command(args, engine: Engine, say) -> int:
     from hypocurate.projects import bundle as B
 
+    refusal = destination_refusal(args, engine.url.render_as_string(hide_password=False))
+    if refusal:
+        say(f"refused, nothing read or written: {refusal}")
+        return 1
     if args.examples_command == "check-files":
         report = B.check_stored_files(engine)
         say(json.dumps(report, indent=1))
@@ -112,7 +141,11 @@ def _command(args, engine: Engine, say) -> int:
     with engine.begin() as c:                       # read only: where the load would write and what it matches
         c.exec_driver_sql("SET TRANSACTION READ ONLY")
         seen = B.preview(c, manifest, examples)
-    say(describe(engine, sha, examples, seen))
+    refusal = run_refusal(args, seen)
+    if refusal:
+        say(f"refused, nothing written: {refusal}")
+        return 1
+    say(describe(engine, sha, examples, seen, B.manifest_sha256(content)))
     if input(CONFIRM_PROMPT).strip() != "yes":
         say(NOT_CONFIRMED)
         return 1
@@ -130,7 +163,7 @@ def _command(args, engine: Engine, say) -> int:
     return 0
 
 
-def describe(engine: Engine, sha: str, examples, seen: dict) -> str:
+def describe(engine: Engine, sha: str, examples, seen: dict, manifest_sha: str | None = None) -> str:
     """What the person confirms: where, the schema, the bundle's contents, what each example matches, what becomes
     public. No password."""
     from hypocurate.projects.bundle import RUN_RULE, contents_lines
@@ -140,6 +173,8 @@ def describe(engine: Engine, sha: str, examples, seen: dict) -> str:
              f"  host {d['host']}, port {d['port']}, database {d['database']}",
              f"  schema revision {seen['schema_revision']} (the bundle's: {seen['bundle_schema_revision']})",
              f"The bundle {sha}:"]
+    if manifest_sha:
+        lines.append(f"  its contents (manifest) {manifest_sha}")
     lines += contents_lines(examples)
     lines.append("In this database:")
     for e in seen["examples"]:

@@ -415,3 +415,145 @@ def test_a_run_number_that_is_not_finite_is_refused_not_passed(two_runs, monkeyp
              "result": {"expected": {"estimate": 1.0}}}
     with pytest.raises(B.BundleRefused, match="the run's estimate is nan"):
         B.load(engine, *bundle(grain), by="nan")
+
+
+# --- the exact database and run, given by the owner (the review of packet version 2, points 2 and 3) ---------------
+
+def _expect(url, **wrong):
+    from sqlalchemy.engine import make_url
+    u = make_url(url)
+    given = {"host": u.host, "port": u.port or 5432, "database": u.database, **wrong}
+    return ["--expect-host", str(given["host"]), "--expect-port", str(given["port"]), "--expect-database",
+            str(given["database"])]
+
+
+@pytest.mark.parametrize("command", ["load-bundle", "status", "check-files"])
+@pytest.mark.parametrize("wrong", [{"host": "db-other.example.com"}, {"port": 6543},
+                                   {"database": "hypocurate_copy"}])
+def test_a_database_that_is_not_the_expected_one_is_refused_before_anything_is_read_or_written(
+        db, migrated_database, monkeypatch, tmp_path, capsys, command, wrong):
+    from hypocurate import cli
+    content, sha = two()
+    path = tmp_path / "b.zip"
+    path.write_bytes(content)
+    monkeypatch.setenv("DATABASE_URL", migrated_database)
+    asked = []
+    monkeypatch.setattr("builtins.input", lambda prompt="": asked.append(prompt) or "yes")
+    statements = []
+    from sqlalchemy import event
+    from hypocurate.db import engine as E
+    real_make = cli.make_engine
+
+    def watched(url):
+        e = real_make(url)
+        event.listen(e, "before_cursor_execute", lambda *a: statements.append(a[2]))
+        return e
+    monkeypatch.setattr(cli, "make_engine", watched)
+    argv = (["examples", "load-bundle", str(path), "--sha256", sha, "--by", "x"] if command == "load-bundle"
+            else ["examples", command]) + _expect(migrated_database, **wrong)
+    assert cli.main(argv) == 1
+    out = capsys.readouterr().out.strip()
+    key = next(iter(wrong))
+    assert out.startswith("refused, nothing read or written: the database is not the expected one: ")
+    assert f"{key} is " in out and f"expected {wrong[key]}" in out and len(out.splitlines()) == 1
+    assert statements == [] and asked == []
+    assert every_table(migrated_database)["project"] == 0
+
+
+def test_the_expected_database_given_exactly_lets_each_command_go_on(db, migrated_database, monkeypatch, tmp_path,
+                                                                      capsys):
+    from hypocurate import cli
+    content, sha = two()
+    path = tmp_path / "b.zip"
+    path.write_bytes(content)
+    monkeypatch.setenv("DATABASE_URL", migrated_database)
+    monkeypatch.setattr("builtins.input", lambda prompt="": "yes")
+    exp = _expect(migrated_database)
+    exp[1] = exp[1].upper()                               # a host name is compared without regard to case
+    assert cli.main(["examples", "load-bundle", str(path), "--sha256", sha, "--by", "x"] + exp) == 0
+    assert cli.main(["examples", "status"] + exp) == 0
+    assert cli.main(["examples", "check-files"] + exp) == 0
+
+
+def test_an_unexpected_run_is_refused_before_the_confirmation_and_the_expected_one_loads(two_runs, monkeypatch,
+                                                                                         tmp_path, capsys):
+    """With the expected run number given, a freeze matched by another run (as run 12 could match if run 11 did not)
+    is refused; without it, the earliest matching run would be used."""
+    from hypocurate import cli
+    engine, url, ids, fps = two_runs
+    grain = {**example(slug="grain-expected-run", test={"run_freeze_fingerprint": fps[0]}), "plan_after_data": False}
+    content, sha = bundle(grain)
+    path = tmp_path / "b.zip"
+    path.write_bytes(content)
+    monkeypatch.setenv("DATABASE_URL", url)
+    asked = []
+    monkeypatch.setattr("builtins.input", lambda prompt="": asked.append(prompt) or "yes")
+    argv = ["examples", "load-bundle", str(path), "--sha256", sha, "--by", "x"]
+    assert cli.main(argv + ["--expect-run", str(ids[1])]) == 1
+    out = capsys.readouterr().out.strip()
+    assert out == (f"refused, nothing written: grain-expected-run would be loaded against run {ids[0]}, "
+                   f"expected run {ids[1]}") and asked == []
+    with engine.connect() as c:
+        assert c.execute(text("SELECT count(*) FROM project WHERE slug = 'grain-expected-run'")).scalar() == 0
+    assert cli.main(argv + ["--expect-run", str(ids[0])]) == 0
+    with engine.connect() as c:
+        assert c.execute(text("SELECT run_id FROM project WHERE slug = 'grain-expected-run'")).scalar() == ids[0]
+
+
+def test_two_builds_of_the_same_examples_have_the_same_manifest_hash_and_the_confirmation_shows_it(db, monkeypatch):
+    import zipfile as Z
+    e = example(slug="spall-manifest")
+    first = B.make([e], "0011")
+    monkeypatch.setattr(Z.time, "time", lambda: 1924992000.0)    # a build at another time (2031)
+    second = B.make([e], "0011")
+    monkeypatch.undo()
+    assert B.sha256(first) != B.sha256(second)
+    assert B.manifest_sha256(first) == B.manifest_sha256(second)
+    other = B.make([example(slug="spall-manifest-other")], "0011")
+    assert B.manifest_sha256(other) != B.manifest_sha256(first)
+    manifest, examples = B.read(first, B.sha256(first))
+    shown = PC.describe(db, B.sha256(first), examples, _preview(db, e), B.manifest_sha256(first))
+    assert f"  its contents (manifest) {B.manifest_sha256(first)}" in shown
+
+
+def test_a_commit_whose_acknowledgement_is_lost_is_reported_as_uncertain_and_status_shows_this_bundle(
+        db, migrated_database, monkeypatch, tmp_path, capsys):
+    """Simulated at the database driver: the server commits, then the client receives a connection error instead of
+    the reply, as when the acknowledgement is lost on the network. (Not a real network fault.) The command says it
+    cannot know; `status` then shows both versions with this bundle's SHA-256 and their stored files' SHA-256."""
+    import psycopg
+    from hypocurate import cli
+    content, sha = two()
+    path = tmp_path / "b.zip"
+    path.write_bytes(content)
+    monkeypatch.setenv("DATABASE_URL", migrated_database)
+    monkeypatch.setattr("builtins.input", lambda prompt="": "yes")
+    real_commit = psycopg.Connection.commit
+    real_load = B.load
+    fired, armed = [], []
+
+    def load_armed(*a, **k):                              # only the load's own commit, not the read-only preview's
+        armed.append(1)
+        return real_load(*a, **k)
+
+    def commit_then_lose(self):
+        real_commit(self)
+        if armed and not fired:
+            fired.append(1)
+            raise psycopg.OperationalError("server closed the connection unexpectedly")
+    monkeypatch.setattr(B, "load", load_armed)
+    monkeypatch.setattr(psycopg.Connection, "commit", commit_then_lose)
+    assert cli.main(["examples", "load-bundle", str(path), "--sha256", sha, "--by", "lost ack"]) == 2
+    monkeypatch.undo()
+    monkeypatch.setenv("DATABASE_URL", migrated_database)
+    out = capsys.readouterr().out
+    assert fired == [1] and "the connection to the database failed during the load" in out
+    assert "either all of the bundle was written or none of it" in out
+    assert cli.main(["examples", "status"]) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert [(r["slug"], r["version"], r["bundle_sha256"]) for r in rows] == [("spall-first", 1, sha),
+                                                                              ("spall-second", 1, sha)]
+    with db.connect() as c:
+        stored = dict(c.execute(text("SELECT p.slug, f.sha256 FROM project_file f JOIN project p ON p.id = "
+                                     "f.project_id")).all())
+    assert {r["slug"]: r["files"][0]["sha256"] for r in rows} == stored

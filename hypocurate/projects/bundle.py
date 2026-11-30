@@ -63,6 +63,13 @@ def make(examples: list[Mapping], schema_revision: str) -> bytes:
     return buf.getvalue()
 
 
+def manifest_sha256(content: bytes) -> str:
+    """The SHA-256 of the bundle's manifest.json: it lists each example file's SHA-256, so two builds holding the same
+    examples have the same manifest hash although their zip hashes differ (the zip records when each file was written)."""
+    with zipfile.ZipFile(io.BytesIO(content)) as z:
+        return sha256(z.read("manifest.json"))
+
+
 def read(content: bytes, expected_sha256: str) -> tuple[dict, list[dict]]:
     if sha256(content) != expected_sha256:
         raise BundleRefused("the bundle's SHA-256 is not the one given: refused")

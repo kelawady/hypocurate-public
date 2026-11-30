@@ -178,6 +178,7 @@ def main():
     content = B.make(examples, schema)
     Path(a.out).write_bytes(content)
     print(B.sha256(content))
+    print(f"  its contents (manifest) {B.manifest_sha256(content)}")
     print("\n".join(B.contents_lines(examples)))     # the load prints the same lines before it asks to confirm
 
 

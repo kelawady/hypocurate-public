@@ -16210,20 +16210,20 @@
     "key": "example_load_confirmation_and_run_rule",
     "name": "The example load shows where it writes and what it matches, writes only on 'yes', and uses the earliest matching run",
     "state": "in_force",
-    "statement": "Before writing, 'hypocurate examples load-bundle' prints the destination (host, port and database name; never the password), the database's schema revision, each example's slug, version, papers, readings, records and values from the bundle (the same lines the build script prints), the version loaded now and the version this load writes, for a site run's example the run it matches with its dataset freeze and stored result and every other completed run with that freeze, how many of the documents it names are found, and whether each slug is public at once when loaded. It then asks the person to type yes; any other answer writes nothing. Inside the load's transaction, after its lock, the same check is taken again, and any difference refuses the load. When several completed runs have the example's dataset freeze, the loader uses the earliest (the lowest run number); the stored CSV and result are that run's. 'hypocurate examples status' lists, read only, every version, its counts, results and stored files. No line these commands print holds the database address or its password.",
+    "statement": "Before writing, 'hypocurate examples load-bundle' prints the destination (host, port and database name; never the password), the database's schema revision, each example's slug, version, papers, readings, records and values from the bundle (the same lines the build script prints), the version loaded now and the version this load writes, for a site run's example the run it matches with its dataset freeze and stored result and every other completed run with that freeze, how many of the documents it names are found, and whether each slug is public at once when loaded. It then asks the person to type yes; any other answer writes nothing. Inside the load's transaction, after its lock, the same check is taken again, and any difference refuses the load. When several completed runs have the example's dataset freeze, the loader uses the earliest (the lowest run number); the stored CSV and result are that run's. 'hypocurate examples status' lists, read only, every version, its counts, results and stored files. No line these commands print holds the database address or its password. The owner can bind each command to the exact database: '--expect-host', '--expect-port' and '--expect-database' on load-bundle, status and check-files, and '--expect-run' on load-bundle; any given part that differs is refused with one line before anything is read or written (the run before the confirmation is asked). The build and the confirmation print the bundle's manifest hash beside its zip hash: two builds holding the same examples have the same manifest hash. 'status' shows each version's bundle SHA-256, run and stored files' SHA-256.",
     "value": {
       "text": "the earliest completed run with that dataset freeze (the lowest run number)",
       "unit": null
     },
     "category": "operational",
     "affects": "Which run the grain-size example is loaded against, and what the owner sees and confirms before the live load.",
-    "reason": "Owner, 2026-11-29: the second-model review of the merge 1 packet, point 5 (the right database and the right run; live runs 11 and 12 have the same freeze). The earliest run is the rule the loader already applied (the lowest id), now named, tested and printed; the example's slug names run 11.",
+    "reason": "Owner, 2026-11-29: the second-model review of the merge 1 packet, point 5 (the right database and the right run; live runs 11 and 12 have the same freeze). The earliest run is the rule the loader already applied (the lowest id), now named, tested and printed; the example's slug names run 11. The review of packet version 2 (owner, 2026-11-30): bind the load to the exact database and run, and show which bundle committed.",
     "evidence": [
-      "docs/reviews/stage_b_merge1_packet.md (version 2, sections 6 and 7)"
+      "docs/reviews/stage_b_merge1_packet.md (version 3, sections 6 and 7)"
     ],
     "decided": {
       "by": "owner (Khalid El-Awady)",
-      "date": "2026-11-29"
+      "date": "2026-11-30"
     },
     "expert_review": {
       "status": "not_reviewed",
@@ -16251,14 +16251,26 @@
       ],
       "note": null
     },
-    "history": [],
+    "history": [
+      {
+        "value": "Before writing, 'hypocurate examples load-bundle' prints the destination (host, port and database name; never the password), the database's schema revision, each example's slug, version, papers, readings, records and values from the bundle (the same lines the build script prints), the version loaded now and the version this load writes, for a site run's example the run it matches with its dataset freeze and stored result and every other completed run with that freeze, how many of the documents it names are found, and whether each slug is public at once when loaded. It then asks the person to type yes; any other answer writes nothing. Inside the load's transaction, after its lock, the same check is taken again, and any difference refuses the load. When several completed runs have the example's dataset freeze, the loader uses the earliest (the lowest run number); the stored CSV and result are that run's. 'hypocurate examples status' lists, read only, every version, its counts, results and stored files. No line these commands print holds the database address or its password.",
+        "from": "2026-11-29",
+        "to": "2026-11-30",
+        "note": "Before the review of packet version 2 (owner, 2026-11-30): no expected database or run could be given, and the manifest's hash was not printed."
+      }
+    ],
     "notes": [],
     "tests": [
       "tests/test_example_load_safety.py::test_with_two_completed_runs_of_the_freeze_the_earliest_is_used_and_named",
       "tests/test_example_load_safety.py::test_the_load_shows_where_and_what_before_writing_and_writes_only_on_yes",
       "tests/test_example_load_safety.py::test_the_database_changing_between_the_confirmation_and_the_load_refuses_it",
       "tests/test_example_load_safety.py::test_status_lists_every_version_with_its_counts_and_files_and_is_read_only",
-      "tests/test_example_load_safety.py::test_no_output_or_log_line_holds_the_address_or_the_password"
+      "tests/test_example_load_safety.py::test_no_output_or_log_line_holds_the_address_or_the_password",
+      "tests/test_example_load_safety.py::test_a_database_that_is_not_the_expected_one_is_refused_before_anything_is_read_or_written",
+      "tests/test_example_load_safety.py::test_the_expected_database_given_exactly_lets_each_command_go_on",
+      "tests/test_example_load_safety.py::test_an_unexpected_run_is_refused_before_the_confirmation_and_the_expected_one_loads",
+      "tests/test_example_load_safety.py::test_two_builds_of_the_same_examples_have_the_same_manifest_hash_and_the_confirmation_shows_it",
+      "tests/test_example_load_safety.py::test_a_commit_whose_acknowledgement_is_lost_is_reported_as_uncertain_and_status_shows_this_bundle"
     ]
   }
 ]
