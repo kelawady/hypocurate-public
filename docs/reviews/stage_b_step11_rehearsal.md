@@ -1,10 +1,11 @@
 # Stage B, merge 1, step 11: the rehearsal (stop 4)
 
-Version 1, 2026-11-29. Branch `stage-b-estimate`, commit 346cce5 (not pushed). For the owner.
+Version 2, 2026-11-29. Branch `stage-b-estimate` (not pushed). For the owner. Version 1 ran on commit 346cce5;
+version 2 (section 5) ran on commit fda0d2f, after the review of the merge 1 packet.
 
 ## 1. What was rehearsed
 
-On a scratch database built like the live one, the owner's load was done as he will do it, then a deliberately
+On a scratch database built like the live one, the owner's load was done the way the owner will do it, then a deliberately
 corrected bundle was loaded over it as version 2. Nothing touched the live site or the live database; no model was
 called (the run's model calls went to the local stub).
 
@@ -67,4 +68,20 @@ https://solid-enigma-r696g95wp9hx6g-8011.app.github.dev (the Codespace's forward
 ## 4. Found
 
 Nothing failed. One note for the live load: a bundle's SHA-256 changes with every build, even from the same data,
-because the zip records the time each file was written. The owner loads with the hash printed by the build he loads.
+because the zip records the time each file was written. The owner loads with the hash printed by the build being loaded.
+
+## 5. Version 2: after the review of the merge 1 packet (commit fda0d2f)
+
+The load command changed for the review (points 2 and 5): it prints where it will write and what it matches, and
+writes only after the person types yes. Version 1's run predates that, so the rehearsal was run again on a database
+built fresh the same way (`hc_rehearsal2`; run 16, freeze `7831493794c5…`), with the script answering the prompt
+through the command's input. Four checks were added to the fifteen:
+- answering anything but yes writes nothing (answered "no": 0 projects);
+- the confirmation shows the host, port and database, the schema, the build's own contents lines, the run, "10 of the
+  10" documents and "public at once" for both examples, and not the password;
+- `hypocurate examples status` lists both examples with one stored file each;
+- `hypocurate examples check-files`, through the command, finds every stored file equal.
+
+**Result: 19 checks, all passed.** Bundle 1 `368eadf03929…`, bundle 2 `1dc463cadd00…`. Record:
+`~/hc-work/stage-b/rehearsal2/rehearsal_record.json`; log `~/hc-work/stage-b/rehearsal2.log`; the script of version 1
+is kept as `~/hc-work/stage-b/rehearse_v1.py`.
