@@ -557,3 +557,66 @@ def test_a_commit_whose_acknowledgement_is_lost_is_reported_as_uncertain_and_sta
         stored = dict(c.execute(text("SELECT p.slug, f.sha256 FROM project_file f JOIN project p ON p.id = "
                                      "f.project_id")).all())
     assert {r["slug"]: r["files"][0]["sha256"] for r in rows} == stored
+
+
+# --- the grain-size example's run freeze (owner, 2026-11-30: the live load stopped at step 2) --------------------
+
+LIVE_RUN11_FREEZE = "e872ac75edb3dc010214775bd34fb69d4ce1aa66ac4a78f009f81b9b9134ee8f"   # read from the live database
+
+
+def _build_script():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("build_example_bundle", B.REPO / "scripts/build_example_bundle.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class _Rows:
+    """Stands in for the database the build reads the pilot's 10 papers from (snapshot S2)."""
+    def __init__(self, rows):
+        self.rows = rows
+
+    def connect(self):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, *a, **k):
+        return self
+
+    def all(self):
+        return self.rows
+
+
+def test_the_build_names_the_live_run_11_freeze_unless_a_rehearsal_names_its_own():
+    from types import SimpleNamespace
+    build = _build_script()
+    assert build.RUN11_FREEZE == LIVE_RUN11_FREEZE
+    assert build.arguments(["out.zip"]).grain_run_freeze == LIVE_RUN11_FREEZE
+    scratch = "7831493794c5cc996eb1fedc7844422fa2a7624252b655599a86cfc793a23ece"     # run 16 of the scratch databases
+    assert build.arguments(["out.zip", "--grain-run-freeze", scratch]).grain_run_freeze == scratch
+    for bad in ("7831493794c5", scratch.upper(), scratch + "0", "g" * 64):
+        with pytest.raises(SystemExit):
+            build.arguments(["out.zip", "--grain-run-freeze", bad])
+    dois = sorted(k for k in json.loads(build.PAPER_INFO.read_text())["papers"] if k.startswith("doi:"))[:10]
+    rows = [SimpleNamespace(id=i, doi=d[len("doi:"):], pdf_sha256=f"{i:064x}", pages=5) for i, d in enumerate(dois)]
+    assert build.grain_example(_Rows(rows))["test"] == {"run_freeze_fingerprint": LIVE_RUN11_FREEZE}
+    assert build.grain_example(_Rows(rows), scratch)["test"] == {"run_freeze_fingerprint": scratch}
+
+
+def test_a_grain_size_bundle_naming_a_freeze_no_run_has_is_refused_and_writes_nothing(two_runs):
+    engine, url, ids, fps = two_runs
+    assert LIVE_RUN11_FREEZE not in fps
+    before = every_table(url)
+    grain = {**example(slug="grain-no-run", test={"run_freeze_fingerprint": LIVE_RUN11_FREEZE}),
+             "plan_after_data": False}
+    with pytest.raises(B.BundleRefused, match=f"no completed run has the dataset freeze {LIVE_RUN11_FREEZE[:12]}"):
+        B.load(engine, *bundle(grain), by="no run")
+    assert every_table(url) == before
+    with engine.connect() as c:
+        assert B.match_run(c, LIVE_RUN11_FREEZE) == (None, [])

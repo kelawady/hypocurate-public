@@ -16272,5 +16272,54 @@
       "tests/test_example_load_safety.py::test_two_builds_of_the_same_examples_have_the_same_manifest_hash_and_the_confirmation_shows_it",
       "tests/test_example_load_safety.py::test_a_commit_whose_acknowledgement_is_lost_is_reported_as_uncertain_and_status_shows_this_bundle"
     ]
+  },
+  {
+    "key": "example_grain_run_freeze",
+    "name": "The run the grain-size example names",
+    "state": "in_force",
+    "statement": "The bundle's grain-size example names its site run by the run's dataset freeze fingerprint, and the loader uses the earliest completed run with that freeze in the database it loads into. The build script names the live run 11's freeze, e872ac75edb3dc010214775bd34fb69d4ce1aa66ac4a78f009f81b9b9134ee8f, as read from the live database by the owner (2026-11-30, read only: runs 11 and 12 both completed with it, 77 records; run 11's stored estimate 419.73474127880974, standard error 62.309086460668425, 77 records, equal to the bundle's expected numbers). A freeze is particular to its database: the plan it covers holds the question's hypothesis version id (10 on the live database), so the same records and result rebuilt in another database give another freeze. A rehearsal on a scratch database names its own run's freeze with '--grain-run-freeze', and the build then prints that the bundle is not for the live database.",
+    "value": {
+      "text": "e872ac75edb3dc010214775bd34fb69d4ce1aa66ac4a78f009f81b9b9134ee8f",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "Which run the grain-size example is loaded against on the live database; the bundle's manifest hash.",
+    "reason": "Owner, 2026-11-30: the live load stopped at section 6 step 2 because the bundle named another freeze (7831…, from a run rebuilt in a copy of the development database). The owner accepted the diagnosis and approved the fix (the live freeze in the build script, an option for rehearsals, this entry); no second-model review for this change.",
+    "evidence": [
+      "docs/reviews/stage_b_merge1_packet.md (version 4, section 13)"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-30"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "file:scripts/build_example_bundle.py:RUN11_FREEZE = \"e872ac75edb3dc010214775bd34fb69d4ce1aa66ac4a78f009f81b9b9134ee8f\""
+        }
+      ],
+      "note": null
+    },
+    "history": [
+      {
+        "value": "7831493794c5cc996eb1fedc7844422fa2a7624252b655599a86cfc793a23ece",
+        "from": "2026-11-29",
+        "to": "2026-11-30",
+        "note": "Not the live run 11's freeze. It was the freeze of a run of run 11's shape rebuilt for Stage A's A1 proof (2026-11-27) in a copy of the development database (the same claim, MPEA and the extracted records, the fixed plan, every model call to a local stub; run 16 of the preview and rehearsal databases). It has the same 77 records and result, but its plan holds another hypothesis version id (16), so its plan fingerprint (501f3f28…) and freeze differ from the live run's (8ad45067…, e872ac75…). It was put in the build script at Stage B merge 1 step 3 as run 11's without being checked against the live database. Found by the owner at section 6 step 2 of the live load, before anything was written."
+      }
+    ],
+    "notes": [],
+    "tests": [
+      "tests/test_example_load_safety.py::test_the_build_names_the_live_run_11_freeze_unless_a_rehearsal_names_its_own",
+      "tests/test_example_load_safety.py::test_a_grain_size_bundle_naming_a_freeze_no_run_has_is_refused_and_writes_nothing",
+      "tests/test_example_load_safety.py::test_with_two_completed_runs_of_the_freeze_the_earliest_is_used_and_named"
+    ]
   }
 ]

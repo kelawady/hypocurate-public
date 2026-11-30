@@ -101,3 +101,9 @@ Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
     line disposes of its engine when a command ends (`hypocurate/cli.py`), and `tests/conftest.py` tracks the engines
     tests create and disposes of them when a test database is dropped. The final suite on b09c2d4 still printed 12.
     The next step is to find the tests that leave a connection checked out (not closed or not returned) at the end.
+28. **Home answers 500 on a database that was never migrated** (owner, 2026-11-30, for merge 2; found on pull request
+    #1). This merge's Home reads the `project` table, so on a database below 0011 it answers 500
+    (`relation "project" does not exist`), where main's Home answered 303 to `/login`. This cannot happen on Render: the
+    pre-deploy migrates before the new code serves. It is the same case as packet section 7.2 (a downgrade first leaves
+    Home answering 500 until main is deployed). The CI smoke step that runs on a database never migrated now checks
+    `/queries` instead of `/` (`aa1184c`, owner-approved).
