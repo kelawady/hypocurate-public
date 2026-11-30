@@ -1,7 +1,8 @@
 # Review packet: Stage B, merge 1 (the example projects) to main
 
-Version 3, 2026-11-30. Branch `stage-b-estimate`, not pushed. Final code commit `2b550d9`; the commit that adds this
-packet changes documents only. Version 2 (commit daa5f74, code fda0d2f) went to the second model for a narrow follow-up
+Version 3.1, 2026-11-30. Branch `stage-b-estimate`, pushed with the owner's go; pull request #1. Final application
+code commit `2b550d9`. After it: this packet (documents only) and one workflow change (section 12), which the owner
+reviews before it is pushed. Version 2 (commit daa5f74, code fda0d2f) went to the second model for a narrow follow-up
 on the three parts that cannot be undone (the revert, all or nothing, the right database and run). It answered "do not
 approve": one point was a real defect in the plan (the rollback procedure); the rest tightened the owner's steps. The
 owner decided each point (2026-11-30); section 11 lists them and where each is answered. The owner approved the rollback
@@ -35,6 +36,9 @@ in this merge.
 - **Which bundle committed** (section 6, step 9): `status` shows each version's bundle SHA-256, run and stored files'
   SHA-256. A commit whose acknowledgement is lost was simulated at the database driver and tested (appendix E).
 - **The rehearsal, version 3, on `2b550d9`:** 21 checks, all passed (19 of version 2 and two new ones: another database refused before anything is read or written, and another run refused before the confirmation). The build printed the manifest hash `197e0f2b2202426e9e2b49a1890c66bb5f64d0f74e75ec2ffe2956415a496e5b`, the same as the reviewed preview build
+- **Found after the push (version 3.1):** both GitHub runs passed the whole suite and failed the next step, the
+  smoke test of the deployable image. It required Home to send a signed-out visitor to sign-in. Stage B opened Home on
+  purpose, so the workflow had to change. Version 3 said there was no workflow change; that was wrong. Section 12.
 - **The open-pages note** is unchanged at version 5.
 - **An image deleted without asking** (my error, 2026-11-30): while building, I removed the local image
   `hypocurate:stageb-fda0d2f` (`sha256:1372fa48…`), the proof image of packet version 2. Its digest and its checks are
@@ -57,7 +61,8 @@ in this merge.
   - `hypocurate examples load-bundle`: shows where it writes and what it matches, then asks for yes;
   - `hypocurate examples status`: read only;
   - `hypocurate examples check-files`.
-- **Unchanged:** no workflow change, no `render.yaml` change, no change to CLAUDE.md, the access layer, the agents,
+- **The workflow:** two smoke checks changed (section 12), with the owner's review. Nothing else in it changed.
+- **Unchanged:** no `render.yaml` change, no change to CLAUDE.md, the access layer, the agents,
   the spending code or the caps.
 - **After deploy, the examples are not there until the owner loads them** (section 6). Until then Home says the
   examples are being loaded.
@@ -550,6 +555,52 @@ rollback procedure and its proofs (section 7.3, appendix D.6), and the owner's s
 | 3. Which bundle committed | `status` shows bundle, run and file SHA-256; step 9's rule after a lost connection; the lost acknowledgement simulated and tested | Section 6 step 9, appendix E |
 | 4. The owner's steps | Section 6 rewritten: clean tree and fast-forward to the given SHA; both services' deploys; a recovery point or stop; the manifest hash; the cross-reference; what step 10 passes; one re-run each; failure before cleanup; close access first | Section 6 |
 | 5. Suspending the live site | Not rehearsed; where the controls are, stated | Section 6, step 13 |
+
+## 12. After the push: the workflow's smoke checks (version 3.1)
+
+**What failed.** Pull request #1 at `235aad6`: both GitHub runs (push 46346432949, pull request 46346437355) passed
+"Run the suite in the test image" and failed "Smoke-test the default image's default command" at:
+```
+test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8001/)" = 303
+```
+The step after it ("Start web, worker and database with Compose") has the same check on port 8000.
+
+**Why.** The checks were written when every page needed the password, so Home answered 303 to `/login`. In this merge
+Home is open. Measured locally with this merge's image (`hypocurate:stageb-2b550d9`, `sha256:7ef5a4cd…`), signed out:
+
+| Database | `/` | `/queries` | `/review` | `/health` |
+|---|---|---|---|---|
+| never migrated (the first smoke step's) | 500 (`relation "project" does not exist`) | 303 `/login` | 303 `/login` | ok, revision null |
+| migrated to 0011 (the Compose step's) | 200 ("being loaded") | 303 `/login` | — | ok, 0011, at head |
+
+Main's image (`9a27acf`) on a database never migrated: `/` 303, `/queries` 303.
+
+Home answering 500 on a database that was never migrated does not happen on Render, where the pre-deploy migrates
+before the new code serves. It is the case already noted in section 7 (a downgrade first leaves Home answering 500). It
+is not fixed here; the owner chose the workflow change alone (2026-11-30).
+
+**Why nothing caught it before.** The local suite checks the workflow file's text (`tests/test_skeleton.py`), not what
+its steps do. Neither the rehearsal nor this packet ran the smoke steps.
+
+**The change** (`.github/workflows/tests.yml`, two steps; nothing else in the workflow):
+- *the default image's smoke step* (database never migrated): `/queries` must answer 303, in place of `/`. The
+  protection checked is the same, on a page that still needs the password.
+- *the Compose step* (database migrated): `/queries` must answer 303, and `/` must answer 200 (the open Home).
+
+**Tested locally** (`~/hc-work/stage-b/smoke_local.sh`, outside the repository). It runs the two steps' check lines,
+taken from the workflow file, against this merge's image. Step 1 runs on a fresh database never migrated. Step 2 runs on a
+fresh database migrated by the image's own command, with web and worker started from the image. The development
+database is not used.
+- with the changed workflow: both steps pass, the worker is running, no error in the web log, `SMOKE OK`
+  (`~/hc-work/stage-b/smoke_new.log`);
+- the control, with the workflow before the change: both steps fail, `SMOKE FAILED`
+  (`~/hc-work/stage-b/smoke_control.log`), as on GitHub.
+
+The script is not the GitHub job. It does not use Compose's network or Compose's own migrate service, and GitHub's run
+on the pushed commit is the check that counts.
+
+**Rule 9.** A workflow change needs the owner's explicit review. This one changes only check lines; it adds no
+condition and cannot skip a step. It is pushed only after the owner approves the diff.
 
 ## Appendix A. Migration 0011's checks, as the database reports them
 
