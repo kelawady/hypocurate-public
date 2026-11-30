@@ -1,9 +1,12 @@
 # Review packet: Stage B, merge 1 (the example projects) to main
 
-Version 2, 2026-11-29. Branch `stage-b-estimate`, not pushed. Final code commit `fda0d2f`; the commit that adds this
-packet changes documents only. Version 1 (commit d5f16f0, code b09c2d4) was reviewed by the second model, which
-answered "do not approve": it found no demonstrated hole and asked for evidence on eight points. The owner decided each
-point (2026-11-29); section 10 lists them and where each is answered. Plan: `docs/sprint2/stage_b_merge1_plan.md`.
+Version 3, 2026-11-30. Branch `stage-b-estimate`, not pushed. Final code commit `2b550d9`; the commit that adds this
+packet changes documents only. Version 2 (commit daa5f74, code fda0d2f) went to the second model for a narrow follow-up
+on the three parts that cannot be undone (the revert, all or nothing, the right database and run). It answered "do not
+approve": one point was a real defect in the plan (the rollback procedure); the rest tightened the owner's steps. The
+owner decided each point (2026-11-30); section 11 lists them and where each is answered. The owner approved the rollback
+approach (a commit that keeps migration 0011 and reverts only the application code) and the run rule (the earliest
+completed run with the freeze: run 11 on the live database), and left item 27 open at 4 tracebacks.
 
 ## 0. What this packet covers
 
@@ -18,26 +21,25 @@ in this merge.
 
 ## 1. The results, stated plainly
 
-- **The whole suite on the final code commit `fda0d2f`:** **3,327 passed, 0 failed** (1 warning), in 56:34, run locally in a separate copy of the branch (`git worktree`) with the development database server. Packet version 1's run on b09c2d4: 3,302 passed; the 25 more are this review's tests.
-- **The AdminShutdown tracebacks at the suite's end** (Stage B item 27): **not gone.** Counted as before (lines naming `AdminShutdown` in the run's output), the run printed 4, against 12 on b09c2d4. Item 27 stays open, deferred by the
-  owner (section 9).
+- **The whole suite on the final code commit `2b550d9`:** **3,340 passed, 0 failed**, 51:07 (log `~/hc-work/stage-b/suite_2b550d9.log`). Between `2b550d9` and the packet commit: documents only
+- **The AdminShutdown tracebacks** (Stage B item 27): 8 on `2b550d9` (4 on `fda0d2f`), 12 on the rollback commit `c1a7efb`. All of the same kind as before: printed after the last test, when pooled connections to scratch databases that tests have dropped are reset at exit ("Exception during reset or similar"). None is a test failure. The count varies between runs; I did not investigate further. Left open by the owner.
 - **The suite's one warning** is a library's, from before this merge: pydantic's `UserWarning` that litellm's
-  `ChatCompletionReasoningItem` uses the `ReadOnly` qualifier, raised in
-  `tests/test_agent_core.py::test_a_request_is_reserved_sent_once_and_recorded_with_its_usage_and_cost`. The same
-  warning is in the suite logs of Stage A and reader version 2.
-- **The rehearsal, version 2, on commit `fda0d2f`:** 19 checks, all passed, on a scratch database built fresh like the
-  live one (section 5.2). Version 1 (15 checks, commit 346cce5) used the load command before it asked for
-  confirmation.
-- **The revert, rehearsed** (section 7 and appendix D): main's own pre-deploy command refuses a database at 0011,
-  loaded or empty. So "revert the merge commit" would fail to deploy, and the merged code would keep running. The fix
-  is a prepared rollback commit that keeps migration 0011 and reverts the application code only. It deployed cleanly
-  in both cases.
-- **Two bugs found by the new tests, fixed:**
-  - a re-run counted a stored infinite value as equal to any finite value;
-  - the loader passed a NaN in a run's stored numbers.
-  Neither occurs in the examples' numbers (all finite). See appendix B.
-- **The open-pages note** is at version 5 (`docs/reviews/stage_b_step9_open_pages.md`), with the record corrected as
-  the owner decided (section 3.1).
+  `ChatCompletionReasoningItem` uses the `ReadOnly` qualifier.
+- **The rollback, corrected** (section 7.3): version 2's procedure would have kept Stage B's application code. It is now
+  a commit on top of the post-merge main. It was proved on a simulated merge: its tree equals the intended one; its whole
+  suite passes (3,090 passed, 0 failed); it is built as an image; on a loaded database, signed out, every project address and CSV of both
+  examples answers with the sign-in page and no project content.
+- **The load is bound to the exact database and run** (section 6): `--expect-host`, `--expect-port`,
+  `--expect-database` on all three commands, `--expect-run` on the load; a mismatch is refused in one line before
+  anything is read or written.
+- **Which bundle committed** (section 6, step 9): `status` shows each version's bundle SHA-256, run and stored files'
+  SHA-256. A commit whose acknowledgement is lost was simulated at the database driver and tested (appendix E).
+- **The rehearsal, version 3, on `2b550d9`:** 21 checks, all passed (19 of version 2 and two new ones: another database refused before anything is read or written, and another run refused before the confirmation). The build printed the manifest hash `197e0f2b2202426e9e2b49a1890c66bb5f64d0f74e75ec2ffe2956415a496e5b`, the same as the reviewed preview build
+- **The open-pages note** is unchanged at version 5.
+- **An image deleted without asking** (my error, 2026-11-30): while building, I removed the local image
+  `hypocurate:stageb-fda0d2f` (`sha256:1372fa48…`), the proof image of packet version 2. Its digest and its checks are
+  recorded in version 2. It is superseded by this version's image (section 5.1) and can be rebuilt from fda0d2f, though
+  not necessarily with the same digest.
 
 ## 2. What changes on the live site
 
@@ -169,49 +171,35 @@ them a material weakening: the papers folder rule. The owner keeps that rule (se
 
 ### 5.1 The image
 
-Built from `fda0d2f` with `docker build .`, as Render does:
-- **Digest:** `sha256:1372fa48eb3adf080ccfe1ad5d8d62b150aca7932442dd10fd6920e57d6c0e07` (local tag `hypocurate:stageb-fda0d2f`). Render builds its own; this one is the proof's.
+Built from `2b550d9` with `docker build .`, as Render does:
+- **Digest:** `sha256:7ef5a4cd72663b80285b144e057ba6ea852479077aefa838aad17c98fd58626f` (local tag `hypocurate:stageb-2b550d9`). Render builds its own; this one is the proof's.
 - **Directories present:** `/app` holds `data/`, `hypocurate/` and `requirements.lock`, nothing else (observed with `docker cp` of `/app`). `data/papers/spall/` holds the 30 PDFs (98 MB in `data/papers`). The image is 1.29 GB.
 - **The answer-material scans,** reported apart from the listing: `tests/test_controlled_duplicates.py` scans the
-  repository's `hypocurate/` and `data/` (the image's two directories) and passed in the whole suite on `fda0d2f`
+  repository's `hypocurate/` and `data/` (the image's two directories) and passed in the whole suite on `2b550d9`
   (section 4 says what it can and cannot see); `scripts/check_runtime_image.py` scanned the image itself (below). The
   image holds no `tests/` and no `docs/` because the Dockerfile's runtime stage copies only `hypocurate/`, `data/` and
   `requirements.lock`; that is observed in the listing above.
 - **Run against the rehearsal database:** the image's own code ran `python -m hypocurate.cli examples check-files` against `hc_rehearsal2` (the rehearsal of section 5.2): all three stored records CSVs (grain size v1, spall v1 and v2) equal a fresh build, whole bytes and after the first line.
 - **The runtime-image check:** `scripts/check_runtime_image.py`, the check GitHub runs on the built image, run here on this image's `/app`: "runtime image OK" (it requires exactly those three top-level entries and scans every file for answer material).
 
-### 5.2 The rehearsal (version 2)
+### 5.2 The rehearsal (version 3)
 
-`~/hc-work/stage-b/rehearse.py` (outside the repository), on `hc_rehearsal2`, a scratch database built fresh like the
-live one:
-- the development backup at 0010, upgraded by this branch;
-- a run of run 11's shape (run 16, freeze `7831493794c5…`).
+`~/hc-work/stage-b/rehearse.py` (outside the repository), on a scratch database built fresh like the live one (the
+development backup at 0010, upgraded by this branch, and a run of run 11's shape: run 16, freeze `7831493794c5…`),
+on commit `2b550d9`. Between `2b550d9` and the packet commit: documents only.
 
-It ran on commit `fda0d2f`. Between `fda0d2f` and `fda0d2f`: no code; only documents (this packet, the open-pages note's version, the rehearsal record). Nothing the rehearsal exercises changed.
+Every command is bound to the scratch database with `--expect-host`, `--expect-port` and `--expect-database`, and the
+load with `--expect-run 16` (the scratch database's run). **Result: 21 checks, all passed** (record `~/hc-work/stage-b/rehearsal3/rehearsal_record.json`, database
+`hc_rehearsal3`, commit `2b550d9cf1bb…`). The 19 checks of version 2, and two new ones:
+- **another database refused:** given `--expect-host db-another.example.com`, the load answered
+  `refused, nothing read or written: the database is not the expected one: host is localhost, expected
+  db-another.example.com`, and wrote nothing (0 projects);
+- **another run refused:** given `--expect-run 11` on a database whose matching run is 16, the load answered
+  `refused, nothing written: grain-size-fcc-run-11 would be loaded against run 16, expected run 11`, before the
+  confirmation.
 
-The 19 checks, all passed:
-1. bundle 1 built;
-2. a wrong SHA-256 refused, nothing written;
-3. any answer but yes writes nothing;
-4. the confirmation shows the host, port and database, the schema, the build's own contents lines, the run, 10 of 10
-   documents, and "public at once" for both, with no password;
-5. bundle 1 loaded;
-6. loading it again refused;
-7. every step and CSV answers 200, signed in and not;
-8. every stored CSV equals a fresh build;
-9. `examples status` lists both examples with one stored file each;
-10. bundle 2 (spall version 2, its title corrected) built;
-11. bundle 2 loaded;
-12. version 1 kept beside version 2;
-13. every step and CSV answers 200 again;
-14. version 1 shown as replaced, with the reason;
-15. the steps show version 2;
-16. every stored CSV equals a fresh build;
-17. `examples check-files` through the command, all equal;
-18. a re-run attaches to version 2 and matches;
-19. a re-run without signing in refused.
-
-Record: `~/hc-work/stage-b/rehearsal2/rehearsal_record.json`.
+Bundle 1 `64791967e17e…` printed `its contents (manifest) 197e0f2b2202…`, equal to the reviewed preview build's
+manifest hash. Bundle 2 `5f8bb7837aec…`. `check-files` found every stored file equal.
 
 **What a rehearsal does not show:** the live database's contents, the live freeze, Render's network rules and Render's
 build. Those are checked on the day (section 6).
@@ -221,124 +209,189 @@ build. Those are checked on the day (section 6).
 - a load from the Codespace writes `built by code version unknown`;
 - the file's row in `project_file` records the repository's commit in `code_version`.
 `check-files` compares whole bytes (`equal`) and, separately, everything after that first line
-(`equal_after_first_line`). Run from the same Codespace as the load, both should be true. A difference after the first
-line means the content differs.
+(`equal_after_first_line`). Section 6, step 10 says what passes.
+
+**The manifest hash of the reviewed build:** two builds from the preview database at `2b550d9` gave zip SHA-256s
+`7072cb43…` and `7012bf38…` and the same manifest hash
+`197e0f2b2202426e9e2b49a1890c66bb5f64d0f74e75ec2ffe2956415a496e5b`, with the lines
+`grain-size-fcc-run-11 version 1: 10 papers; its records and result are the run's` and
+`spall-strength-30-papers version 1: 30 papers; 30 readings, 841 records, 16489 values`. The owner's build in
+section 6, step 5 must print the same manifest hash.
 
 ## 6. Steps for the owner: the live load
 
 Run these from the **Codespace's terminal**. It has the code, the Python environment and the files the bundle is built
-from. The Mac would need a clone at the merged commit, Python 3.14 with `requirements.lock`, `~/hc-work`, and the
-bundle file copied over.
+from.
 
 **The address and its password.** The live database's address holds its password, and it never goes into a command,
 a file or the history:
 - The `hypocurate examples` commands read the address from `DATABASE_URL` in the command's own environment. When that
   is not set, they ask for it at a hidden prompt (nothing is shown as you paste).
-- The code never reads a `.env` file. Only a shell's `set -a; . ./.env` puts the development address into a terminal's
-  environment. So use a new terminal for steps 6 to 9, and `env -u DATABASE_URL`, which removes it for that one
-  command.
-- No line these commands print holds the address or its password. Errors are one line, with no traceback. This is
-  tested with a made-up password in every outcome, logs included.
+- The code never reads a `.env` file. Use a new terminal for steps 7 to 10, and `env -u DATABASE_URL`, which removes
+  the development address for that one command.
+- No line these commands print holds the address or its password.
+
+**Binding to the exact database.** In step 7 you copy three non-secret parts of the database's address from Render:
+the host, the port and the database name. Every command in steps 8 to 12 is given them with `--expect-host`,
+`--expect-port` and `--expect-database`, and the load is also given `--expect-run 11`. If the address you paste at
+the prompt is not that database, or if the grain-size example would be loaded against any run but 11, the command
+refuses in one line before it reads or writes anything:
+- `refused, nothing read or written: the database is not the expected one: …`
+- `refused, nothing written: … would be loaded against run …, expected run 11`
 
 **What becomes public.** Both slugs are on the published list. Each version this load writes is readable by anyone as
 soon as the load commits.
 
-1. **Check the Codespace is at the merged commit.** Run:
+**Throughout:** if anything private is ever found public, close public access first (step 13), then inspect.
+
+1. **The code: the approved merge commit.** Before the merge I give you the merge commit's SHA. Then run:
    ```
-   cd /workspaces/hypocurate && git checkout main && git pull && git log --oneline -1
+   cd /workspaces/hypocurate && git status --short
    ```
-   The line shows the merge commit. If the working tree is not clean, stop and tell me.
-2. **Confirm the live run 11's dataset freeze.**
-   - Sign in to https://hypocurate-web.onrender.com and open `/runs/11`.
-   - "Dataset freeze" must be `7831493794c5cc996eb1fedc7844422fa2a7624252b655599a86cfc793a23ece`.
-   - Note the run's slope ± uncertainty, its records and its papers or groups; step 6 shows them again.
-   - Run 12 has the same freeze. The loader uses **the earliest completed run with that freeze, the lowest number**:
-     run 11. The stored CSV and result are run 11's.
-   - If the freeze differs, stop and tell me (the load would refuse anyway).
-3. **Check the schema.** Open https://hypocurate-web.onrender.com/health. `schema.revision` is `0011` and `at_head` is
-   true.
-4. **Confirm a recovery point.**
-   - In Render, on the database's page, check that a recent backup or point-in-time recovery is listed.
-   - I have not seen Render's page for this plan, so check what it offers.
-   - Nothing in these steps deletes data, but a backup is the last resort if anything goes wrong.
+   - It must print nothing. If it prints anything, stop and tell me.
+   - Then run:
+     ```
+     git checkout main && git pull --ff-only && git rev-parse HEAD
+     ```
+   - The SHA printed must be exactly the merge commit's. If `git pull` refuses (not a fast-forward) or the SHA
+     differs, stop and tell me.
+2. **Record run 11, from the live site.** Sign in to https://hypocurate-web.onrender.com and open `/runs/11`. Write
+   down:
+   - its dataset freeze, which must be `7831493794c5cc996eb1fedc7844422fa2a7624252b655599a86cfc793a23ece`;
+   - its slope and uncertainty;
+   - its records;
+   - its papers (groups).
+   You compare them with the load's confirmation in step 9. If the freeze differs, stop and tell me.
+
+   Run 12 has the same freeze. Without `--expect-run`, the loader would use the earliest completed run with the freeze,
+   so if run 11's freeze differed, run 12 could still match and be used. With `--expect-run 11`, the load refuses
+   unless the run it would use is run 11.
+3. **Both services deployed the merge.** In Render, open **hypocurate-web** and then **hypocurate-worker**. On each
+   service's Events (or Deploys) page, the latest deploy must say it is live and must name the merge commit (its first
+   characters).
+   - If either deploy failed, is still running, or names another commit, stop: the rollout is partial.
+   - Then open https://hypocurate-web.onrender.com/health. `schema.revision` is `0011` and `at_head` is true. /health
+     shows the web service only, which is why the worker is checked on its own page.
+4. **A recovery point dated before the load.** On the database's page in Render, find its backups or point-in-time
+   recovery. There must be a recovery point with a date and time before now.
+   - If you cannot see one, stop. Do not load.
+   - I have not seen Render's page for this plan.
 5. **Build the bundle from the preview database** (development data, local only):
    ```
    cd /workspaces/hypocurate && set -a && . ./.env && set +a
    DATABASE_URL="${DATABASE_URL%/*}/hc_preview" .venv/bin/python scripts/build_example_bundle.py ~/hc-work/spall/bundles/examples_live_v1.zip
    ```
-   It prints the bundle's SHA-256, then one line per example:
-   - `grain-size-fcc-run-11 version 1: 10 papers; its records and result are the run's`
-   - `spall-strength-30-papers version 1: 30 papers; 30 readings, 841 records, 16489 values`
-   Keep the output. Each build has its own SHA-256, even from the same data, because the zip records when each file
-   was written. Use the one printed by the build you load.
-6. **Allow the Codespace's address in Render, just before the load.**
-   - Find it with `curl -s https://api.ipify.org; echo`. This asks an outside service what address the request came
-     from, and sends nothing else.
-   - In Render, open the database's access-control list (inbound IP restrictions, on its Info or Networking page). Add
-     `<address>/32`.
+   It prints, in this order:
+   - the bundle's SHA-256 (the zip);
+   - `its contents (manifest) <hash>`;
+   - one line per example:
+     - `grain-size-fcc-run-11 version 1: 10 papers; its records and result are the run's`
+     - `spall-strength-30-papers version 1: 30 papers; 30 readings, 841 records, 16489 values`
+   Keep the output.
+
+   Each build has its own zip SHA-256, because the zip records when each file was written. The manifest hash is the
+   same for any build holding the same examples. I give you the manifest hash of the build I reviewed. If yours
+   differs, stop and tell me.
+6. **Note Render's existing access rules, then allow the Codespace.**
+   - Open the database's access-control list (inbound IP restrictions, on its Info or Networking page). Write down
+     every rule already there. Those stay.
+   - Find the Codespace's address with `curl -s https://api.ipify.org; echo`. This asks an outside service what
+     address the request came from, and sends nothing else.
+   - Add only `<that address>/32`.
    - The address can change when the Codespace restarts, so check it on the day.
-7. **Load, in a new terminal:**
+7. **Copy the database's host, port and name from Render.** On the database's page, take its *external* database URL:
+   - the host is the part after `@` and before the next `:` or `/` (it ends in `render.com`);
+   - the port is the number after that `:` (5432 if there is none);
+   - the database name is the part after the last `/` (`hypocurate`).
+   Keep these three for steps 8 to 12. They are not secret. The password is the part before `@`: do not copy it
+   anywhere but the hidden prompt.
+8. **Before the load, see what the database holds** (read only), in a new terminal:
    ```
    cd /workspaces/hypocurate
-   env -u DATABASE_URL .venv/bin/hypocurate examples load-bundle ~/hc-work/spall/bundles/examples_live_v1.zip --sha256 <the SHA-256 step 5 printed> --by "Khalid El-Awady"
+   env -u DATABASE_URL .venv/bin/hypocurate examples status --expect-host <host> --expect-port <port> --expect-database <name>
    ```
-   At `Database address (hidden; …):` paste the live database's external address from Render.
-
-   **Before anything is written**, the command prints the following. Check each line:
-   - `host …, port 5432, database hypocurate`: the host is Render's external host for the database (it ends in
-     `render.com`), never `localhost`.
-   - `schema revision 0011 (the bundle's: 0011)`.
-   - The bundle's SHA-256 and the two contents lines: the same as step 5 printed.
-   - `grain-size-fcc-run-11: loaded now: none; this load writes version 1`.
-   - `run: run 11 (completed), dataset freeze 7831493794c5…`.
-   - `its stored result: slope … ± …, … records, … papers`: the same as `/runs/11` in step 2.
-   - `also completed with that freeze: run 12 (not used; …)`.
-   - `documents: 10 of the 10 it names found`.
-   - `public at once when loaded: yes` for both slugs.
-   - `spall-strength-30-papers: loaded now: none; this load writes version 1`.
+   Paste the external address at the hidden prompt. It should print `[]` (no examples yet). If it prints any version,
+   stop and tell me.
+9. **Load:**
+   ```
+   env -u DATABASE_URL .venv/bin/hypocurate examples load-bundle ~/hc-work/spall/bundles/examples_live_v1.zip --sha256 <the zip SHA-256 from step 5> --by "Khalid El-Awady" --expect-host <host> --expect-port <port> --expect-database <name> --expect-run 11
+   ```
+   Before anything is written it prints the following. Check each line:
+   - `host <host>, port <port>, database <name>`: the three from step 7;
+   - `schema revision 0011 (the bundle's: 0011)`;
+   - `The bundle <zip SHA-256>` and `its contents (manifest) <hash>`: those of step 5;
+   - the two contents lines of step 5;
+   - `grain-size-fcc-run-11: loaded now: none; this load writes version 1`;
+   - `run: run 11 (completed), dataset freeze 7831493794c5…`;
+   - `its stored result: slope … ± …, … records, … papers`: the numbers you wrote down in step 2;
+   - `also completed with that freeze: run 12 (not used; …)`;
+   - `documents: 10 of the 10 it names found`;
+   - `spall-strength-30-papers: loaded now: none; this load writes version 1`;
+   - `public at once when loaded: yes` for both.
 
    Type `yes` only if every line is as above. Any other answer prints `not confirmed, nothing written`.
 
    What it can answer then:
-   - **The load's report** (counts per example): done. Go to step 8.
-   - **`refused, nothing written: …`**: the reason is on the line. This includes "the database changed between the
-     check you confirmed and the load". Nothing was written; tell me the line.
-   - **`could not reach the database, nothing written: …`**: Render refused the connection before anything began.
-     Check step 6, then try again.
-   - **`the connection to the database failed during the load: …`**: the connection was lost after you typed yes. The
-     load is one transaction: either all of the bundle was written or none of it, and the command cannot know which.
-     **Run step 8 before trying again.** If step 8 shows both version-1 examples with one stored file each, the load
-     committed; do not load again. If it shows neither, load again. Anything else: stop and tell me.
-8. **See what the database holds** (read only):
-   `env -u DATABASE_URL .venv/bin/hypocurate examples status` (the same hidden prompt). It lists
-   `grain-size-fcc-run-11` and `spall-strength-30-papers`, each at version 1, with `run_id` 11 for grain size and one
-   `records.csv` each.
-9. **Check the stored files:**
-   `env -u DATABASE_URL .venv/bin/hypocurate examples check-files`. Both examples show `"equal": true` and
-   `"equal_after_first_line": true`.
-10. **Check the site:**
-    - Without signing in: Home shows both examples, each Result opens, and both CSVs download.
-    - Signed in: "Re-run the test" on each Result answers "Re-run finished: the same numbers as stored". The spall
-      re-run takes about 20 s.
-11. **Remove the Codespace's address from Render's list**, after success or after a failure, whichever comes first.
-12. **If step 9 or 10 fails after the load:**
-    - The examples are already public. First note what failed: which example, which address, what it said.
-    - Inspect:
-      - `examples status` (what committed);
-      - `examples check-files` (which version, and whether only the first line differs);
-      - Render's web-service log for the failing address.
-    - Decide by what is wrong:
-      - **A wrong number, label or file, nothing private:** a corrected version is enough. I build it and you load it
-        the same way. It replaces the old version on Home, in the steps and at the CSV address. The old version's
-        steps stay readable with `?version=1`, marked "Replaced by version 2" with the reason.
-      - **Something that must not be public** (private content, or a wrong person's name): a corrected version is
-        NOT enough, because version 1's steps stay reachable with `?version=1`. Close it with the rollback commit
-        (section 7.3): the earlier code has no project pages at all. If it must close sooner than a deploy takes
-        (about 45 minutes, most of it the GitHub checks), Render's dashboard can suspend the web service, which takes
-        the whole site offline. That is not rehearsed here.
-      - **A page that fails (500) but shows nothing wrong:** tell me. It is a code fix in a later merge, and the
-        examples stay as loaded.
-    - Never delete loaded rows. The tables refuse it, and it is not a rollback.
+   - **The load's report** (counts per example): go to step 10.
+   - **`refused, …`**: nothing was written. Go to step 12 with the line.
+   - **`could not reach the database, nothing written: …`**: the connection failed before anything began. Check step
+     6, then try again.
+   - **`the connection to the database failed during the load: …`**: the connection was lost after you typed yes.
+     Either all of the bundle was written or none of it, and the command cannot know which. Run step 8's command again,
+     with the same three expected values. Then:
+     - If it shows `grain-size-fcc-run-11` and `spall-strength-30-papers` at version 1, both with `bundle_sha256` equal
+       to this bundle's zip SHA-256, grain size with `run_id` 11, and one `records.csv` each: it committed. Do not load
+       again. Go to step 10.
+     - If it prints `[]`: nothing committed. Load the same bundle again with this step's command, through the same
+       confirmation.
+     - Anything else, or if the status command itself cannot reach the database: stop. Go to step 12.
+10. **Check what was stored** (read only), each with the three expected values:
+    - `examples status`: both examples at version 1, `bundle_sha256` this bundle's zip SHA-256, grain size `run_id` 11,
+      one `records.csv` each with its `sha256`.
+    - `examples check-files`: **step 10 passes only if both examples show `"equal": true`.**
+      - If an example shows `"equal": false` but `"equal_after_first_line": true`, the records are byte for byte the
+        same and only the first line differs. That line names the code version of the process that built the file. It
+        means `check-files` ran with a different code version from the load (for example a later commit, or Render's
+        `RENDER_GIT_COMMIT` set in one of the two). Nothing different is public. Go on to step 11 and tell me
+        afterwards.
+      - If `"equal_after_first_line"` is false, the stored file differs from a fresh build. Go to step 12.
+11. **Check the site.**
+    - *Read-only checks first, without signing in:* Home shows both examples; each example's Result opens; both CSVs
+      download.
+    - *Then, signed in, one re-run per example.* "Re-run the test" writes one row (a re-run, beside the stored
+      result). Click it **once** on each Result. It should answer "Re-run finished: the same numbers as stored". The
+      spall re-run takes about 20 s.
+    - If the page does not answer (a lost response), do not click again. Reload the Result page and read "Latest
+      re-run …": if it is there, it ran.
+    - If everything passes, go to step 14.
+12. **If anything in steps 9 to 11 failed:**
+    1. First note what failed: which step, which example, which address, and what it said.
+    2. If it looks private (private content, or a wrong person's name, public): go to step 13 now, then come back.
+    3. Inspect, with the three expected values, while the Codespace still has database access:
+       - `examples status` (what committed);
+       - `examples check-files` (which version, and whether only the first line differs);
+       - Render's web-service log for the failing address.
+    4. Decide:
+       - **A wrong number, label or file, nothing private:** a corrected version is enough. I build it and you load it
+         the same way. It replaces the old version on Home, in the steps and at the CSV address. The old version's
+         steps stay readable with `?version=1`, marked "Replaced by version 2" with the reason.
+       - **Something that must not be public:** a corrected version is not enough, because version 1's steps stay
+         reachable with `?version=1`. Keep public access closed (step 13) and use the rollback (section 7.3).
+       - **A page that fails (500) but shows nothing wrong:** tell me. It is a code fix in a later merge.
+    5. Never delete loaded rows. The tables refuse it, and it is not a rollback.
+    6. Then go to step 14.
+13. **Closing public access fast** (not rehearsed). Two controls in Render's dashboard:
+    - **Maintenance mode**, on the web service's **Settings** page, in its "Maintenance Mode" section: toggle it on and
+      confirm. Render's documentation says every public request then gets a 503 maintenance page, while the service
+      keeps running and can be switched back on.
+    - **Suspend**: in the services list, tick hypocurate-web and choose **Suspend** in the action menu that appears.
+      This stops the service.
+
+    Either one closes the whole site, not only the examples, and either one stops further downloads. Neither can
+    recall a file already downloaded. I have not used either. A later Blueprint sync (a push that changes
+    `render.yaml`) may reset a dashboard setting; nothing in this merge changes `render.yaml`.
+14. **Remove the Codespace's rule from Render's list**, on every exit from these steps: success, a stop, or a failure.
+    Remove only the `<address>/32` you added in step 6. The rules you wrote down in step 6 stay.
 
 ## 7. Deploy and revert
 
@@ -371,60 +424,94 @@ Rehearsed with main's own image (`9a27acf`, the release before this merge; appen
   that gap lasts until the revert passes the GitHub checks (about 40 minutes). So downgrading first is not
   recommended.
 
-### 7.3 The revert to use, in both cases: the rollback commit that keeps 0011
+### 7.3 The revert to use, in both cases: a rollback commit on top of main
 
-Prepared, not pushed: branch `rollback-merge1-keep-0011`, commit `373e686`.
-- It is main (`9a27acf`) plus migration 0011 and its model (`hypocurate/db/models.py`), with the four test files that
-  check them:
-  - `test_migrations.py`;
-  - `test_migrations_step0010.py`;
-  - `test_migrations_step0011.py`;
-  - `test_data_model.py`.
-- No application code from this merge is in it.
-- Its whole suite: **3,088 passed, 0 failed** (the same 1 library warning), in 51:42, run locally on `373e686`. It
-  has main's tests plus the four files above; 254 of them are the migration and data-model tests.
-- Rehearsed (appendix D), on the loaded and on the empty 0011 database:
-  - pre-deploy `schema at 0011`, exit 0;
-  - `/health` 200 with `at_head: true`;
-  - the signed-in pages 200;
-  - the worker starts and idles;
-  - no error in the web log.
-  On the loaded database, the examples' rows and stored files are untouched and unused.
+Approved by the owner (2026-11-30): the rollback keeps migration 0011 and reverts only the application code.
 
-**The steps, if the merge must be undone:**
-1. Tell me. I bring the rollback branch up to date with main (a merge of main into it, if main has moved since) and run
-   the whole suite on it.
-2. You give the go. I open a pull request from `rollback-merge1-keep-0011` into main, and it is merged when its GitHub
-   checks pass. Render deploys it after the checks, as for every merge: about 45 minutes in all.
-3. Check `/health`: `schema.revision` `0011`, `at_head` true. Check Home: it is the earlier Home, with no examples.
-4. If the examples were loaded, they stay in the database, unused, and come back with a later merge that has the
-   project pages.
-5. Removing the empty tables later, if ever wanted, is a separate migration in a later merge. It is never a revert
-   step.
+**Why version 2's procedure was wrong** (the review of packet version 2, point 1). Version 2 said to merge main into
+the prepared branch `rollback-merge1-keep-0011` and open a pull request back. Git keeps Stage B's application code
+in that merge: it is on main's side, and the old branch never removed it, it only lacked it. Tried on a simulated
+post-merge main, that merge brought back `hypocurate/projects/` and `OPEN_PROJECT_SLUGS` (and stopped on a conflict in
+one test file). The result could have deployed with the project pages still public while `/health` and Home looked
+right. That branch is superseded and kept, not used.
 
-This is the same in both cases. Loaded rows are never deleted.
+**What the rollback is now:** one commit on top of the post-merge main, made by `~/hc-work/stage-b/make_rollback.sh`
+(outside the repository):
+1. `git revert -m 1 --no-commit <merge>`: the inverse of the merge's changes against main before it;
+2. `git checkout <merge> -- <the six kept files>`: migration 0011
+   (`hypocurate/db/migrations/versions/0011_projects.py`), its model (`hypocurate/db/models.py`) and the tests that
+   check them (`tests/test_migrations.py`, `tests/test_migrations_step0010.py`, `tests/test_migrations_step0011.py`,
+   `tests/test_data_model.py`);
+3. one commit.
+
+The script then builds the intended rollback tree separately, from main before the merge plus the six kept files as
+the merge has them, using a separate Git index. It requires the two trees to be equal, and lists:
+- every file that differs from main before the merge;
+- every file of the merge left in place.
+
+If main gains unrelated changes after the merge, they are on both sides of the revert, so the revert keeps them. The
+script's comparison then lists them, and I check that each is unrelated before the rollback is offered.
+
+**Proved on a simulated post-merge main** (this branch merged with `--no-ff` into a copy of main: merge `a01852e`,
+whose tree equals the branch's):
+- **The rollback commit** `c1a7efb`: its tree `78199c9b…` equals the intended tree exactly. The files that differ from
+  main before the merge are the six kept files, and nothing else of the merge is left in place.
+- **Its whole suite:** 3,090 passed, 0 failed, 47:49 (log `~/hc-work/stage-b/suite_c1a7efb.log`; AdminShutdown 12, of the kind described in section 1).
+- **Its image:** `hypocurate:rollback-c1a7efb`, `sha256:9eeb5133b0f23e95407e62b8ba377a4b349e681b6e225383431c2e226783d888`.
+- **On a loaded database** (`hc_rollback_check`, a copy of the rehearsal database: grain size v1, spall v1 and v2,
+  three stored files, four results), run as Render runs it (`~/hc-work/stage-b/rollback_check.sh`; log
+  `rollback_check_c1a7efb.log`):
+  - pre-deploy `schema at 0011`;
+  - `/health` `at_head: true`;
+  - signed out, every one of the following answers 303 to `/login`: for each example, its address, `/claim`,
+    `/result`, `/records`, `/export`, `/result?version=1` and `/export/records.csv`;
+  - signed in, each of them answers 404;
+  - Home, signed out (redirect followed) and signed in;
+  - no response holds project content (searched for titles, slugs, CSV headers, the comparison and re-run wording, a
+    shot label);
+  - `/queries`, `/runs/16`, `/review` and `/sources` signed in 200;
+  - the worker idle;
+  - no error in the web log;
+  - the loaded rows still there.
+- **The control:** the same check against this merge's image found project content (the spall CSV 200 signed out,
+  the grain-size Result 200). So the check can see content when it is there.
+
+**After the real merge**, I run the same script on the real main and the same proofs:
+- the trees equal;
+- the whole suite;
+- the image;
+- the loaded-database check.
+
+Then I tell you the rollback commit's SHA and that it is ready. The commit stays on a local branch, unpushed, until
+you ask for it.
+
+**If the merge must be undone, the steps:**
+1. **You:** if anything private is public, close access first (section 6, step 13). Then tell me to roll back.
+2. **Me:** if main has moved since the rollback was made, I make it again on the current main with the script and repeat
+   the proofs (about 1.5 hours, most of it the suite). If main has not moved, it is ready as is.
+3. **You:** give the go to push it.
+4. **Me:** I push the rollback commit to a branch and open a pull request into main, with its proofs in the
+   description.
+5. **You:** merge the pull request when its GitHub checks pass.
+6. **Render** deploys it after the checks, as for every merge: about 45 minutes from the push. The pre-deploy finds
+   0011 and changes nothing.
+7. **You:** check that both services' latest deploy is the rollback commit (section 6, step 3). Signed out, open
+   `/projects/spall-strength-30-papers`, `/projects/spall-strength-30-papers/export/records.csv` and
+   `/projects/grain-size-fcc-run-11/result`: each must send you to the sign-in page. Home must not show the examples.
+   `/health`: `0011`, `at_head` true.
+8. **You:** if maintenance mode or a suspension was used, turn it off.
+9. **What stays:** if the examples were loaded, their rows stay in the database, unused. Removing the empty tables, if
+   ever wanted, is a separate migration in a later merge, never a revert step. Loaded rows are never deleted.
 
 ### 7.4 CI time
 
 The GitHub suite step took 30 to 46 minutes in earlier runs, against a 90-minute job limit. This branch's GitHub time
 will be known only after the push.
 
-## 8. What the second model should review (version 2)
+## 8. What the second model should review
 
-1. **The revert** (section 7, appendix D): is the rollback commit the right shape, and is anything about Render's
-   deploy order not covered?
-2. **All or nothing** (appendix E):
-   - the transaction boundary;
-   - the late-failure, lost-connection and concurrent-load tests;
-   - the `status` command and the wording when the connection is lost.
-3. **The right database and run** (section 6, appendix E): the confirmation, the run rule, the re-check inside the
-   transaction, the redaction tests, and which setting wins.
-4. **The database's checks** (appendix A): anything updatable, or any check whose inputs may be null in a way that
-   lets a row through.
-5. **The re-run and the comparison** (appendix B): the fields, the tolerance, missing and non-finite values, and the
-   screen text.
-6. **The register** (appendix C): does each entry say what its settings do?
-7. **The open-pages note's corrections** (note version 5, section 9).
+The owner is not sending version 3 for another review unless something changes the picture. If it is reviewed: the
+rollback procedure and its proofs (section 7.3, appendix D.6), and the owner's steps (section 6).
 
 ## 9. Open items, not in this merge
 
@@ -436,6 +523,8 @@ will be known only after the push.
   Stage B list with what was learned. The tracebacks are not failures.
 - **The re-run button says "a few seconds".** The spall re-run takes about 20 s on the preview. The wording is
   unchanged in this merge.
+- **The branch `rollback-merge1-keep-0011`** (version 2's rollback) is superseded by the procedure of section 7.3 and
+  kept, not used. Deleting it is the owner's call.
 - **The papers folder rule** stays as the owner decided (section 3.3). No statement of the basis for distributing the
   PDFs is added.
 
@@ -451,6 +540,16 @@ will be known only after the push.
 | 6. The re-run and the comparison | The exact text, the tolerance and fields, a failing case; the comparison's rules and counts | Appendix B |
 | 7. Existing tests changed | The papers folder rule stays as decided | Sections 3.3 and 4 |
 | 8. Missing evidence | The 14 register entries; the image's directories and the scan stated separately; the rehearsal's commit and the gap; the warning named | Appendix C, sections 1 and 5 |
+
+## 11. The review of version 2, point by point (owner's decisions, 2026-11-30)
+
+| Review point | Decision | Where |
+|---|---|---|
+| 1. The rollback procedure (a real defect) | A commit on top of the post-merge main that reverts the application changes and keeps 0011; proved on a simulated merge; rebuilt on the real main after the merge | Section 7.3, appendix D.6 |
+| 2. Bind the load to the exact database and run | `--expect-host`, `--expect-port`, `--expect-database` on all three commands, `--expect-run` on the load; step 2 corrected | Section 6, appendix E |
+| 3. Which bundle committed | `status` shows bundle, run and file SHA-256; step 9's rule after a lost connection; the lost acknowledgement simulated and tested | Section 6 step 9, appendix E |
+| 4. The owner's steps | Section 6 rewritten: clean tree and fast-forward to the given SHA; both services' deploys; a recovery point or stop; the manifest hash; the cross-reference; what step 10 passes; one re-run each; failure before cleanup; close access first | Section 6 |
+| 5. Suspending the live site | Not rehearsed; where the controls are, stated | Section 6, step 13 |
 
 ## Appendix A. Migration 0011's checks, as the database reports them
 
@@ -748,13 +847,32 @@ answers.
 **D.4 Two upgrades at once** (the merged image, on the empty copy after D.3 took it to 0010): both started within 1 ms
 of each other, both exited 0 with `schema at 0011`; the database held 0011 and all seven tables.
 
-**D.5 The rollback commit (`373e686`).**
+**D.5 Version 2's rollback commit (`373e686`; superseded by D.6, kept for the record).** It showed that main's code
+with 0011 kept deploys and runs at 0011; it did not show what a pull request back to main would contain (D.6).
 - Loaded: pre-deploy `schema at 0011`, exit 0; `/health` 200 with `at_head: true`; signed in, `/`, `/queries`,
   `/runs/16`, `/review`, `/sources` 200; worker idle; no error in the web log; afterwards the database still held
   grain size v1, spall v1 and v2 and three stored files.
 - Empty: the same answers.
 - Its migration and data-model tests (`test_migrations.py`, `test_migrations_step0010.py`,
-  `test_migrations_step0011.py`, `test_data_model.py`): 254 passed. Its whole suite: section 7.3.
+  `test_migrations_step0011.py`, `test_data_model.py`): 254 passed. Its whole suite (packet version 2): 3,088 passed, 0 failed.
+
+**D.6 The rollback, corrected (packet version 3).**
+- *Version 2's procedure tried:* on a copy of `rollback-merge1-keep-0011`, merging the simulated post-merge main
+  (`a01852e`) brought in `hypocurate/projects/` (`__init__.py`, `bundle.py`, `cli.py`, …) and `OPEN_PROJECT_SLUGS` in
+  `hypocurate/web/app.py`, with a conflict in `tests/test_migrations_step0011.py` only. The merge was aborted and the
+  copy removed.
+- *The corrected rollback:* `make_rollback.sh` on the simulated merge `a01852e` gave commit `c1a7efb`, tree
+  `78199c9bdf391677a7c41ad1dba35d3c21739668`, equal to the intended tree built from main (`9a27acf`) plus the six kept
+  files from the merge. The files differing from main before the merge are exactly the six kept ones.
+- *Its image:* `sha256:9eeb5133b0f23e95407e62b8ba377a4b349e681b6e225383431c2e226783d888`.
+- *On `hc_rollback_check`* (loaded): pre-deploy `schema at 0011`; `/health` `at_head: true`. For both examples, the
+  address, `/claim`, `/result`, `/records`, `/export`, `/result?version=1` and `/export/records.csv` answered 303 to
+  `/login` signed out and 404 signed in. Home was checked both ways. No response matched any project-content pattern.
+  `/queries`, `/runs/16`, `/review` and `/sources` answered 200 signed in; the worker was idle; the web log was
+  clean; afterwards the database still held 3 versions and 3 files.
+- *The control:* the merged image (`2b550d9`) on the same database: the spall CSV answered 200 signed out with
+  content, and the grain-size Result answered 200 with content.
+- *Its whole suite:* 3,090 passed, 0 failed, 47:49 (log `~/hc-work/stage-b/suite_c1a7efb.log`; AdminShutdown 12, of the kind described in section 1).
 
 **Not rehearsed:** Render's own dashboard rollback (whether it runs the pre-deploy command), and suspending the web
 service.
@@ -813,6 +931,22 @@ service.
   address in the working folder and `DATABASE_URL` not set, the command asks at the hidden prompt; with
   `DATABASE_URL` set, it uses it and does not ask.
 
+**Added for packet version 3:**
+- `test_a_database_that_is_not_the_expected_one_is_refused_before_anything_is_read_or_written` (9 cases: a wrong host,
+  port or database name, on load-bundle, status and check-files): one line, `refused, nothing read or written: the
+  database is not the expected one: …`; no SQL statement sent; no confirmation asked; nothing written.
+- `test_the_expected_database_given_exactly_lets_each_command_go_on` (the host compared without regard to case).
+- `test_an_unexpected_run_is_refused_before_the_confirmation_and_the_expected_one_loads`: two completed runs with the
+  same freeze; `--expect-run <the later>` is refused before the confirmation, and nothing written; `--expect-run <the
+  earlier>` loads against it.
+- `test_two_builds_of_the_same_examples_have_the_same_manifest_hash_and_the_confirmation_shows_it`: builds at two
+  times differ in zip SHA-256, agree in manifest hash, and other examples give another manifest hash.
+- `test_a_commit_whose_acknowledgement_is_lost_is_reported_as_uncertain_and_status_shows_this_bundle`: simulated at
+  the database driver. The server commits the load, and the client then receives a connection error in place of the
+  reply. It is not a real network fault, but it is what the client sees when the acknowledgement is lost. The command
+  prints the "either all … or none" message, and `status` then shows both versions with this bundle's SHA-256 and
+  their stored files' SHA-256, equal to the stored rows.
+
 **Mutation checks** (each made on purpose, its test failing, then undone): a commit after each example (4 tests
 fail); the latest run instead of the earliest (1); no loader lock (1); no scrubbing (1: the unexpected error whose
 text holds the address; the other paths never print it); "Yes" accepted (1); no re-check inside the transaction (1);
@@ -821,10 +955,10 @@ the NaN check removed (1).
 ## Appendix C. The register entries this merge adds (14)
 
 Each entry as `hypocurate/assumptions.json` holds it: its statement, the settings it names (`tests/test_assumptions.py`
-checks that each exists and holds the value shown) and the tests that cover what it says. The 13 of version 1, and
-`example_load_confirmation_and_run_rule` added for point 5. Two were reworded for point 6 (`example_number_tolerance`,
-`result_comparison_without_plan`), each with its earlier wording in its history; `open_pages_without_sign_in` has
-the wording before the stop 3 review in its history.
+checks that each exists and holds the value shown) and the tests that cover what it says. Reworded since version 1,
+each with its earlier wording in its history: `example_number_tolerance` and `result_comparison_without_plan`
+(version 2), `example_load_confirmation_and_run_rule` (version 3); `open_pages_without_sign_in` has the wording
+before the stop 3 review in its history.
 
 **C1. `open_pages_without_sign_in`: Example projects readable without signing in.** Without signing in, a visitor may read, with GET only: Home, the projects list, Help, the assumptions register, and each published example's address, its eight steps and its records CSV. A project opens only when its slug is on the published list (the two examples), checked before any database connection, AND every version of the slug is of the kind 'example'; an unknown or missing kind is closed. The database check has a statement time limit and an overall limit; if it fails or takes longer, the page stays closed with a generic answer and no handler runs. Each open handler checks again, in the query that fetches the versions it shows, so a private version committed after the check is not served. A slug not on the list, one that is closed and one that does not exist all send the visitor to sign in with the same status, location, headers and body. Without signing in, Home and the projects list show only published examples, and a re-run is listed without the name of the person who ran it. Every other address and every other method needs sign-in, as before: the re-run, the run, query, review, sources and agents pages, every run address (the grain-size example's workbook included). HEAD is answered 405 (FastAPI's GET routes), with no body. An open page only reads: it writes nothing, calls no model and starts no work, and it shows no spending line and no re-run form.
 
@@ -891,8 +1025,7 @@ the wording before the stop 3 review in its history.
 - Settings: python:hypocurate.projects.steps:CSV_FIELDS = `["spall_strength", "strain_rate", "initial_temperature", "material", "experiment_type"]`; python:hypocurate.pipeline.workbook:records_csv.
 - Tests: `test_the_spall_csv_has_one_row_per_record_and_neutralises_formulas`; `test_the_grain_size_csv_is_the_stored_file_equal_to_a_fresh_build_and_is_not_rebuilt`; `test_no_private_value_reaches_an_open_page_link_header_or_export`.
 
-**C14. `example_load_confirmation_and_run_rule`: The example load shows where it writes and what it matches, writes only on 'yes', and uses the earliest matching run.** Before writing, 'hypocurate examples load-bundle' prints the destination (host, port and database name; never the password), the database's schema revision, each example's slug, version, papers, readings, records and values from the bundle (the same lines the build script prints), the version loaded now and the version this load writes, for a site run's example the run it matches with its dataset freeze and stored result and every other completed run with that freeze, how many of the documents it names are found, and whether each slug is public at once when loaded. It then asks the person to type yes; any other answer writes nothing. Inside the load's transaction, after its lock, the same check is taken again, and any difference refuses the load. When several completed runs have the example's dataset freeze, the loader uses the earliest (the lowest run number); the stored CSV and result are that run's. 'hypocurate examples status' lists, read only, every version, its counts, results and stored files. No line these commands print holds the database address or its password.
+**C14. `example_load_confirmation_and_run_rule`: The example load shows where it writes and what it matches, writes only on 'yes', and uses the earliest matching run.** Before writing, 'hypocurate examples load-bundle' prints the destination (host, port and database name; never the password), the database's schema revision, each example's slug, version, papers, readings, records and values from the bundle (the same lines the build script prints), the version loaded now and the version this load writes, for a site run's example the run it matches with its dataset freeze and stored result and every other completed run with that freeze, how many of the documents it names are found, and whether each slug is public at once when loaded. It then asks the person to type yes; any other answer writes nothing. Inside the load's transaction, after its lock, the same check is taken again, and any difference refuses the load. When several completed runs have the example's dataset freeze, the loader uses the earliest (the lowest run number); the stored CSV and result are that run's. 'hypocurate examples status' lists, read only, every version, its counts, results and stored files. No line these commands print holds the database address or its password. The owner can bind each command to the exact database: '--expect-host', '--expect-port' and '--expect-database' on load-bundle, status and check-files, and '--expect-run' on load-bundle; any given part that differs is refused with one line before anything is read or written (the run before the confirmation is asked). The build and the confirmation print the bundle's manifest hash beside its zip hash: two builds holding the same examples have the same manifest hash. 'status' shows each version's bundle SHA-256, run and stored files' SHA-256.
 
 - Settings: python:hypocurate.projects.bundle:RUN_RULE = `"the earliest completed run with that dataset freeze (the lowest run number)"`; python:hypocurate.projects.cli:CONFIRM_PROMPT = `"Type yes to write this to the database; anything else stops with nothing written: "`; python:hypocurate.projects.bundle:match_run; python:hypocurate.projects.bundle:status.
-- Tests: `test_with_two_completed_runs_of_the_freeze_the_earliest_is_used_and_named`; `test_the_load_shows_where_and_what_before_writing_and_writes_only_on_yes`; `test_the_database_changing_between_the_confirmation_and_the_load_refuses_it`; `test_status_lists_every_version_with_its_counts_and_files_and_is_read_only`; `test_no_output_or_log_line_holds_the_address_or_the_password`.
-
+- Tests: `test_with_two_completed_runs_of_the_freeze_the_earliest_is_used_and_named`; `test_the_load_shows_where_and_what_before_writing_and_writes_only_on_yes`; `test_the_database_changing_between_the_confirmation_and_the_load_refuses_it`; `test_status_lists_every_version_with_its_counts_and_files_and_is_read_only`; `test_no_output_or_log_line_holds_the_address_or_the_password`; `test_a_database_that_is_not_the_expected_one_is_refused_before_anything_is_read_or_written`; `test_the_expected_database_given_exactly_lets_each_command_go_on`; `test_an_unexpected_run_is_refused_before_the_confirmation_and_the_expected_one_loads`; `test_two_builds_of_the_same_examples_have_the_same_manifest_hash_and_the_confirmation_shows_it`; `test_a_commit_whose_acknowledgement_is_lost_is_reported_as_uncertain_and_status_shows_this_bundle`.

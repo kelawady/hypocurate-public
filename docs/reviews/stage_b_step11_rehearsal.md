@@ -85,3 +85,18 @@ through the command's input. Four checks were added to the fifteen:
 **Result: 19 checks, all passed.** Bundle 1 `368eadf03929…`, bundle 2 `1dc463cadd00…`. Record:
 `~/hc-work/stage-b/rehearsal2/rehearsal_record.json`; log `~/hc-work/stage-b/rehearsal2.log`; the script of version 1
 is kept as `~/hc-work/stage-b/rehearse_v1.py`.
+
+## 6. Version 3: after the review of packet version 2 (commit 2b550d9)
+
+The commands now take the expected host, port and database name, and the load the expected run (the review of packet
+version 2, point 2). Every command in the rehearsal is given the scratch database's values and the load
+`--expect-run 16`. Two checks were added to the nineteen:
+- another database than the expected one is refused before anything is read or written (0 projects);
+- another run than the expected one (11, where the database's matching run is 16) is refused before the confirmation.
+
+The build prints the manifest hash beside the zip hash; bundle 1's was
+`197e0f2b2202426e9e2b49a1890c66bb5f64d0f74e75ec2ffe2956415a496e5b`, equal to the reviewed preview build's.
+
+**Result: 21 checks, all passed**, on `hc_rehearsal3`, built fresh the same way (run 16, freeze `7831493794c5…`).
+Bundle 1 `64791967e17e…`, bundle 2 `5f8bb7837aec…`. Record: `~/hc-work/stage-b/rehearsal3/rehearsal_record.json`; the
+script of version 2 is kept as `~/hc-work/stage-b/rehearse_v2.py`.
