@@ -12,6 +12,9 @@ from hypocurate.projects import bundle as B
 from hypocurate.projects import view as pv
 from test_example_bundle import example
 from test_web_runs import plain, signed_in
+from hypocurate.db import migrate as _migrate
+
+HEAD = _migrate.head_revision()   # a bundle records the schema of the database it is loaded into (merge 2: 0012)
 
 
 @pytest.fixture
@@ -22,7 +25,7 @@ def own(migrated_database):
 
 
 def load(engine, *examples):
-    content = B.make(list(examples), "0011")
+    content = B.make(list(examples), HEAD)
     B.load(engine, content, B.sha256(content), by="screen test")
 
 

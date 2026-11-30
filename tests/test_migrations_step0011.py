@@ -151,7 +151,10 @@ def test_a_cost_is_never_negative_and_a_cost_and_its_source_come_together(w):
 def test_only_an_imported_reading_stores_a_cost(w, kind):
     """Owner, 2026-11-29 (the condition on decision A for the cost test): reading.cost_usd is a copy of the Stage A
     ledger's cost for an imported reading. A live reading's cost is computed from its model_call rows and never stored
-    a second time. Merge 2 widens the allowed kinds; done here first, the cost rule must still refuse."""
+    a second time. Merge 2 widens the allowed kinds; done here first, the cost rule must still refuse.
+    Merge 2 (0012): run on a database at 0011, where this check was written; 0012's own test of the same rule, with a
+    live reading tied to its job, is in test_migrations_step0012.py."""
+    migrate.downgrade(w.e, "0011")
     pp = paper(w, project(w))
     w.run_sql("ALTER TABLE reading DROP CONSTRAINT ck_reading_kind")   # what merge 2's 0012 does to add its kinds
     live = ("INSERT INTO reading (project_paper_id, kind, reader, reader_sha256, profile, profile_sha256, read_at, "
@@ -242,7 +245,9 @@ def test_the_downgrade_refuses_while_any_new_table_holds_a_row(migrated_database
         fill(World(engine))
         with pytest.raises(Exception, match="0011 holds data"):
             migrate.downgrade(engine, "0010")
-        assert migrate.current_revision(engine) == "0011"
+        # nothing changed: still at the head (0011 in merge 1; 0012 from merge 2, whose downgrade, in the same one
+        # transaction, is rolled back with 0011's refusal)
+        assert migrate.current_revision(engine) == migrate.head_revision()
     finally:
         engine.dispose()
 

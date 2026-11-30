@@ -16321,5 +16321,171 @@
       "tests/test_example_load_safety.py::test_a_grain_size_bundle_naming_a_freeze_no_run_has_is_refused_and_writes_nothing",
       "tests/test_example_load_safety.py::test_with_two_completed_runs_of_the_freeze_the_earliest_is_used_and_named"
     ]
+  },
+  {
+    "key": "upload_keeping_and_removal",
+    "name": "An uploaded paper is kept until a signed-in visitor deletes it; its rows are the one exception to append-only",
+    "state": "in_force",
+    "statement": "An upload is a project of kind uploaded_paper holding one PDF of at most 50 MB (the document table's limit, kept for uploads), stored in the database. It is kept until a signed-in visitor deletes it, with no clean-up job. Deleting it writes a removal record (when, and by whom) and then deletes the PDF, its paper, its readings, records and values: the database allows those deletes only for an uploaded paper with a removal record, never an update or a truncate, never an example's rows, and never while the upload is being read. The project row stays as the stub; the reading's model calls and events stay.",
+    "value": {
+      "text": "kept until deleted; 50 MB per PDF",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "What an upload keeps and what deleting it removes.",
+    "reason": "Owner, 2026-11-29 (decision 3, option C: kept until deleted, the document table's 50 MB, no clean-up job) and 2026-11-30 (merge 2 plan, migration 0012's narrow exception approved).",
+    "evidence": [
+      "docs/sprint2/stage_b_estimate.md (section 4, decision 3)",
+      "docs/sprint2/stage_b_merge2_plan.md (section 5.3, appendix A)",
+      "hypocurate/db/migrations/versions/0012_live_readings.py"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-30"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "partly",
+      "settings": [
+        {
+          "ref": "python:hypocurate.db.models:UPLOAD_MAX_BYTES",
+          "equals": 52428800
+        },
+        {
+          "ref": "sql:ck_uploaded_pdf_max_size"
+        },
+        {
+          "ref": "sql:hc_upload_delete_guard"
+        },
+        {
+          "ref": "sql:hc_upload_removal_insert"
+        }
+      ],
+      "done": "The database's rules: migration 0012 (merge 2, step 1).",
+      "pending": "The upload page and the delete action (merge 2, step 10).",
+      "step": "stage-b",
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_migrations_step0012.py::test_an_uploaded_pdf_is_at_most_50_mb",
+      "tests/test_migrations_step0012.py::test_a_removed_upload_s_rows_are_deleted_and_its_stub_spending_and_events_remain",
+      "tests/test_migrations_step0012.py::test_without_a_removal_no_upload_row_is_deleted",
+      "tests/test_migrations_step0012.py::test_an_upload_row_is_never_updated_or_truncated_even_after_its_removal",
+      "tests/test_migrations_step0012.py::test_an_example_s_rows_stay_undeletable_even_with_another_project_s_removal",
+      "tests/test_migrations_step0012.py::test_an_upload_is_not_removed_while_it_is_being_read"
+    ]
+  },
+  {
+    "key": "reading_call_rule",
+    "name": "A live reading's model call is made only while its job is running and no stop was asked",
+    "state": "in_force",
+    "statement": "Each model request of a live reading is one model_call row, written before the request with the role reader or figure_reader and its reading job, and no run or agent invocation. The database refuses the row unless the job is running and no stop has been asked, so after 'Stop this reading' no new request can be recorded, and so none can be sent. A reader role without a reading job, or a reading job's call with another role, is refused.",
+    "value": {
+      "text": "only while running, no stop asked",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "When a live reading can spend; the Stop button's effect.",
+    "reason": "Owner, 2026-11-30: merge 2 plan, section 5.2 (the spending path) and appendix A.",
+    "evidence": [
+      "docs/sprint2/stage_b_merge2_plan.md (section 5.2, appendix A)",
+      "hypocurate/db/migrations/versions/0012_live_readings.py"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-30"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "partly",
+      "settings": [
+        {
+          "ref": "python:hypocurate.db.models:READER_ROLES",
+          "equals": [
+            "reader",
+            "figure_reader"
+          ]
+        },
+        {
+          "ref": "sql:ck_model_call_reader_roles"
+        },
+        {
+          "ref": "sql:MODEL_CALL_INSERT_0012"
+        }
+      ],
+      "done": "The database's rule: migration 0012 (merge 2, step 1).",
+      "pending": "The site's client and the caps (merge 2, step 6; a safeguard change).",
+      "step": "stage-b",
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_migrations_step0012.py::test_a_reading_s_call_needs_a_running_job_and_a_reader_role",
+      "tests/test_migrations_step0012.py::test_no_call_while_the_job_is_queued_after_a_stop_is_asked_or_after_it_ended",
+      "tests/test_migrations_step0012.py::test_a_reader_role_without_a_reading_job_is_refused",
+      "tests/test_migrations_step0012.py::test_a_reading_s_call_belongs_to_no_run_or_invocation"
+    ]
+  },
+  {
+    "key": "call_error_detail",
+    "name": "A failed provider call keeps its HTTP status, error type and at most 200 characters of its message",
+    "state": "in_force",
+    "statement": "When a provider request fails, its model_call row may carry exactly three things: the HTTP status, the provider's error type, and at most 200 characters of the provider's message, as text. Nothing else is stored there, and only on a failed call. A planted prompt string must never appear in it (tested when the site's client fills it).",
+    "value": {
+      "text": "200",
+      "unit": "characters"
+    },
+    "category": "operational",
+    "affects": "What a failed reading shows as its reason.",
+    "reason": "Owner, 2026-10-23 (Stage B list item 4, approved as a safeguard change), carried in merge 2 (owner, 2026-11-30).",
+    "evidence": [
+      "docs/sprint2/post_pilot_list.md (item 4)",
+      "docs/sprint2/stage_b_merge2_plan.md (section 8)"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-30"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "partly",
+      "settings": [
+        {
+          "ref": "python:hypocurate.db.models:ERROR_DETAIL_MAX",
+          "equals": 200
+        },
+        {
+          "ref": "sql:ck_model_call_error_detail"
+        }
+      ],
+      "done": "The column and its check: migration 0012 (merge 2, step 1).",
+      "pending": "The client fills it on a failed call (merge 2, step 12).",
+      "step": "stage-b",
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_migrations_step0012.py::test_a_failed_call_may_carry_its_status_type_and_message",
+      "tests/test_migrations_step0012.py::test_an_error_detail_is_three_keys_on_a_failed_call_only"
+    ]
   }
 ]

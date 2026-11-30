@@ -76,6 +76,10 @@ SPRINT1_ROLES = ("planner", "curator", "critic", "analyst", "commentator")
 # and the Reconciler (run scope). Register entry 'invocation_scope_document'.
 PILOT_ROLES = ("extractor", "reconciler")
 ROLES = SPRINT1_ROLES + PILOT_ROLES
+# Stage B merge 2 (migration 0012; owner, 2026-11-30): the reader and the Figure Reader, on model_call only. They have
+# no agent setting, stage result or invocation: a reading's call belongs to its reading job.
+READER_ROLES = ("reader", "figure_reader")
+MODEL_CALL_ROLES = ROLES + READER_ROLES
 SHA256 = "~ '^[0-9a-f]{64}$'"
 
 
@@ -610,6 +614,7 @@ class StageResult(Base):
 
 
 CALL_STATUSES = ("started", "succeeded", "failed", "interrupted")
+ERROR_DETAIL_MAX = 200   # Stage B item 4 (owner, 2026-10-23): at most 200 characters of the provider's message
 USAGE = ("input_tokens", "output_tokens", "cached_tokens", "cost")
 
 
@@ -628,6 +633,8 @@ class ModelCall(Base):
     run_id: Mapped[int | None] = mapped_column(BigInteger)
     stage_result_id: Mapped[int | None] = mapped_column(BigInteger)
     invocation_id: Mapped[int | None] = mapped_column(ForeignKey("agent_invocation.id"))
+    # Stage B merge 2 (0012): a live reading's call belongs to its reading job, not to an invocation.
+    reading_job_id: Mapped[int | None] = mapped_column(ForeignKey("reading_job.id"))
     role: Mapped[str] = mapped_column(Text)
     model: Mapped[str] = mapped_column(Text)
     price_table_version: Mapped[str] = mapped_column(Text)
@@ -639,6 +646,9 @@ class ModelCall(Base):
     cached_tokens: Mapped[int | None] = mapped_column(BigInteger)
     cost: Mapped[Decimal | None] = mapped_column(Numeric())
     error: Mapped[str | None] = mapped_column(Text)
+    # Stage B item 4 (0012): on a failed call, the HTTP status, the provider's error type and at most
+    # ERROR_DETAIL_MAX characters of its message; nothing else.
+    error_detail: Mapped[dict | None] = mapped_column(JSONB)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     __table_args__ = (
@@ -646,10 +656,19 @@ class ModelCall(Base):
                              name="fk_model_call_stage_result"),
         Index("ix_model_call_run_id", "run_id"),
         Index("ix_model_call_invocation_id", "invocation_id"),
-        CheckConstraint(one_of("role", ROLES), name="role"),
+        Index("ix_model_call_reading_job_id", "reading_job_id"),
+        CheckConstraint(one_of("role", MODEL_CALL_ROLES), name="role"),
         CheckConstraint("(run_id IS NULL) = (stage_result_id IS NULL)", name="run_with_stage"),
-        # Named to sort after every check of 0001, so their refusals keep their own messages.
-        CheckConstraint("invocation_id IS NOT NULL", name="with_invocation"),
+        # Named to sort after every check of 0001, so their refusals keep their own messages. 0012: an invocation's
+        # call or a reading job's call, exactly one of the two.
+        CheckConstraint("(invocation_id IS NOT NULL) <> (reading_job_id IS NOT NULL)", name="with_invocation"),
+        CheckConstraint("(reading_job_id IS NOT NULL) = (role IN ('reader', 'figure_reader'))", name="reader_roles"),
+        CheckConstraint("error_detail IS NULL OR (status = 'failed' AND jsonb_typeof(error_detail) = 'object' "
+                        "AND error_detail ?& array['http_status', 'error_type', 'message'] "
+                        "AND jsonb_typeof(error_detail->'message') = 'string' "
+                        f"AND length(error_detail->>'message') <= {ERROR_DETAIL_MAX} "
+                        "AND error_detail - 'http_status' - 'error_type' - 'message' = '{}'::jsonb)",
+                        name="error_detail"),
         CheckConstraint(one_of("status", CALL_STATUSES), name="status"),
         CheckConstraint("length(model) > 0 AND length(price_table_version) > 0", name="model_and_prices_named"),
         CheckConstraint("max_cost > 0", name="max_cost_positive"),
@@ -1580,8 +1599,9 @@ class AnnotationRow(Base):
 # readings imported from reader version 2's offline reads, the stored result with its re-runs, and the files built when
 # a version is loaded (its records CSV). All seven tables are append-only; nothing is updated or deleted.
 
-PROJECT_KINDS = ("example",)
-READING_KINDS = ("imported",)
+PROJECT_KINDS = ("example", "uploaded_paper")        # merge 2 (0012) adds the uploaded paper
+LIVE_READING_KINDS = ("re_read", "first_read")       # merge 2 (0012): a re-read of an example's paper; an upload's read
+READING_KINDS = ("imported",) + LIVE_READING_KINDS
 RESULT_KINDS = ("stored", "re_run")
 PROJECT_FILE_NAMES = ("records.csv",)        # files built once when a version is loaded (owner, 2026-11-29)
 PROJECT_FILE_MAX_BYTES = 20 * 1024 * 1024
@@ -1605,10 +1625,10 @@ class Project(Base):
     version: Mapped[int] = mapped_column(Integer)
     replaces_version: Mapped[int | None] = mapped_column(Integer)
     replace_reason: Mapped[str | None] = mapped_column(Text)
-    bundle_sha256: Mapped[str] = mapped_column(Text)
+    bundle_sha256: Mapped[str | None] = mapped_column(Text)     # an example's bundle; none for an upload (0012)
     kind: Mapped[str] = mapped_column(Text)
     title: Mapped[str] = mapped_column(Text)
-    claim: Mapped[str] = mapped_column(Text)
+    claim: Mapped[str | None] = mapped_column(Text)              # an example's claim; none for an upload (0012)
     profile: Mapped[str] = mapped_column(Text)
     profile_sha256: Mapped[str] = mapped_column(Text)
     run_id: Mapped[int | None] = mapped_column(ForeignKey("run.id"))
@@ -1627,22 +1647,27 @@ class Project(Base):
                         "AND replace_reason IS NOT NULL)",
                         name="replaces"),
         CheckConstraint(_named_up_to("replace_reason", 500, nullable=True), name="replace_reason"),
-        CheckConstraint(f"bundle_sha256 {SHA256}", name="bundle_sha256"),
+        CheckConstraint(f"bundle_sha256 IS NULL OR bundle_sha256 {SHA256}", name="bundle_sha256"),
         CheckConstraint(one_of("kind", PROJECT_KINDS), name="kind"),
         CheckConstraint(_named("title"), name="title"),
-        CheckConstraint(_named_up_to("claim", 500), name="claim"),
+        CheckConstraint(_named_up_to("claim", 500, nullable=True), name="claim"),
         CheckConstraint(f"profile {NAME_RX}", name="profile"),
         CheckConstraint(f"profile_sha256 {SHA256}", name="profile_sha256"),
         CheckConstraint(f"plan_key IS NULL OR plan_key {NAME_RX}", name="plan_key"),
         CheckConstraint(f"plan_sha256 IS NULL OR plan_sha256 {SHA256}", name="plan_sha256"),
-        CheckConstraint("(run_id IS NULL) <> (plan_key IS NULL)", name="one_test_source"),
+        CheckConstraint("(kind = 'example' AND (run_id IS NULL) <> (plan_key IS NULL)) "
+                        "OR (kind = 'uploaded_paper' AND run_id IS NULL AND plan_key IS NULL)", name="one_test_source"),
+        CheckConstraint("kind <> 'example' OR (bundle_sha256 IS NOT NULL AND claim IS NOT NULL)", name="example_shape"),
+        CheckConstraint("kind <> 'uploaded_paper' OR (bundle_sha256 IS NULL AND claim IS NULL AND version = 1 "
+                        "AND plan_after_data = false)", name="upload_shape"),
         CheckConstraint("(plan_key IS NULL) = (plan_sha256 IS NULL)", name="plan_pair"),
         CheckConstraint(_named("created_by"), name="created_by"),
     )
 
 
 class ProjectPaper(Base):
-    """A paper of a project: a PDF in one folder under data/papers/ (an example's papers), or a stored document."""
+    """A paper of a project: a PDF in one folder under data/papers/ (an example's papers), a stored document, or an
+    uploaded PDF of the same project (merge 2, 0012): exactly one of the three."""
     __tablename__ = "project_paper"
     id: Mapped[int] = pk()
     project_id: Mapped[int] = mapped_column(ForeignKey("project.id"))
@@ -1650,6 +1675,7 @@ class ProjectPaper(Base):
     label: Mapped[str] = mapped_column(Text)
     data_file: Mapped[str | None] = mapped_column(Text)
     document_id: Mapped[int | None] = mapped_column(ForeignKey("document.id"))
+    uploaded_pdf_id: Mapped[int | None] = mapped_column(BigInteger)
     pdf_sha256: Mapped[str] = mapped_column(Text)
     pages: Mapped[int | None] = mapped_column(Integer)
     material: Mapped[str | None] = mapped_column(Text)
@@ -1661,10 +1687,11 @@ class ProjectPaper(Base):
     __table_args__ = (
         UniqueConstraint("project_id", "position"),
         UniqueConstraint("project_id", "label"),
+        ForeignKeyConstraint(["uploaded_pdf_id", "project_id"], ["uploaded_pdf.id", "uploaded_pdf.project_id"]),
         CheckConstraint("position >= 1", name="position"),
         CheckConstraint(_named("label"), name="label"),
         CheckConstraint("data_file IS NULL OR data_file ~ '^data/papers/[a-z0-9_-]+/[^/]+[.]pdf$'", name="data_file"),
-        CheckConstraint("(data_file IS NULL) <> (document_id IS NULL)", name="one_source"),
+        CheckConstraint("num_nonnulls(data_file, document_id, uploaded_pdf_id) = 1", name="one_source"),
         CheckConstraint(f"pdf_sha256 {SHA256}", name="pdf_sha256"),
         CheckConstraint("pages IS NULL OR pages >= 1", name="pages"),
         CheckConstraint(_named("material", nullable=True), name="material"),
@@ -1692,10 +1719,12 @@ class Reading(Base):
     cost_source: Mapped[str | None] = mapped_column(Text)
     source_sha256: Mapped[str] = mapped_column(Text)
     paper_info: Mapped[dict] = mapped_column(JSONB)       # the reading's paper-level facts, as the reader gave them
-    imported_at: Mapped[datetime] = created()
-    imported_by: Mapped[str] = mapped_column(Text)
+    imported_at: Mapped[datetime] = created()        # a live reading (0012): when it was stored
+    imported_by: Mapped[str] = mapped_column(Text)   # a live reading (0012): the worker that stored it
+    job_id: Mapped[int | None] = mapped_column(ForeignKey("reading_job.id"), unique=True)  # a live reading's job (0012)
     __table_args__ = (
         Index("uq_reading_one_import", "project_paper_id", unique=True, postgresql_where=sql("kind = 'imported'")),
+        CheckConstraint("(kind = 'imported') = (job_id IS NULL)", name="job_tie"),
         CheckConstraint(one_of("kind", READING_KINDS), name="kind"),
         CheckConstraint(_named("reader"), name="reader"),
         CheckConstraint(f"reader_sha256 {SHA256}", name="reader_sha256"),
@@ -1809,4 +1838,150 @@ class ProjectFile(Base):
         CheckConstraint("sha256 = encode(sha256(content), 'hex')", name="sha256"),
         CheckConstraint(_named("built_by"), name="built_by"),
         CheckConstraint(_named("code_version"), name="code_version"),
+    )
+
+
+# --- Stage B merge 2 (migration 0012; owner, 2026-11-30): live readings, uploads, the caps' record ------------------
+# A live reading is a reading_job (updated as it moves, never deleted) with its events (append-only). An upload is a
+# project of kind 'uploaded_paper' holding one uploaded PDF. Deleting an upload is the one exception to append-only: the
+# rows of an uploaded paper with an upload_removal row may be deleted (never updated); the project row stays as the stub.
+
+JOB_STATUSES = ("queued", "running", "finished", "stopped", "failed")
+JOB_END_REASONS = {"finished": ("finished",),
+                   "stopped": ("visitor", "per_paper_limit", "total_cap", "month_cap"),
+                   "failed": ("worker_restarted", "timeout", "error", "fingerprint_mismatch")}
+READING_EVENT_KINDS = ("queued", "claimed", "stage_started", "stage_finished", "request_reserved", "request_finished",
+                       "request_refused", "figures_located", "figure_finished", "stop_requested", "ended")
+READING_STAGES = 5
+CAP_NAMES = ("per_paper_usd", "per_visit", "total_usd")
+CAP_SERVICES = ("web", "worker")
+UPLOAD_MAX_BYTES = DOCUMENT_MAX_BYTES   # the document table's existing limit, kept for uploads (owner, 2026-11-29)
+READING_EVENT_DETAIL_MAX = 2000
+
+
+def _job_end_rule() -> str:
+    parts = [f"(status = '{s}' AND end_reason IS NOT NULL AND end_reason IN (" + ", ".join(f"'{r}'" for r in rs) + "))"
+             for s, rs in JOB_END_REASONS.items()]
+    return ("(status IN ('queued', 'running') AND end_reason IS NULL AND ended_at IS NULL) OR ("
+            "ended_at IS NOT NULL AND (" + " OR ".join(parts) + "))")
+
+
+class UploadedPdf(Base):
+    """An upload's PDF, one per uploaded-paper project, at most the document table's 50 MB."""
+    __tablename__ = "uploaded_pdf"
+    id: Mapped[int] = pk()
+    project_id: Mapped[int] = mapped_column(ForeignKey("project.id"))
+    file_name: Mapped[str] = mapped_column(Text)
+    pdf: Mapped[bytes] = mapped_column(LargeBinary)
+    pdf_sha256: Mapped[str] = mapped_column(Text)
+    pages: Mapped[int | None] = mapped_column(Integer)
+    uploaded_at: Mapped[datetime] = created()
+    uploaded_by: Mapped[str] = mapped_column(Text)
+    __table_args__ = (
+        UniqueConstraint("project_id"),
+        UniqueConstraint("id", "project_id"),
+        CheckConstraint("file_name = btrim(file_name) AND length(file_name) BETWEEN 1 AND 200 "
+                        "AND file_name !~ '[/\\\\]' AND lower(file_name) LIKE '%.pdf'", name="file_name"),
+        CheckConstraint(f"octet_length(pdf) BETWEEN 5 AND {UPLOAD_MAX_BYTES}", name="max_size"),
+        CheckConstraint("substring(pdf from 1 for 5) = '\\x255044462d'::bytea", name="is_pdf"),
+        CheckConstraint("pdf_sha256 = encode(sha256(pdf), 'hex')", name="sha256"),
+        CheckConstraint("pages IS NULL OR pages >= 1", name="pages"),
+        CheckConstraint(_named("uploaded_by"), name="uploaded_by"),
+    )
+
+
+class ReadingJob(Base):
+    """One live reading of one paper: queued, claimed by the worker, then ended. Its request is fixed when it is
+    queued; it is updated as it moves and never deleted; an ended job never changes."""
+    __tablename__ = "reading_job"
+    id: Mapped[int] = pk()
+    project_id: Mapped[int] = mapped_column(ForeignKey("project.id"), index=True)
+    paper_position: Mapped[int] = mapped_column(Integer)
+    pdf_sha256: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    profile: Mapped[str] = mapped_column(Text)
+    reader_fingerprint: Mapped[str] = mapped_column(Text)
+    per_paper_limit_usd: Mapped[Decimal] = mapped_column(Numeric())
+    visit_sha256: Mapped[str] = mapped_column(Text)
+    requested_by: Mapped[str] = mapped_column(Text)
+    requested_at: Mapped[datetime] = created()
+    status: Mapped[str] = mapped_column(Text, server_default=sql("'queued'"))
+    worker: Mapped[str | None] = mapped_column(Text)
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stop_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stop_requested_by: Mapped[str | None] = mapped_column(Text)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end_reason: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    __table_args__ = (
+        Index("ix_reading_job_open", "status", postgresql_where=sql("status IN ('queued', 'running')")),
+        CheckConstraint("paper_position >= 1", name="paper_position"),
+        CheckConstraint(f"pdf_sha256 {SHA256}", name="pdf_sha256"),
+        CheckConstraint(one_of("kind", LIVE_READING_KINDS), name="kind"),
+        CheckConstraint(f"profile {NAME_RX}", name="profile"),
+        CheckConstraint(f"reader_fingerprint {SHA256}", name="reader_fingerprint"),
+        CheckConstraint("per_paper_limit_usd > 0 AND per_paper_limit_usd < 'Infinity'", name="limit"),
+        CheckConstraint(f"visit_sha256 {SHA256}", name="visit"),
+        CheckConstraint(_named("requested_by"), name="requested_by"),
+        CheckConstraint(one_of("status", JOB_STATUSES), name="status"),
+        CheckConstraint("(status = 'queued' AND claimed_at IS NULL AND worker IS NULL AND heartbeat_at IS NULL) "
+                        "OR (status IN ('running', 'finished', 'failed') AND claimed_at IS NOT NULL "
+                        "AND worker IS NOT NULL) "
+                        "OR (status = 'stopped' AND (claimed_at IS NULL) = (worker IS NULL))", name="claim"),
+        CheckConstraint(_named("worker", nullable=True), name="worker"),
+        CheckConstraint("(stop_requested_at IS NULL) = (stop_requested_by IS NULL)", name="stop"),
+        CheckConstraint(_named("stop_requested_by", nullable=True), name="stop_by"),
+        CheckConstraint(_job_end_rule(), name="end"),
+        CheckConstraint(f"error IS NULL OR (status = 'failed' AND length(error) <= {READER_TEXT_MAX})", name="error"),
+    )
+
+
+class ReadingEvent(Base):
+    """A live reading's progress, as the worker's own code saw it: counts, stage numbers, figure identifiers and
+    amounts only, never a value, a quote or text from the paper. Append-only; the time is the database's."""
+    __tablename__ = "reading_event"
+    id: Mapped[int] = pk()
+    job_id: Mapped[int] = mapped_column(ForeignKey("reading_job.id"))
+    at: Mapped[datetime] = created()
+    kind: Mapped[str] = mapped_column(Text)
+    stage: Mapped[int | None] = mapped_column(Integer)
+    detail: Mapped[dict] = mapped_column(JSONB, server_default=sql("'{}'"))
+    __table_args__ = (
+        Index("ix_reading_event_job_id", "job_id", "id"),
+        CheckConstraint(one_of("kind", READING_EVENT_KINDS), name="kind"),
+        CheckConstraint(f"stage IS NULL OR stage BETWEEN 1 AND {READING_STAGES}", name="stage"),
+        CheckConstraint(f"jsonb_typeof(detail) = 'object' AND length(detail::text) <= {READING_EVENT_DETAIL_MAX}",
+                        name="detail"),
+    )
+
+
+class UploadRemoval(Base):
+    """The record that an uploaded paper was deleted: when, and by whom. Its project row stays as the stub."""
+    __tablename__ = "upload_removal"
+    id: Mapped[int] = pk()
+    project_id: Mapped[int] = mapped_column(ForeignKey("project.id"), unique=True)
+    removed_at: Mapped[datetime] = created()
+    removed_by: Mapped[str] = mapped_column(Text)
+    __table_args__ = (
+        CheckConstraint(_named("removed_by"), name="removed_by"),
+    )
+
+
+class CapValueSeen(Base):
+    """Each cap value as a service saw it at start-up, when it differs from the last one that service recorded
+    (owner, 2026-11-29, decision 5): the history shown on the Papers screen's caps card."""
+    __tablename__ = "cap_value_seen"
+    id: Mapped[int] = pk()
+    name: Mapped[str] = mapped_column(Text)
+    value: Mapped[Decimal] = mapped_column(Numeric())
+    service: Mapped[str] = mapped_column(Text)
+    from_default: Mapped[bool] = mapped_column(Boolean)
+    seen_at: Mapped[datetime] = created()
+    __table_args__ = (
+        Index("ix_cap_value_seen_name", "name", "service", "id"),
+        CheckConstraint(one_of("name", CAP_NAMES), name="name"),
+        CheckConstraint(one_of("service", CAP_SERVICES), name="service"),
+        CheckConstraint("value > 0 AND value < 'Infinity'", name="value"),
+        CheckConstraint("name <> 'per_visit' OR value = trunc(value)", name="whole"),
     )

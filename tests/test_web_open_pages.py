@@ -132,9 +132,13 @@ def addresses(slug: str) -> list[str]:
 
 def make_kind(engine, slug: str, kind: str, version: int | None = None) -> None:
     """Merge 2 adds kinds other than 'example' (the uploaded paper). Done here first, in this test's own database:
-    the kind rule is removed and the append-only trigger lifted for this one change of an already loaded project."""
+    the kind rule is removed and the append-only trigger lifted for this one change of an already loaded project.
+    Merge 2 (0012): the rules that depend on the kind (an example's bundle and claim, an upload's shape, the test
+    source by kind) are removed with it, so the row keeps its example shape under another kind, as before."""
     with engine.begin() as conn:
         conn.execute(text("ALTER TABLE project DROP CONSTRAINT IF EXISTS ck_project_kind"))
+        for rule in ("ck_project_one_test_source", "ck_project_example_shape", "ck_project_upload_shape"):
+            conn.execute(text(f"ALTER TABLE project DROP CONSTRAINT IF EXISTS {rule}"))
         conn.execute(text("ALTER TABLE project DISABLE TRIGGER hc_project_append_only"))
         conn.execute(text("UPDATE project SET kind = :k WHERE slug = :s AND (CAST(:v AS int) IS NULL OR version = :v)"),
                      dict(k=kind, s=slug, v=version))
