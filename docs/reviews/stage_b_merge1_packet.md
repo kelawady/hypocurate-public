@@ -1,5 +1,10 @@
 # Review packet: Stage B, merge 1 (the example projects) to main
 
+Version 4, 2026-11-30, after the merge (pull request #1, merge commit `7bea50a`). The live load stopped at section 6
+step 2: the bundle named a dataset freeze that is not the live run 11's. Section 13 records what went wrong, how it
+was caught and the fix (pull request #2, branch `stage-b-run11-freeze`); section 6 steps 2, 5 and 9 carry the new
+values. Everything below section 13's changes is as merged.
+
 Version 3.1, 2026-11-30. Branch `stage-b-estimate`, pushed with the owner's go; pull request #1. Final application
 code commit `2b550d9`. After it: this packet (documents only) and one workflow change (section 12), which the owner
 reviews before it is pushed. Version 2 (commit daa5f74, code fda0d2f) went to the second model for a narrow follow-up
@@ -39,6 +44,9 @@ in this merge.
 - **Found after the push (version 3.1):** both GitHub runs passed the whole suite and failed the next step, the
   smoke test of the deployable image. It required Home to send a signed-out visitor to sign-in. Stage B opened Home on
   purpose, so the workflow had to change. Version 3 said there was no workflow change; that was wrong. Section 12.
+- **After the merge (version 4):** the bundle named the wrong run freeze (`7831…`, a run rebuilt locally, in place of
+  the live run 11's `e872…`). The owner stopped at step 2 with nothing written. Fixed in pull request #2; the new
+  manifest hash is `6c902591b2f128eb651b443a8ade593719ccf2c0cf58bd39f8538aac24bb6da9`. Section 13.
 - **The open-pages note** is unchanged at version 5.
 - **An image deleted without asking** (my error, 2026-11-30): while building, I removed the local image
   `hypocurate:stageb-fda0d2f` (`sha256:1372fa48…`), the proof image of packet version 2. Its digest and its checks are
@@ -223,6 +231,12 @@ build. Those are checked on the day (section 6).
 `spall-strength-30-papers version 1: 30 papers; 30 readings, 841 records, 16489 values`. The owner's build in
 section 6, step 5 must print the same manifest hash.
 
+**Superseded (version 4):** that build named the wrong run freeze (section 13). Two builds from the preview database
+with the fix (`6ec28c3`) gave zip SHA-256s `2c840cfe…` and `ec0b25e9…` and the same manifest hash
+`6c902591b2f128eb651b443a8ade593719ccf2c0cf58bd39f8538aac24bb6da9`, with the same two lines. It differs from the reviewed
+build in one value only: the grain-size example's `run_freeze_fingerprint` (and so that file's hash in the manifest);
+the spall file is byte for byte the same. The owner's build in section 6, step 5 must print this manifest hash.
+
 ## 6. Steps for the owner: the live load
 
 Run these from the **Codespace's terminal**. It has the code, the Python environment and the files the bundle is built
@@ -262,15 +276,14 @@ soon as the load commits.
      differs, stop and tell me.
 2. **Record run 11, from the live site.** Sign in to https://hypocurate-web.onrender.com and open `/runs/11`. Write
    down:
-   - its dataset freeze, which must be `7831493794c5cc996eb1fedc7844422fa2a7624252b655599a86cfc793a23ece`;
-   - its slope and uncertainty;
-   - its records;
-   - its papers (groups).
+   - its dataset freeze, which must be `e872ac75edb3dc010214775bd34fb69d4ce1aa66ac4a78f009f81b9b9134ee8f`;
+   - its slope and uncertainty (419.7 ± 62.3 MPa·µm^0.5 when you read it on 2026-11-30);
+   - its records (77);
+   - its papers, the informative groups (20).
    You compare them with the load's confirmation in step 9. If the freeze differs, stop and tell me.
 
-   Run 12 has the same freeze. Without `--expect-run`, the loader would use the earliest completed run with the freeze,
-   so if run 11's freeze differed, run 12 could still match and be used. With `--expect-run 11`, the load refuses
-   unless the run it would use is run 11.
+   Runs 11 and 12 both completed with this freeze (your read-only check, 2026-11-30). The loader uses the earliest,
+   run 11, and with `--expect-run 11` it refuses any other run.
 3. **Both services deployed the merge.** In Render, open **hypocurate-web** and then **hypocurate-worker**. On each
    service's Events (or Deploys) page, the latest deploy must say it is live and must name the merge commit (its first
    characters).
@@ -295,8 +308,10 @@ soon as the load commits.
    Keep the output.
 
    Each build has its own zip SHA-256, because the zip records when each file was written. The manifest hash is the
-   same for any build holding the same examples. I give you the manifest hash of the build I reviewed. If yours
-   differs, stop and tell me.
+   same for any build holding the same examples. Yours must be
+   `6c902591b2f128eb651b443a8ade593719ccf2c0cf58bd39f8538aac24bb6da9`. If it differs, or if the build prints a line
+   beginning `NOT FOR THE LIVE DATABASE` (the build was given `--grain-run-freeze`, which is for rehearsals only), stop
+   and tell me.
 6. **Note Render's existing access rules, then allow the Codespace.**
    - Open the database's access-control list (inbound IP restrictions, on its Info or Networking page). Write down
      every rule already there. Those stay.
@@ -327,8 +342,8 @@ soon as the load commits.
    - `The bundle <zip SHA-256>` and `its contents (manifest) <hash>`: those of step 5;
    - the two contents lines of step 5;
    - `grain-size-fcc-run-11: loaded now: none; this load writes version 1`;
-   - `run: run 11 (completed), dataset freeze 7831493794c5…`;
-   - `its stored result: slope … ± …, … records, … papers`: the numbers you wrote down in step 2;
+   - `run: run 11 (completed), dataset freeze e872ac75edb3dc010214775bd34fb69d4ce1aa66ac4a78f009f81b9b9134ee8f`;
+   - `its stored result: slope 419.7 ± 62.3, 77 records, 20 papers`: the numbers you wrote down in step 2;
    - `also completed with that freeze: run 12 (not used; …)`;
    - `documents: 10 of the 10 it names found`;
    - `spall-strength-30-papers: loaded now: none; this load writes version 1`;
@@ -601,6 +616,69 @@ on the pushed commit is the check that counts.
 
 **Rule 9.** A workflow change needs the owner's explicit review. This one changes only check lines; it adds no
 condition and cannot skip a step. It is pushed only after the owner approves the diff.
+
+## 13. After the merge: the run freeze the bundle named (version 4)
+
+**What went wrong.** The grain-size example names its site run by the run's dataset freeze fingerprint, and the loader
+finds the run with that freeze in the database it loads into. The build script named
+`7831493794c5cc996eb1fedc7844422fa2a7624252b655599a86cfc793a23ece` as run 11's. It is not. It is the freeze of a run I
+rebuilt for Stage A's A1 proof (2026-11-27) in a copy of the development database: the same claim, MPEA and the
+extracted records, the fixed plan, every model call to a local stub. That run is run 16 of the preview and rehearsal
+databases. It has the same 77 records and the same result, but not the same freeze: the plan a freeze covers holds the
+question's hypothesis version id, which is a database row id (16 there, 10 on the live database). So its plan
+fingerprint (`501f3f28…`) and its freeze differ from the live run's (`8ad45067…`, `e872ac75…`). I put it in the build
+script at step 3 (2026-11-29) as run 11's without checking the value against the live database. That live runs 11 and
+12 share a freeze was right: the owner checked it on the live site on 2026-11-02 (`docs/reviews/midway_publish.md`),
+and the read-only check below confirms it. The value itself was never taken from the live site.
+
+**Why the rehearsals did not catch it.** Every rehearsal was built on the same rebuilt run, so the freeze always
+matched there. The development database's own runs 11 and 12 are other runs (97 records each).
+
+**How it was caught.** At section 6 step 2 the owner compared the live `/runs/11` with the packet: the freeze differed
+and everything else matched. The owner stopped there, with nothing written and nothing changed in Render. Had the load
+gone on, it would have refused at step 9 ("no completed run has the dataset freeze 7831…"), also with nothing written.
+
+**The owner's read-only check of the live database** (2026-11-30; `~/hc-work/stage-b/live_run11_readonly.sql`, every
+statement a SELECT inside a read-only transaction that was rolled back; the Codespace's access rule added before and
+removed after):
+- runs 11 and 12 completed with `e872ac75…`, 77 records each;
+- run 11's stored estimate `419.73474127880974`, standard error `62.309086460668425`, 77 records: equal to the bundle's
+  expected numbers, which stay as they are;
+- run 11's plan fingerprint `8ad45067…`, hypothesis version 10;
+- the 10 grain-size papers' documents found: 10;
+- schema `0011`.
+
+**The fix** (pull request #2, approved by the owner on 2026-11-30, no second-model review):
+- `scripts/build_example_bundle.py` names `e872ac75…`; the option `--grain-run-freeze` names a scratch database's run
+  for rehearsals, and the build then prints `NOT FOR THE LIVE DATABASE: …`;
+- tests (`tests/test_example_load_safety.py`): the default is the live freeze, the option overrides it and refuses a
+  malformed value, the example carries the freeze given; a bundle naming a freeze no run has is refused and writes
+  nothing (there was no such test before). Mutation checks: with the old constant, or with the option ignored, the first
+  test fails;
+- register entry `example_grain_run_freeze`, with `7831…` and its origin in its history.
+
+Unchanged: the application code, the loader and its checks, the re-run, the stored CSV, the workflow, `render.yaml`.
+On the live database the records, the result and the CSV are still read from the run at load time, and the re-run
+compares the run's stored analyses with a recomputation, using the run's stored freeze. Every completed run of the
+development copy re-runs exactly (12 of 12 analyses each), including runs computed by October's code (the latest on 22
+October); the live run 11 was computed on 23 October, so that is evidence, not proof.
+
+**The bundle:** the new manifest hash is `6c902591b2f128eb651b443a8ade593719ccf2c0cf58bd39f8538aac24bb6da9` (two builds
+from the preview database). It differs from the reviewed build in the grain-size example's freeze only; the spall file
+is byte for byte the same (section 5.1).
+
+**The rehearsal, version 4,** on a fresh scratch database (`hc_rehearsal5`, run 16, freeze `7831…`), on `6ec28c3`: 24
+checks, all passed. The 21 of version 3, with bundle 1 built with `--grain-run-freeze` set to run 16's freeze, and three
+new ones:
+- the default build names the live freeze and prints no warning;
+- loading it there with `--expect-run 16` is refused before the confirmation (`would be loaded against run None,
+  expected run 16`), nothing written;
+- loading it without `--expect-run` shows `run: NONE FOUND (the load will refuse)` and the load refuses it (`no completed
+  run has the dataset freeze e872ac75edb3…`), nothing written.
+
+**The rollback:** pull request #2 changes files that merge 1 created, so the rollback `436b936` no longer applies on
+top of it. After the merge of pull request #2 I make it again on the new main with the same script and repeat its
+proofs (section 7.3), before the owner starts the live load.
 
 ## Appendix A. Migration 0011's checks, as the database reports them
 

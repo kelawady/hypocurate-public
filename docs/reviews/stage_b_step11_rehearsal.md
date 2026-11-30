@@ -100,3 +100,17 @@ The build prints the manifest hash beside the zip hash; bundle 1's was
 **Result: 21 checks, all passed**, on `hc_rehearsal3`, built fresh the same way (run 16, freeze `7831493794c5…`).
 Bundle 1 `64791967e17e…`, bundle 2 `5f8bb7837aec…`. Record: `~/hc-work/stage-b/rehearsal3/rehearsal_record.json`; the
 script of version 2 is kept as `~/hc-work/stage-b/rehearse_v2.py`.
+
+## 7. Version 4: the grain-size example's run freeze (commit 6ec28c3, 2026-11-30)
+
+The build script now names the live run 11's freeze (`e872ac75…`), which no scratch database has (packet section 13).
+Bundle 1 is built with `--grain-run-freeze` set to the scratch database's run 16 (`7831…`), and the build prints that
+the bundle is not for the live database. Three checks were added before the twenty-one:
+- the default build names the live freeze and prints no warning;
+- loading it with `--expect-run 16` is refused before the confirmation, nothing written;
+- loading it without `--expect-run` shows "NONE FOUND (the load will refuse)" and the load refuses it, nothing written.
+
+**Result: 24 checks, all passed**, on `hc_rehearsal5`, built fresh the same way. Record:
+`~/hc-work/stage-b/rehearsal5/rehearsal_record.json`; log `~/hc-work/stage-b/rehearsal5.log`. A first run on `2eaacd6`
+(the same code, before a date in its comments was corrected) also passed 24 of 24 (`hc_rehearsal4`). The script of
+version 3 is kept as `~/hc-work/stage-b/rehearse_v3.py`.
