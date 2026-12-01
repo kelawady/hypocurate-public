@@ -577,6 +577,8 @@ Each step names what to look at, and what to do if it is not so. Nothing here is
 - **Caching of open pages.**
 - **Opening the grain-size workbook.**
 - **Item 27** (pooled connections at the suite's end).
+- **Show figure crops to signed-out visitors** (needs a size limit and a cache). Added by the owner on 2026-12-01; the
+  owner decides on this, caching of open pages and the grain-size workbook together after merge 2.
 
 If any of these blocks a step, I stop and say so before doing anything about it.
 

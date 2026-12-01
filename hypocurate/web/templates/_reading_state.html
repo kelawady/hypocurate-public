@@ -3,11 +3,7 @@
    has ended it carries data-ended and the page is shown once more in full. #}
 <div id="run-state" class="reading-state"
   {%- if job.open %} data-poll="/projects/{{ p.slug }}/readings/{{ job.id }}/state"{% else %} data-ended="true"{% endif %}>
-  <h2 class="reading-head">Re-reading {{ job.paper }}:
-    {% if job.status == "queued" %}waiting to start{% if job.ahead %}, {{ job.ahead }} reading{{ "s" if job.ahead != 1 }} ahead{% endif %}
-    {%- elif job.status == "running" %}{% if job.current %}step {{ job.current }} of 5{% else %}starting{% endif %}, {{ minutes(job.seconds) }} so far
-    {%- elif job.status == "finished" %}finished in {{ minutes(job.seconds) }}
-    {%- else %}{{ "stopped" if job.status == "stopped" else "ended" }}{% endif %}</h2>
+  <h1 class="headline reading-head">{{ job.headline }}</h1>
   <p class="muted">The stored records are not changed by a re-read.{% if job.stop_asked and job.open %} A stop was asked: no further request is sent.{% endif %}</p>
   {% if job.practice_words %}<p class="caution practice">{{ job.practice_words }}</p>{% endif %}
   <div class="reading-grid">
@@ -17,8 +13,11 @@
     {% for s in job.stages %}<li class="stage {{ s.state }}">
       <span class="stage-n">{{ s.n }}</span>
       <span class="stage-body"><strong>{{ s.name }}</strong><br><span class="muted small">{{ s.detail or s.note }}</span>
-        {% if s.n == 4 and s.of %}<progress max="{{ s.of }}" value="{{ s.done or 0 }}">{{ s.done or 0 }} of {{ s.of }}</progress>{% endif %}</span>
-      <span class="stage-state">{{ {"waiting": "Waiting", "working": "Working", "done": "Done", "ended": "Ended here"}[s.state] }}</span>
+        {% if s.n == 4 and s.of %}<progress max="{{ s.of }}" value="{{ s.done or 0 }}">{{ s.done or 0 }} of {{ s.of }}</progress>{% endif %}
+        {% if s.reasons and not job.practice %}<details class="small"><summary>Why each figure was not read</summary><ul>
+          {% for x in s.reasons %}<li>{{ x.figure|replace("_", " ") }}: <span class="mono">{{ x.reason }}</span></li>{% endfor %}</ul>
+          <p class="muted">The figure code's own words, with any number or quoted text replaced.</p></details>{% endif %}</span>
+      <span class="stage-state">{{ {"waiting": "Waiting", "working": "Working", "done": "Done", "ended": "Ended here", "not_run": "Not run"}[s.state] }}</span>
     </li>{% endfor %}
     </ol>
   </section>
@@ -34,10 +33,33 @@
       <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
       <button type="submit" class="secondary">Stop this reading</button></form>{% endif %}
     {% else %}
-    <section><h3>{{ "Finished" if job.status == "finished" else "How it ended" }}</h3><p>{{ job.end_words }}</p>
+    {% if job.status == "finished" and job.reading_id and job.records %}
+    <section><h3>Read: {{ job.records }} record{{ "s" if job.records != 1 }}, {{ "{:,}".format(job.values_count) }} values, in {{ minutes(job.seconds) }}</h3>
+      {% if job.comparison %}<p><a href="#compare">Compare with the stored reading</a>: {{ job.comparison.agree }} of the {{ job.comparison.both }} values both readings have agree within {{ (job.comparison.tolerance * 100)|round|int }}%.</p>{% endif %}
+      <p><a href="/projects/{{ p.slug }}/records?job={{ job.id }}">See the new reading's records</a>, with where each value came from.</p></section>
+    {% elif job.status == "finished" %}
+    <section><h3>Read, with no records</h3><p>Neither text reading was usable, so the reading ended after the second stage. Nothing was stored for the paper's values.</p></section>
+    {% else %}
+    <section><h3>How it ended</h3><p>{{ job.end_words }}</p>
       {% if job.error %}<p class="muted small">{{ job.error }}</p>{% endif %}</section>
+    {% endif %}
     {% endif %}
   </aside>
   </div>
+  {% if job.comparison %}{% set c = job.comparison %}
+  <section id="compare" class="compare"><h2>The new reading beside the stored one</h2>
+    <table class="list compare-counts"><tbody>
+      <tr><th>New reading</th><td>{{ c.new_values }} values used, in {{ c.new_records }} records</td></tr>
+      <tr><th>Stored reading</th><td>{{ c.stored_values }} values used, in {{ c.stored_records }} records</td></tr>
+      <tr><th>In both</th><td>{{ c.both }} values ({{ c.records_in_both }} records with the same label)</td></tr>
+      <tr><th>Agree within {{ (c.tolerance * 100)|round|int }}%</th><td>{{ c.agree }}</td></tr>
+      <tr><th>Differ</th><td>{{ c.differ|length }}{% if c.differ %} (shown side by side below){% endif %}</td></tr>
+      <tr><th>Only in one reading</th><td>{{ c.only_new }} only in the new one; {{ c.only_stored }} only in the stored one</td></tr>
+    </tbody></table>
+    {% if c.differ %}<table class="list compare-differ"><thead><tr><th>Record</th><th>Field</th><th>Stored</th><th>New</th></tr></thead><tbody>
+      {% for d in c.differ %}<tr><td>{{ d.record }}</td><td>{{ d.field|replace("_", " ") }}</td><td>{{ d.stored.text|units }} {{ (d.stored.unit or "")|units }}</td><td>{{ d.new.text|units }} {{ (d.new.unit or "")|units }}</td></tr>{% endfor %}
+    </tbody></table>{% endif %}
+    <p class="muted small">Compared by code, record by record (matched by label) and field by field, on the value each reading uses; possible duplicates are left out. Two numbers agree when they differ by at most {{ (c.tolerance * 100)|round|int }}% of the larger. Neither reading is changed.</p>
+  </section>{% endif %}
   <p class="muted small">Asked for by {{ job.requested_by }} at {{ job.requested_at.strftime('%H:%M UTC, %-d %b %Y') }}. Reader version 2, <span class="mono">{{ frozen[:12] }}…</span></p>
 </div>

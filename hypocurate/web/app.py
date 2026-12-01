@@ -284,6 +284,21 @@ def create_app(
         return templates.TemplateResponse(request, "_reading_state.html", {
             "p": p, "job": shown, "csrf_token": security.csrf_token(request), "csrf_field": security.CSRF_FIELD})
 
+    @app.get("/projects/{slug}/figures/{value_id}.png")
+    def project_figure_crop(request: Request, slug: str, value_id: int):
+        """The figure a value was read from, cut from the paper's PDF (Stage B merge 2, step 5). Signed-in visitors only
+        (owner, 2026-12-01): not an open address. Never sent to a model."""
+        from hypocurate.projects import crops
+        from hypocurate.projects import view as pv
+        try:
+            p = pv.project(engine, slug)
+        except pv.NoSuchProject as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        png = crops.crop(engine, p["id"], value_id)
+        if png is None:
+            raise HTTPException(status_code=404, detail="no figure crop for this value")
+        return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=300"})
+
     @app.get("/projects/{slug}/export/records.csv")
     def project_records_csv(request: Request, slug: str):
         """A project version's records CSV (Stage B merge 1, step 8): the bytes stored when the version was loaded,
@@ -327,16 +342,27 @@ def create_app(
             extra["rerun_finished"] = request.session.pop("rerun_finished", None) == slug
         if step == "records":
             from hypocurate.projects import records as rc
+            # Stage B merge 2 (step 5): a finished re-read's own records, for signed-in visitors (`job`); without
+            # signing in `job` is ignored and the stored records are shown, as before.
+            live_rid, live_shown = None, None
+            if job and open_kinds(request) is None and p["run"] is None:
+                from hypocurate.projects import live as lv
+                live_shown = lv.screen(engine, p["id"], job)
+                if live_shown is None or live_shown["reading_id"] is None:
+                    raise HTTPException(status_code=404, detail=f"no finished reading {job}")
+                live_rid = live_shown["reading_id"]
             if p["run"] is not None:
                 extra["rec"] = {"grain": rc.grain_records(engine, p["run_id"])}
             else:
-                papers = rc.spall_papers(engine, p["id"])
+                papers = rc.spall_papers(engine, p["id"], live_rid)
                 chosen = paper or (papers[0]["position"] if papers else None)
                 if paper is not None and all(x["position"] != paper for x in papers):
                     raise HTTPException(status_code=404, detail=f"no paper {paper}")
                 extra["rec"] = {"papers": papers, "chosen": chosen, "duplicates": bool(duplicates),
-                                "table": rc.spall_paper(engine, p["id"], chosen, bool(duplicates)) if chosen else None,
-                                "value": rc.spall_value(engine, p["id"], value) if value else None,
+                                "table": rc.spall_paper(engine, p["id"], chosen, bool(duplicates), live_rid)
+                                if chosen else None,
+                                "value": rc.spall_value(engine, p["id"], value, live_rid) if value else None,
+                                "live": live_shown, "job_q": f"&job={job}" if live_shown else "",
                                 "fields": rc.TABLE_FIELDS, "tag_words": rc.TAG_WORDS,
                                 "estimate_words": rc.ESTIMATE_WORDS, "shown_as": rc.known_issues()["shown_as"]}
         if step in ("plan", "dataset", "claim"):

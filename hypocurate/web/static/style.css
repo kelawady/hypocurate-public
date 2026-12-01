@@ -245,3 +245,6 @@ table.records a.value { color: var(--fg); text-decoration: underline dotted; }
 .spent strong { font-size: 1.6rem; }
 .practice { font-weight: 600; }
 .reread-form, .stop-form { margin: 0; }
+.stage.not_run .stage-state { color: #6b7280; }
+.crop img { max-width: 100%; border: 1px solid var(--line, #e3e7ee); border-radius: 6px; }
+.compare { margin-top: 1rem; }

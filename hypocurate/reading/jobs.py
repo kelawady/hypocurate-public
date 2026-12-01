@@ -37,12 +37,67 @@ STALE_SECONDS = 120            # as a run's claim: 8 missed beats and the job's 
 READING_TIMEOUT_SECONDS = 2700  # 45 minutes (merge 2 plan, section 6); checked against step 9's measured times
 WATCH_SECONDS = 1.0
 CHILD_MODULE = "hypocurate.reading.child"
+# Owner, 2026-12-01 (Preview 1, point 5): a queued reading wakes the idle worker at once. The queueing transaction
+# sends NOTIFY on this channel (delivered when it commits); the idle worker LISTENs on a connection of its own. The
+# 60-second sweep (queue.SWEEP_SECONDS) stays as the fallback, so a missed notification only delays a reading. Query
+# runs are not woken this way (owner: readings only).
+NOTIFY_CHANNEL = "hc_reading_queued"
+LISTEN_POLL_SECONDS = 1.0     # how often the listener also looks at the worker's stop
 ENDED = ("finished", "stopped", "failed")
 
 
 def event(conn: Connection, job_id: int, kind: str, stage: int | None = None, detail: dict | None = None) -> None:
     conn.execute(text("INSERT INTO reading_event (job_id, kind, stage, detail) VALUES (:j, :k, :s, CAST(:d AS jsonb))"),
                  dict(j=job_id, k=kind, s=stage, d=json.dumps(detail or {})))
+
+
+def notify(conn: Connection, job_id: int) -> None:
+    """In the queueing transaction: wake an idle worker when it commits."""
+    conn.execute(text("SELECT pg_notify(:c, :j)"), dict(c=NOTIFY_CHANNEL, j=str(int(job_id))))
+
+
+class Listener:
+    """The idle worker's wait: until a reading is queued (a notification), the sweep's time passes, or the worker is
+    asked to stop. On its own autocommit connection; if that connection fails, the wait falls back to the sweep alone
+    and the listener connects again at the next wait."""
+
+    def __init__(self, engine: Engine):
+        self.engine = engine
+        self._conn = None
+
+    def _connect(self):
+        import psycopg
+        url = self.engine.url.set(drivername="postgresql").render_as_string(hide_password=False)
+        conn = psycopg.connect(url, autocommit=True, application_name="hc-reading-listener")
+        conn.execute(f"LISTEN {NOTIFY_CHANNEL}")
+        return conn
+
+    def wait(self, seconds: float, stop: threading.Event) -> bool:
+        """True when woken by a notification; False when the time passed or a stop was asked."""
+        deadline = time.monotonic() + seconds
+        try:
+            if self._conn is None or self._conn.closed:
+                self._conn = self._connect()
+            while not stop.is_set():
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    return False
+                for _ in self._conn.notifies(timeout=min(LISTEN_POLL_SECONDS, left), stop_after=1):
+                    return True
+            return False
+        except Exception:  # noqa: BLE001 (the database is away: the sweep alone, as before)
+            log.error(json.dumps({"reading_listener_failed": True}))
+            self.close()
+            stop.wait(max(0.0, deadline - time.monotonic()))
+            return False
+
+    def close(self) -> None:
+        if self._conn is not None:
+            try:
+                self._conn.close()
+            except Exception:  # noqa: BLE001
+                pass
+            self._conn = None
 
 
 def reading_first(engine: Engine) -> bool:

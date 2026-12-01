@@ -44,7 +44,8 @@ FIGURES = [{"figure": 2, "panel": None, "kind": "data_plot", "box": [0.1, 0.1, 0
             "y_quantity": "spall strength", "page": 1, "bbox_pt": [50, 60, 500, 400], "name": "Paper3_fig2"},
            {"figure": 3, "panel": "a", "kind": "velocity_trace", "box": [0.1, 0.5, 0.9, 0.9], "x_quantity": "time",
             "y_quantity": "velocity", "page": 1, "bbox_pt": [50, 400, 500, 700], "name": "Paper3_fig3a"}]
-ALLOWED_DETAIL = {"outcome", "values", "combined", "figures", "figure", "done", "of", "read", "failed", "records"}
+ALLOWED_DETAIL = {"outcome", "values", "combined", "figures", "figure", "done", "of", "read", "failed", "records",
+                  "reason"}   # step 5: a figure none of whose readings worked carries the figure code's reason, scrubbed
 
 
 class Stand:
@@ -173,3 +174,46 @@ def test_a_client_refusal_stops_the_reading_after_writing_what_is_done(tmp_path,
         events_of(tmp_path, StopsAtFormulas())
     assert (tmp_path / "work" / "Paper3.v2_text.json").exists()
     assert fixed.calls == []
+
+
+def test_a_figure_s_reason_never_carries_a_value_from_the_paper_or_the_answer(tmp_path, fixed, monkeypatch):
+    """Owner, 2026-12-01 (Preview 1, point 3): the reason a figure was not read is shown; anything quoted and every
+    number in it is replaced, so no value can reach an event."""
+    def read_figures(pdf, paper_id, profile, client, located_list, scratch, saved_traces=None, save_to=None):
+        return [], [{"figure": located_list[0]["name"], "error":
+                     "ValueError: could not convert string to float: '1.52 GPa' at 300 m/s"}], 0.0
+
+    monkeypatch.setattr(FP2, "read_figures", read_figures)
+    _, seen = events_of(tmp_path, Stand())
+    reasons = [d["reason"] for k, _, d in seen if k == "figure_finished"]
+    assert reasons == ["ValueError: could not convert string to float: '…' at # m/s"] * 2
+    assert SR.figure_reason("RuntimeError: the Figure Reader stopped with max_tokens") == \
+        "RuntimeError: the Figure Reader stopped with max_tokens"
+
+
+def test_a_refusal_swallowed_inside_the_figure_pass_still_ends_the_reading(tmp_path, fixed, monkeypatch):
+    """Found in step 5: version 2's figure pass records any error inside a figure as a failed figure, except one named
+    BudgetExceeded. A stop or a cap must still end the reading: the client keeps its refusal and the runner raises it."""
+    class Stopped(Exception):
+        pass
+
+    class RefusesFigures(Stand):
+        refusal = None
+
+        def send(self, **kw):
+            if kw["purpose"] == "figure_reader":
+                self.refusal = Stopped("a stop was asked")
+                raise self.refusal
+            return super().send(**kw)
+
+    def read_figures(pdf, paper_id, profile, client, located_list, scratch, saved_traces=None, save_to=None):
+        try:                                   # as the frozen pass does: the error is recorded and swallowed
+            client.send(purpose="figure_reader", paper=paper_id)
+        except Exception as e:
+            return [], [{"figure": located_list[0]["name"], "error": f"{type(e).__name__}: {e}"}], 0.0
+        return [], [], 0.0
+
+    monkeypatch.setattr(FP2, "read_figures", read_figures)
+    monkeypatch.setattr(LOC, "locate_figures", lambda *a: ([dict(f) for f in FIGURES], 0.0))
+    with pytest.raises(Stopped):
+        events_of(tmp_path, RefusesFigures())

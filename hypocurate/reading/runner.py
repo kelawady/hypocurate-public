@@ -23,7 +23,13 @@ A fresh reading locates the figures and reads every trace again; the outside run
 trace readings (`located`, `saved_traces`, kept here for the replay proof only).
 
 `on_event(kind, stage, detail)` is the site's own progress record: it is called between the frozen calls, never from
-inside them, with counts, stage numbers and figure names only.
+inside them, with counts, stage numbers and figure names only (and, for a figure none of whose readings worked, the
+frozen figure code's own short reason, which names the step that failed, never a value).
+
+A refusal by the client (a stop asked, or a cap in step 6) must end the reading. Version 2's figure pass records any
+error inside a figure as a failed figure and goes on, except one whose class is named BudgetExceeded; so the client
+keeps its refusal (`client.refusal`) and the runner raises it again after each figure (owner, 2026-12-01, found in
+step 5). The figure pass itself is unchanged.
 """
 from __future__ import annotations
 
@@ -50,6 +56,16 @@ STAGES = {1: "First reading of text and tables",
           5: "Combining the readings and labelling every value"}
 
 Event = Callable[[str, "int | None", dict], None]
+FIGURE_REASON_MAX = 160      # the frozen figure code's reason for a figure not read, as shown on the Reading screen
+
+
+def figure_reason(error: str) -> str:
+    """The frozen figure code's reason, with anything quoted and every number replaced, so no value read from the
+    paper or the model's answer can reach an event: "ValueError: could not convert string to float: '…'"."""
+    import re
+    text = re.sub(r"'[^']*'|\"[^\"]*\"", "'…'", str(error))
+    text = re.sub(r"[-+]?\d[\d.,eE+-]*", "#", text)
+    return text[:FIGURE_REASON_MAX]
 
 
 def _quiet(kind: str, stage: int | None, detail: dict) -> None:
@@ -112,10 +128,16 @@ def read_paper(pdf: Path, paper_id: str, client, work: Path, *, on_event: Event 
     for k, fig in enumerate(located, start=1):
         got, failed, cost = FP2.read_figures(paper.pdf, paper_id, p2, client, [fig], scratch,
                                              saved_traces=saved_traces, save_to=work / "figures" / paper_id)
+        refusal = getattr(client, "refusal", None)
+        if refusal is not None:              # swallowed inside the figure pass: raised again here
+            raise refusal
         readings += got
         failures += [{"paper": paper_id, **f} for f in failed]
         figure_cost += Decimal(str(cost))
-        on_event("figure_finished", 4, {"figure": fig["name"], "done": k, "of": len(located), "read": len(got)})
+        detail = {"figure": fig["name"], "done": k, "of": len(located), "read": len(got)}
+        if failed and not got:
+            detail["reason"] = figure_reason(failed[0].get("error", ""))
+        on_event("figure_finished", 4, detail)
     (work / "figures").mkdir(exist_ok=True)
     (work / "figures" / f"{paper_id}.readings.json").write_text(json.dumps(readings, default=str))
     costs["figures"] = str(figure_cost)
@@ -135,9 +157,10 @@ def read_paper(pdf: Path, paper_id: str, client, work: Path, *, on_event: Event 
     rows_f = V2.with_figures(rows, items)
     assumed = V2.assume_room_temperature(rows_f, text.get("paper") or {}, p2)
     final = V2.assemble_all(rows_f, p2, loc)
+    boxes = [{k: f.get(k) for k in ("name", "page", "bbox_pt", "kind")} for f in located]
     result = {"paper_id": paper_id, "paper": text.get("paper"), "figures": counts, "profile": FZ.PROFILE,
               "assumed_room_temperature": assumed, "combined": text.get("combined"),
               "records": [x.as_dict() for x in final]}
     (work / f"{paper_id}.v2_records.json").write_text(json.dumps(result, indent=1, default=str))
     on_event("stage_finished", 5, {"records": len(final)})
-    return {"outcome": "read", "records": result, "failures": failures, "costs": costs}
+    return {"outcome": "read", "records": result, "failures": failures, "costs": costs, "figure_boxes": boxes}

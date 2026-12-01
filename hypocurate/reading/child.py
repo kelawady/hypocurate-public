@@ -33,6 +33,7 @@ REPO = Path(__file__).resolve().parents[2]
 VALUE_COLUMNS = ("field", "text", "unit", "value", "low", "high", "tag", "labels", "status", "page", "location", "quote",
                  "figure", "formula")
 READER_NAME = "reader version 2"
+SITE_FIGURE_BOXES = "site_figure_boxes"   # a live reading's figure positions, added by the site (not by the reader)
 
 
 class ReadingStopped(Exception):
@@ -49,14 +50,23 @@ class Stopping:
 
     def __init__(self, client, engine: Engine, job_id: int):
         self.client, self.engine, self.job_id = client, engine, job_id
+        self.refusal: Exception | None = None     # kept: the runner raises it again where the figure pass swallows it
 
     def send(self, **kw):
+        if self.refusal is not None:
+            raise self.refusal
         with self.engine.connect() as conn:
             asked = conn.execute(text("SELECT stop_requested_at IS NOT NULL FROM reading_job WHERE id = :j"),
                                  dict(j=self.job_id)).scalar_one()
         if asked:
-            raise ReadingStopped("a stop was asked")
-        return self.client.send(**kw)
+            self.refusal = ReadingStopped("a stop was asked")
+            raise self.refusal
+        try:
+            return self.client.send(**kw)
+        except Exception as e:  # a refusal by the inner client (step 6: a cap) is kept the same way
+            if getattr(e, "ends_reading", False):
+                self.refusal = e
+            raise
 
 
 def client_for(job) -> tuple[object, bool]:
@@ -86,12 +96,16 @@ def _paper(conn, job, work: Path) -> tuple[Path, str]:
     return pdf, paper_id
 
 
-def store(engine: Engine, job, result: dict | None, outcome: str, fingerprint: str, profile_sha256: str) -> int:
-    """The reading, its records and values, and the job finished: one transaction."""
+def store(engine: Engine, job, result: dict | None, outcome: str, fingerprint: str, profile_sha256: str,
+          figure_boxes: list | None = None) -> int:
+    """The reading, its records and values, and the job finished: one transaction. `paper_info` holds the reader's
+    paper-level facts and, under SITE_FIGURE_BOXES, where the reading's own locator found each figure (for the crop)."""
     def body(conn):
         pp = conn.execute(text("SELECT id FROM project_paper WHERE project_id = :p AND position = :pos"),
                           dict(p=job.project_id, pos=job.paper_position)).scalar_one()
         info = dict((result or {}).get("paper") or {}) if result else {"outcome": outcome}
+        if figure_boxes:
+            info[SITE_FIGURE_BOXES] = figure_boxes
         rid = conn.execute(text(
             "INSERT INTO reading (project_paper_id, kind, reader, reader_sha256, profile, profile_sha256, read_at, "
             "source_sha256, paper_info, imported_by, job_id) VALUES (:pp, :k, :r, :rh, :p, :ph, now(), :src, "
@@ -154,7 +168,8 @@ def do_job(engine: Engine, job_id: int, client_factory=client_for) -> str:
                 jobs.event(conn, job_id, kind, stage, detail)
 
         out = SR.read_paper(pdf, paper_id, Stopping(client, engine, job_id), work / "reading", on_event=on_event)
-        store(engine, job, out["records"], out["outcome"], fingerprint, P.fingerprint(P.load(FZ.PROFILE)))
+        store(engine, job, out["records"], out["outcome"], fingerprint, P.fingerprint(P.load(FZ.PROFILE)),
+              figure_boxes=out.get("figure_boxes"))
         return "finished"
     except ReadingStopped:
         jobs.end(engine, job_id, "stopped", "visitor")

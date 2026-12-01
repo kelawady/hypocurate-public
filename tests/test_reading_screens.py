@@ -243,3 +243,149 @@ def test_a_stored_re_read_never_changes_what_the_example_shows(own):
     pr.rerun(engine, pv.project(engine, SLUG), by="screen test")        # the test again, after the re-read
     assert one(engine, "SELECT numbers::text FROM project_result WHERE kind = 're_run' ORDER BY id DESC LIMIT 1") \
         == rerun_before
+
+
+# --- step 5: the comparison, a re-read's records, the crop, and the owner's four points from Preview 1 ----------------
+
+def _finished_reread(engine, c, values):
+    """A re-read of Paper 1 stored with records {label: spall strength}; returns its job id."""
+    j = job_id(reread(c))
+    J.claim_next(engine, "worker-1")
+    with engine.connect() as conn:
+        job = conn.execute(text("SELECT * FROM reading_job WHERE id = :j"), dict(j=j)).one()
+    records = [{"index": i, "label": label, "possible_duplicate": False, "seen_only_in_figures": [],
+                "used": {"spall_strength": 0},
+                "values": [{"field": "spall_strength", "text": f"{v}", "unit": "GPa", "value": v, "tag": "stated",
+                            "labels": [], "status": "usable"}]} for i, (label, v) in enumerate(values.items())]
+    CH.store(engine, job, {"paper": {}, "records": records}, "read", FZ.V2_FROZEN, "b" * 64)
+    return j
+
+
+def test_the_comparison_counts_agreement_within_2_percent_record_by_record(own):
+    from hypocurate.projects import compare as cmp
+    engine, url = own
+    load(engine, stored())
+    c = signed_in(engine, url)
+    agree = cmp.compare(engine, _finished_reread(engine, c, {"aga1": 0.98, "NEW2": 2.0}))
+    assert (agree["both"], agree["agree"], len(agree["differ"]), agree["only_new"], agree["only_stored"]) == \
+           (1, 1, 0, 1, 0)                         # 0.98 against 0.97: within 2%; "aga1" matches "AGA1"
+    differ = cmp.compare(engine, _finished_reread(engine, c, {"AGA1": 1.5}))
+    assert (differ["agree"], [(d["record"], d["stored"]["text"], d["new"]["text"]) for d in differ["differ"]]) == \
+           (0, [("AGA1", "0.97", "1.5")])
+    assert cmp.agree({"value": 1.0}, {"value": 1.02}) and not cmp.agree({"value": 1.0}, {"value": 1.021})
+
+
+def test_a_finished_re_read_says_what_it_produced_and_shows_the_comparison(own):
+    engine, url = own
+    load(engine, stored())
+    c = signed_in(engine, url)
+    j = _finished_reread(engine, c, {"AGA1": 1.5, "NEW2": 2.0})
+    page = c.get(f"/projects/{SLUG}/reading?job={j}").text
+    s = plain(page)
+    assert re.search(r"Re-reading Paper 1: finished in \d+ s", s)
+    assert re.search(r"Read: 2 records, 2 values, in \d+ s", s)
+    assert "Compare with the stored reading : 0 of the 1 values both readings have agree within 2%" in s  # (a link)
+    assert f'href="/projects/{SLUG}/records?job={j}"' in page and 'id="compare"' in page
+    assert "AGA1 spall strength 0.97 GPa 1.5 GPa" in s
+    assert "Finished." not in s            # the owner's point 2: the card says what happened, not "Finished."
+
+
+def test_while_a_reading_is_shown_the_headline_is_that_reading(own):
+    engine, url = own
+    load(engine, stored())
+    c = signed_in(engine, url)
+    j = job_id(reread(c))
+    page = c.get(f"/projects/{SLUG}/reading?job={j}").text
+    h1 = re.findall(r"<h1[^>]*>(.*?)</h1>", page, re.S)
+    assert len(h1) == 1 and plain(h1[0]) == "Re-reading Paper 1: waiting to start"
+
+
+def test_stages_that_never_ran_say_not_run_once_the_reading_has_ended(own):
+    engine, url = own
+    load(engine, stored())
+    c = signed_in(engine, url)
+    j = job_id(reread(c))
+    J.claim_next(engine, "worker-1")
+    add_event(engine, j, "stage_started", 1)
+    add_event(engine, j, "stage_finished", 1, outcome="read", values=12)
+    add_event(engine, j, "stage_started", 2)
+    J.end(engine, j, "stopped", "visitor")
+    s = plain(c.get(f"/projects/{SLUG}/readings/{j}/state").text)
+    assert s.count("Not run") == 3 and "Ended here" in s and "Waiting" not in s
+
+
+@pytest.mark.parametrize("practice,words", [(True, "2 figures found; none read (practice answers)"),
+                                            (False, "2 figures found; 0 read: each was tried and could not be read")])
+def test_figures_found_and_none_read_says_why(own, practice, words):
+    engine, url = own
+    load(engine, stored())
+    c = signed_in(engine, url)
+    j = job_id(reread(c))
+    J.claim_next(engine, "worker-1")
+    add_event(engine, j, "stage_started", 1, **({"practice": True} if practice else {}))
+    add_event(engine, j, "stage_started", 4)
+    add_event(engine, j, "figure_finished", 4, figure="Paper1_fig2", done=1, of=2, read=0,
+              reason="TypeError: an axis has no ticks")
+    add_event(engine, j, "stage_finished", 4, figures=2, read=0, failed=2)
+    s = plain(c.get(f"/projects/{SLUG}/readings/{j}/state").text)
+    assert words in s
+    assert ("Why each figure was not read" in s) is (not practice)
+
+
+def test_a_re_read_s_own_records_signed_in_and_the_stored_ones_otherwise(own):
+    engine, url = own
+    load(engine, stored())
+    c = signed_in(engine, url)
+    j = _finished_reread(engine, c, {"NEW9": 2.0})
+    own_records = plain(c.get(f"/projects/{SLUG}/records?job={j}").text)
+    assert "These are the records of the re-read of Paper 1" in own_records and "NEW9" in own_records
+    assert "AGA1" not in own_records.split("The stored records")[1]
+    stored_records = plain(c.get(f"/projects/{SLUG}/records").text)
+    assert "NEW9" not in stored_records and "AGA1" in stored_records
+    out = plain(make_client(engine, url).get(f"/projects/{SLUG}/records?job={j}").text)
+    assert "NEW9" not in out and "re-read" not in out
+
+
+def _with_figure(figure="Paper1_fig1a"):
+    e = stored()
+    e["papers"][0]["reading"]["records"][0]["values"][0]["raw"].update(figure=figure, page=3)
+    return e
+
+
+def test_a_figure_value_s_crop_is_cut_from_the_paper_for_signed_in_visitors_only(own):
+    engine, url = own
+    load(engine, _with_figure())
+    vid = one(engine, "SELECT id FROM reader_value WHERE raw->>'figure' = 'Paper1_fig1a'")
+    c = signed_in(engine, url)
+    png = c.get(f"/projects/{SLUG}/figures/{vid}.png")
+    assert png.status_code == 200 and png.headers["content-type"] == "image/png" and png.content[:8] == b"\x89PNG\r\n\x1a\n"
+    panel = c.get(f"/projects/{SLUG}/records?paper=1&value={vid}").text
+    assert f'src="/projects/{SLUG}/figures/{vid}.png"' in panel
+    out = make_client(engine, url)
+    assert out.get(f"/projects/{SLUG}/figures/{vid}.png", follow_redirects=False).headers["location"] == "/login"
+    out_panel = out.get(f"/projects/{SLUG}/records?paper=1&value={vid}").text
+    assert "figures/" not in out_panel and "to see the figure" in plain(out_panel)
+
+
+def test_a_figure_named_only_in_the_text_has_no_crop(own):
+    engine, url = own
+    load(engine, _with_figure("Fig. 3"))
+    vid = one(engine, "SELECT id FROM reader_value WHERE raw->>'figure' = 'Fig. 3'")
+    c = signed_in(engine, url)
+    assert c.get(f"/projects/{SLUG}/figures/{vid}.png").status_code == 404
+    assert "its place on the page was not located" in plain(c.get(f"/projects/{SLUG}/records?paper=1&value={vid}").text)
+
+
+def test_the_figure_positions_file_is_the_pinned_one(tmp_path, monkeypatch):
+    from hypocurate.projects import crops
+    crops.stored_boxes.cache_clear()
+    boxes = crops.stored_boxes()
+    assert len(boxes) == 247 and boxes["Paper1_fig1a"]["page"] == 3      # 250 entries; 3 names appear twice
+    changed = tmp_path / "figure_boxes.json"
+    changed.write_bytes(crops.FIGURE_BOXES.read_bytes().replace(b'"page": 3', b'"page": 4', 1))
+    monkeypatch.setattr(crops, "FIGURE_BOXES", changed)
+    crops.stored_boxes.cache_clear()
+    with pytest.raises(crops.BoxesChanged):
+        crops.stored_boxes()
+    monkeypatch.undo()
+    crops.stored_boxes.cache_clear()

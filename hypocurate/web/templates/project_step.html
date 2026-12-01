@@ -13,7 +13,7 @@
 <p class="notice">Replaced by version {{ p.replaced_by.version }} on {{ p.replaced_by.at.strftime('%-d %B %Y') }}: {{ p.replaced_by.reason }}
   <a href="/projects/{{ p.slug }}/{{ step }}">See the current version</a>.</p>
 {% endif %}
-<h1 class="headline">{{ headline|units }}</h1>
+{% if not (live is defined and live and live.job) %}<h1 class="headline">{{ headline|units }}</h1>{% endif %}
 {% set r = p.run %}
 
 {% if step == "claim" %}
@@ -70,6 +70,8 @@
     {% elif not r and not signed_in %}<a href="/login">Sign in</a> to re-read a paper.{% else %}Here the papers are shown as they were read.{% endif %}{% endif %}</p></section>
 
 {% elif step == "records" %}
+  {% if rec.live %}<p class="notice">These are the records of the re-read of {{ rec.live.paper }}, {{ rec.live.requested_at.strftime('%-d %b %Y, %H:%M UTC') }}, by {{ rec.live.requested_by }}: not the stored records.
+    <a href="/projects/{{ p.slug }}/reading?job={{ rec.live.id }}">Back to the reading</a> · <a href="/projects/{{ p.slug }}/records">The stored records</a></p>{% endif %}
   {% if rec.grain is defined %}
   <section><h2>The {{ rec.grain|length }} records the test used, with their sources</h2>
   <table class="list records"><thead><tr><th>Alloy</th><th>Grain size (µm)</th><th>Yield strength (MPa)</th><th>Test</th><th>Temp. (°C)</th><th>Source</th></tr></thead><tbody>
@@ -89,7 +91,7 @@
   <p class="legend">No tag: printed in the paper. {% for k, w in rec.tag_words.items() %}<span class="tag tag-{{ 'review' if k == '!' else k|lower }}" aria-hidden="true">{{ k }}</span> {{ w|capitalize }}. {% endfor %}</p>
   <div class="records-grid">
     <nav class="paper-list" aria-label="Papers"><h2 class="small muted">Papers</h2><ul>
-    {% for x in rec.papers %}<li><a href="?paper={{ x.position }}"{% if x.position == rec.chosen %} aria-current="true"{% endif %}>{{ x.label }}</a>
+    {% for x in rec.papers %}<li><a href="?paper={{ x.position }}{{ rec.job_q }}"{% if x.position == rec.chosen %} aria-current="true"{% endif %}>{{ x.label }}</a>
       <span class="muted small">{{ x.to_look }} to look at</span></li>{% endfor %}</ul></nav>
     <section class="paper-table">{% set t = rec.table %}
       <h2>{{ t.paper.label }}{% if t.paper.material %}: {{ t.paper.material }}{% endif %}, {{ t.records|length + t.empty|length }} records</h2>
@@ -98,7 +100,7 @@
         {% for s in t.series[4:] + t.series_other %}<li>{{ s.field }} {{ s.text }} {{ s.unit|units }} ({{ s.shots }} shot{{ "s" if s.shots != 1 }}){% if s.quote %}: <q>{{ s.quote }}</q>{% endif %}</li>{% endfor %}</ul></details>{% endif %}
       <table class="list records"><thead><tr><th>Shot</th>{% for f, name in rec.fields %}<th>{{ name|units }}</th>{% endfor %}</tr></thead><tbody>
       {% for r in t.records %}<tr><td>{{ r.label }}</td>{% for f, name in rec.fields %}{% set c = r.cells.get(f) %}<td>{% if c %}
-        <a href="?paper={{ rec.chosen }}&value={{ c.id }}{% if rec.duplicates %}&duplicates=1{% endif %}" class="value">{{ c.text|units }}</a>
+        <a href="?paper={{ rec.chosen }}&value={{ c.id }}{% if rec.duplicates %}&duplicates=1{% endif %}{{ rec.job_q }}" class="value">{{ c.text|units }}</a>
         {% for g in c.tags %}<span class="tag tag-{{ 'review' if g == '!' else g|lower }}" title="{{ rec.tag_words[g] }}"><span class="visually-hidden">{{ rec.tag_words[g] }}: </span>{{ g }}</span>{% endfor %}
         {% if c.estimate %}<span class="estimate">estimate</span>{% endif %}{% if c.issues %}<span class="issue-mark" title="see the note below the table">†</span>{% endif %}
       {% else %}—{% endif %}</td>{% endfor %}</tr>{% endfor %}
@@ -108,15 +110,18 @@
           measurements). Their other values: {% for r in t.empty %}{{ r.label }}{% if not loop.last %}; {% endif %}{% endfor %}.</p></details>{% endif %}
       {% for e in t.notes %}<p class="small">† {{ e.note }} <span class="muted">({{ rec.shown_as|lower }}.)</span></p>{% endfor %}
       <p class="muted small">{% if t.hidden %}{{ t.hidden }} possible duplicates (figure points that may repeat a shot already listed) are hidden.
-        <a href="?paper={{ rec.chosen }}&duplicates=1">Show them</a>{% elif rec.duplicates %}Possible duplicates are shown, each marked !.
-        <a href="?paper={{ rec.chosen }}">Hide them</a>{% endif %}</p>
+        <a href="?paper={{ rec.chosen }}&duplicates=1{{ rec.job_q }}">Show them</a>{% elif rec.duplicates %}Possible duplicates are shown, each marked !.
+        <a href="?paper={{ rec.chosen }}{{ rec.job_q }}">Hide them</a>{% endif %}</p>
     </section>
     <aside class="value-panel">{% set v = rec.value %}
       {% if v %}<p class="muted small">Where this value came from</p><h2>{{ v.record }}, {{ v.raw.field|replace("_", " ") }} {{ v.raw.text|units }} {{ (v.raw.unit or "")|units }}</h2>
         {% if v.estimate %}<p class="caution">This strain rate is {{ rec.estimate_words }}.</p>{% endif %}
         {% for e in v.issues %}<p class="caution">{{ e.note }}<br><span class="small">{{ rec.shown_as }}{% if e.quote %}: “{{ e.quote }}”{% if e.page %} (p. {{ e.page }}){% endif %}{% endif %}.</span></p>{% endfor %}
         {% if v.raw.quote %}<p>The paper says{% if v.raw.page %} (p. {{ v.raw.page }}){% endif %}: <q>{{ v.raw.quote }}</q></p>{% endif %}
-        {% if v.raw.figure %}<p>Read from {{ v.raw.figure|replace("_", " ") }}{% if v.raw.location %} ({{ v.raw.location }}){% endif %}. The figure crop with the points the reader used is shown once the reader is part of the site (the next merge).</p>
+        {% if v.raw.figure %}<p>Read from {{ v.raw.figure|replace("_", " ") }}{% if v.raw.location %} ({{ v.raw.location }}){% endif %}.</p>
+          {% if v.crop and signed_in %}<figure class="crop"><img src="/projects/{{ p.slug }}/figures/{{ v.id }}.png" alt="The figure {{ v.raw.figure|replace('_', ' ') }}, as cut from the paper" loading="lazy"><figcaption class="muted small">Cut from the paper's PDF where the reader's locator found the figure.</figcaption></figure>
+          {% elif v.crop %}<p class="muted small"><a href="/login">Sign in</a> to see the figure.</p>
+          {% else %}<p class="muted small">No figure crop: the reader named this figure in the text, and its place on the page was not located.</p>{% endif %}
         {% elif v.raw.location and not v.raw.quote %}<p>{{ v.raw.location }}</p>{% endif %}
         {% if v.raw.formula %}<p>Calculated by code with the formula <span class="mono">{{ v.raw.formula }}</span>{% if v.inputs %}, from:{% endif %}</p>
           {% if v.inputs %}<dl class="rows">{% for k, x in v.inputs.items() %}<dt>{{ k|replace("_", " ") }}</dt><dd>{{ x }}</dd>{% endfor %}</dl>{% endif %}{% endif %}

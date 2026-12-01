@@ -8,7 +8,8 @@ worker, owner's addition A3), watches the child, and releases the claim with its
   and stays running: recovery takes it up at the next claim);
 - `child_stuck` (A4: the run wrote nothing for `STALL_SECONDS`, or ran for `RUN_TIMEOUT_SECONDS`: the child is killed),
   `child_failed` (the child gave no answer), `shutdown` (SIGTERM: the child is stopped).
-Idle, it looks for work every `SWEEP_SECONDS` (and at once on start). `--once` claims one run, if there is one,
+Idle, it looks for work every `SWEEP_SECONDS` (and at once on start); a queued reading wakes it at once (Stage B merge 2,
+`reading.jobs.Listener`), the sweep staying the fallback. `--once` claims one run, if there is one,
 and returns. The worker never imports dspy, litellm or scipy (owner, Q2: memory); the child does.
 """
 from __future__ import annotations
@@ -172,7 +173,10 @@ def run(once: bool = False, engine: Engine | None = None, max_cycles: int | None
     `max_cycles` and `wait` are for tests."""
     engine = engine or make_engine(load_settings(web=False).database_url, worker_session=True)
     stop = threading.Event()
-    wait = wait or stop.wait
+    # Stage B merge 2 (owner, 2026-12-01): idle, the worker waits on the reading listener, which a queued reading
+    # wakes at once; the sweep's time stays the fallback. `wait` replaces it in tests.
+    listener = None if wait is not None else reading_jobs.Listener(engine)
+    wait = wait or (lambda seconds: listener.wait(seconds, stop))
     if threading.current_thread() is threading.main_thread():
         for sig in (signal.SIGTERM, signal.SIGINT):
             signal.signal(sig, lambda *_: stop.set())
@@ -211,6 +215,8 @@ def run(once: bool = False, engine: Engine | None = None, max_cycles: int | None
         work(engine, claim, stop=stop)
         if once:
             break
+    if listener is not None:
+        listener.close()
     log.info(json.dumps({"worker_stopped": name}))
     return 0
 

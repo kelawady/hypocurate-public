@@ -76,6 +76,7 @@ def queue_reread(engine: Engine, p: dict, position: int, by: str, visit: str) ->
             dict(p=p["id"], pos=position, h=paper, prof=FZ.PROFILE, fp=FZ.V2_FROZEN, lim=limit,
                  v=visit_sha256(visit), by=by)).scalar_one()
         jobs.event(conn, job, "queued", None, {})
+        jobs.notify(conn, job)                  # wakes an idle worker when this transaction commits
         return job
     return run_transaction(engine, body)
 
@@ -101,9 +102,9 @@ def stop(engine: Engine, project_id: int, job_id: int, by: str) -> str:
     return run_transaction(engine, body)
 
 
-def _stage_rows(events: list) -> tuple[list[dict], int | None]:
+def _stage_rows(events: list, practice: bool = False) -> tuple[list[dict], int | None]:
     state = {n: {"n": n, "name": name, "note": STAGE_NOTES[n], "state": "waiting", "detail": None, "done": None,
-                 "of": None} for n, name in STAGES}
+                 "of": None, "reasons": []} for n, name in STAGES}
     current = None
     for e in events:
         d = e.detail or {}
@@ -117,7 +118,12 @@ def _stage_rows(events: list) -> tuple[list[dict], int | None]:
             if e.stage in (1, 2) and "values" in d:
                 s["detail"] = f"{d['values']} values found" if d.get("outcome") == "read" else "Not usable"
             elif e.stage == 4:
-                s["detail"] = f"{d.get('figures', 0)} figures; {d.get('read', 0)} read"
+                found, read = d.get("figures", 0), d.get("read", 0)
+                if found and not read:
+                    s["detail"] = (f"{found} figures found; none read (practice answers)" if practice else
+                                   f"{found} figures found; 0 read: each was tried and could not be read")
+                else:
+                    s["detail"] = f"{found} figures found; {read} read"
             elif e.stage == 5:
                 s["detail"] = f"{d.get('records', 0)} records"
         elif e.kind == "figures_located":
@@ -126,6 +132,8 @@ def _stage_rows(events: list) -> tuple[list[dict], int | None]:
         elif e.kind == "figure_finished":
             s["done"], s["of"] = d.get("done"), d.get("of")
             s["detail"] = f"Figure {d.get('done')} of {d.get('of')}"
+            if d.get("reason"):
+                s["reasons"].append({"figure": d.get("figure"), "reason": d["reason"]})
     return list(state.values()), current
 
 
@@ -144,20 +152,39 @@ def screen(engine: Engine, project_id: int, job_id: int) -> dict | None:
         ahead = c.execute(text("SELECT count(*) FROM reading_job WHERE status = 'queued' AND (requested_at, id) < "
                                "(:t, :j)"), dict(t=job.requested_at, j=job_id)).scalar() if job.status == "queued" else 0
         reading = c.execute(text("SELECT id FROM reading WHERE job_id = :j"), dict(j=job_id)).scalar()
+        produced = c.execute(text(
+            "SELECT count(DISTINCT rr.id), count(v.id) FROM reader_record rr LEFT JOIN reader_value v "
+            "ON v.record_id = rr.id WHERE rr.reading_id = :r"), dict(r=reading)).one() if reading else (0, 0)
         now = c.execute(text("SELECT now()")).scalar()
-    stages, current = _stage_rows(events)
-    if job.status in jobs.ENDED and current is not None and stages[current - 1]["state"] == "working":
-        stages[current - 1]["state"] = "ended"
     practice = any((e.detail or {}).get("practice") for e in events)
+    stages, current = _stage_rows(events, practice)
+    if job.status in jobs.ENDED:
+        if current is not None and stages[current - 1]["state"] == "working":
+            stages[current - 1]["state"] = "ended"
+        for s_ in stages:                                   # owner, 2026-12-01: never started, once it has ended
+            if s_["state"] == "waiting":
+                s_["state"] = "not_run"
     started = job.claimed_at
     until = job.ended_at or now
-    return {"id": job.id, "paper": job.paper, "position": job.paper_position, "status": job.status,
+    seconds = int((until - started).total_seconds()) if started else None
+    if job.status == "queued":
+        state = "waiting to start" + (f", {ahead} reading{'s' if ahead != 1 else ''} ahead" if ahead else "")
+    elif job.status == "running":
+        state = (f"step {current} of 5" if current else "starting") + f", {minutes_seconds(seconds)} so far"
+    elif job.status == "finished":
+        state = f"finished in {minutes_seconds(seconds)}"
+    else:
+        state = "stopped" if job.status == "stopped" else "ended"
+    from hypocurate.projects import compare as cmp
+    return {"headline": f"Re-reading {job.paper}: {state}", "records": produced[0], "values_count": produced[1],
+            "comparison": cmp.compare(engine, job_id) if job.status == "finished" else None,
+            "id": job.id, "paper": job.paper, "position": job.paper_position, "status": job.status,
             "open": job.status not in jobs.ENDED, "end_reason": job.end_reason,
             "end_words": END_WORDS.get(job.end_reason) if job.end_reason else None,
             "error": (job.error or "")[:300] if job.end_reason == "error" else None,
             "stop_asked": job.stop_requested_at is not None, "stages": stages, "current": current,
             "practice": practice, "practice_words": PRACTICE_WORDS if practice else None,
-            "seconds": int((until - started).total_seconds()) if started else None, "ahead": ahead,
+            "seconds": seconds, "ahead": ahead,
             "spent": Decimal(spent), "calls": calls, "limit": job.per_paper_limit_usd, "reading_id": reading,
             "requested_by": job.requested_by, "requested_at": job.requested_at}
 

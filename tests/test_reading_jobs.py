@@ -368,3 +368,81 @@ def test_a_practice_reading_is_marked_on_its_first_stage(w, fixed, monkeypatch):
 
 
 fixed = TR.fixed
+
+
+# --- waking the worker (owner, 2026-12-01: readings only; the sweep stays the fallback) -----------------------------
+
+def _worker_in_thread(engine, monkeypatch, sweep):
+    """The worker loop for two cycles (idle, then the reading), with the reading's work recorded, not run."""
+    from hypocurate import worker as WK
+    from hypocurate.pipeline import queue
+    monkeypatch.setattr(queue, "SWEEP_SECONDS", sweep)
+    started = []
+    monkeypatch.setattr(J, "work", lambda engine, job, stop=None: started.append((job, __import__("time").monotonic()))
+                        or "ended")
+    t = threading.Thread(target=WK.run, kwargs=dict(engine=engine, max_cycles=2), daemon=True)
+    t.start()
+    return t, started
+
+
+def test_a_queued_reading_starts_on_the_notification(w, monkeypatch):
+    import time
+    from hypocurate.projects import live as lv
+    pid = example(w)
+    t, started = _worker_in_thread(w.e, monkeypatch, sweep=60)       # the sweep alone would take a minute
+    time.sleep(2.0)                                                  # the worker is idle, waiting
+    queued_at = time.monotonic()
+    p = {"id": pid, "kind": "example", "run_id": None, "profile": FZ.PROFILE}
+    j = lv.queue_reread(w.e, p, 3, by="visitor", visit="v" * 32)
+    t.join(timeout=20)
+    assert started and started[0][0] == j
+    assert started[0][1] - queued_at < 5, "woken by the notification, not the sweep"
+
+
+def test_a_reading_whose_notification_was_missed_still_starts_on_the_sweep(w, monkeypatch):
+    import time
+    pid = example(w)
+    t, started = _worker_in_thread(w.e, monkeypatch, sweep=3)
+    time.sleep(1.0)
+    j = queue_job(w, pid)                                            # queued with no notification
+    t.join(timeout=30)
+    assert started and started[0][0] == j
+
+
+def test_the_listener_ends_its_wait_at_a_stop_or_when_the_time_passes(w):
+    import time
+    listener = J.Listener(w.e)
+    try:
+        stop = threading.Event()
+        t0 = time.monotonic()
+        assert listener.wait(1.5, stop) is False and time.monotonic() - t0 >= 1.4
+        stop.set()
+        t0 = time.monotonic()
+        assert listener.wait(30, stop) is False and time.monotonic() - t0 < 2
+    finally:
+        listener.close()
+
+
+def test_a_stop_asked_during_the_figures_ends_the_reading_stopped(w, fixed, monkeypatch):
+    """Found in step 5: the frozen figure pass swallows errors inside a figure; the runner raises the kept refusal."""
+    from hypocurate.reader.figures import locate as LOC
+    from hypocurate.reader.v2 import figure_pass as FP2
+    pid = example(w)
+    j = queue_job(w, pid)
+    J.claim_next(w.e, "worker-1")
+
+    def read_figures(pdf, paper_id, profile, client, located_list, scratch, saved_traces=None, save_to=None):
+        w.run_sql("UPDATE reading_job SET stop_requested_at = now(), stop_requested_by = 'visitor' "
+                  "WHERE id = :j AND stop_requested_at IS NULL", j=j)
+        try:
+            client.send(purpose="figure_reader", paper=paper_id)
+        except Exception as e:                       # swallowed, as the frozen pass does
+            return [], [{"figure": located_list[0]["name"], "error": f"{type(e).__name__}: {e}"}], 0.0
+        return [], [], 0.0
+
+    monkeypatch.setattr(FP2, "read_figures", read_figures)
+    client = TR.Stand()
+    assert CH.do_job(w.e, j, client_factory=lambda job: (client, False)) == "stopped"
+    assert (job_row(w, j).status, job_row(w, j).end_reason) == ("stopped", "visitor")
+    assert w.val("SELECT count(*) FROM reading WHERE job_id = :j", j=j) == 0
+    assert client.asked.count("figure_reader") == 1      # the locator's request, before the stop; none after it
