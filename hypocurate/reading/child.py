@@ -30,6 +30,7 @@ from hypocurate.db.retry import run_transaction
 from hypocurate.reading import jobs
 
 REPO = Path(__file__).resolve().parents[2]
+PAPERS_DIR = Path("data") / "papers"                  # an example's file must resolve inside REPO / PAPERS_DIR
 VALUE_COLUMNS = ("field", "text", "unit", "value", "low", "high", "tag", "labels", "status", "page", "location", "quote",
                  "figure", "formula")
 READER_NAME = "reader version 2"
@@ -97,7 +98,13 @@ def _paper(reader_access, work: Path) -> tuple[Path, str]:
     under data/papers/, read here by trusted code and checked against the job's hash; written to the reading's own
     folder. The model never receives a path."""
     got = reader_access.get("reading_paper")
-    data = (REPO / got["data_file"]).read_bytes() if got["data_file"] else got["pdf"]
+    if got["data_file"]:
+        path = (REPO / got["data_file"]).resolve()     # safeguard 2 review, point 4: refused before it is opened
+        if not path.is_relative_to((REPO / PAPERS_DIR).resolve()):
+            raise ValueError("the paper's file is not inside data/papers/")
+        data = path.read_bytes()
+    else:
+        data = got["pdf"]
     if hashlib.sha256(data).hexdigest() != got["pdf_sha256"]:
         raise ValueError("the paper's PDF is not the one the reading job names")
     pdf = work / "paper.pdf"
@@ -163,6 +170,12 @@ def do_job(engine: Engine, job_id: int, client_factory=client_for) -> str:
         fingerprint = FZ.check()
     except FZ.NotFrozen as e:
         jobs.end(engine, job_id, "failed", "fingerprint_mismatch", str(e))
+        return "failed"
+    if job.profile != FZ.PROFILE or job.reader_fingerprint != fingerprint:   # safeguard 2 review, other finding 1
+        jobs.end(engine, job_id, "failed", "error",
+                 f"The reading was refused before any request: the job names profile {job.profile} and reader "
+                 f"fingerprint {job.reader_fingerprint}, but the site's reader reads with profile {FZ.PROFILE} and "
+                 f"fingerprint {fingerprint}.")
         return "failed"
     work = Path(tempfile.mkdtemp(prefix=f"hc-reading-{job_id}-"))
     try:

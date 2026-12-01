@@ -348,10 +348,17 @@ def create_app(
     @app.get("/projects/{slug}/{step}", response_class=HTMLResponse)
     def project_step(request: Request, slug: str, step: str, version: int | None = Query(None),
                      paper: int | None = Query(None), value: int | None = Query(None),
-                     duplicates: int = Query(0), job: int | None = Query(None)):
+                     duplicates: int = Query(0), job: str | None = Query(None)):
         from hypocurate.projects import view as pv
         if step not in pv.STEP_KEYS:
             raise HTTPException(status_code=404, detail=f"no step {step}")
+        # Safeguard 2 review, point 6: `job` is read only for a signed-in visitor, so a page shown without signing in
+        # is the same whatever `job` holds (a real job, an unknown one, or something that is not a number).
+        job_id = None
+        if job is not None and open_kinds(request) is None:
+            if not re.fullmatch(r"[0-9]{1,18}", job):
+                raise HTTPException(status_code=404, detail="no such reading")
+            job_id = int(job)
         try:
             p = pv.project(engine, slug, version, open_kinds=open_kinds(request))
         except pv.NotOpen:
@@ -368,11 +375,11 @@ def create_app(
             # Stage B merge 2 (step 5): a finished re-read's own records, for signed-in visitors (`job`); without
             # signing in `job` is ignored and the stored records are shown, as before.
             live_rid, live_shown = None, None
-            if job and open_kinds(request) is None and p["run"] is None:
+            if job_id and open_kinds(request) is None and p["run"] is None:
                 from hypocurate.projects import live as lv
-                live_shown = lv.screen(engine, p["id"], job)
+                live_shown = lv.screen(engine, p["id"], job_id)
                 if live_shown is None or live_shown["reading_id"] is None:
-                    raise HTTPException(status_code=404, detail=f"no finished reading {job}")
+                    raise HTTPException(status_code=404, detail=f"no finished reading {job_id}")
                 live_rid = live_shown["reading_id"]
             if p["run"] is not None:
                 extra["rec"] = {"grain": rc.grain_records(engine, p["run_id"])}
@@ -385,7 +392,7 @@ def create_app(
                                 "table": rc.spall_paper(engine, p["id"], chosen, bool(duplicates), live_rid)
                                 if chosen else None,
                                 "value": rc.spall_value(engine, p["id"], value, live_rid) if value else None,
-                                "live": live_shown, "job_q": f"&job={job}" if live_shown else "",
+                                "live": live_shown, "job_q": f"&job={job_id}" if live_shown else "",
                                 "fields": rc.TABLE_FIELDS, "tag_words": rc.TAG_WORDS,
                                 "estimate_words": rc.ESTIMATE_WORDS, "shown_as": rc.known_issues()["shown_as"]}
         if step in ("plan", "dataset", "claim"):
@@ -407,9 +414,9 @@ def create_app(
                 from hypocurate.projects import live as lv
                 if lv.can_reread(p):
                     recent = lv.recent(engine, p["id"])
-                    shown = lv.screen(engine, p["id"], job) if job else None
-                    if job and shown is None:
-                        raise HTTPException(status_code=404, detail=f"no reading {job}")
+                    shown = lv.screen(engine, p["id"], job_id) if job_id else None
+                    if job_id and shown is None:
+                        raise HTTPException(status_code=404, detail=f"no reading {job_id}")
                     extra["live"] = {"job": shown, "recent": recent,
                                      "busy": {x["position"]: x["id"] for x in reversed(recent)
                                               if x["status"] in ("queued", "running")}}

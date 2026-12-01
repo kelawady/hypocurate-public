@@ -1,6 +1,6 @@
 # Stage B merge 2, safeguard 2: what the reader and the Figure Reader may see (stop 4)
 
-Version 2026-12-01 v1. Branch `stage-b-merge2`. For the owner, and for the second model's review. The code goes to the
+Version 2026-12-01 v2 (v1 went to the second model's first round; v2 answers it, section 5). Branch `stage-b-merge2`. For the owner, and for the second model's review. The code goes to the
 reviewer as text pasted into the message, not as attached files: `~/hc-work/stage-b/review_safeguard2_paste.md` holds
 this description followed by the code. No model was called; nothing was spent.
 
@@ -34,12 +34,36 @@ reading instructions, never the claim, its direction, the plan or other papers' 
      role. It sends nothing, and writes a refusal to the audit log, if there is no such binding, if the binding is for
      another job or another role, or if it no longer holds (the job ended).
    - **A stop asked meanwhile:** it ends the reading "stopped", not "failed".
+   - **The stop's boundary** (the same rule as safeguard 1): a stop that wins the job's row lock prevents the next
+     reservation; a request already reserved may still be sent and is counted. The access check comes before the
+     token count, so a stop asked after it is caught by the reservation, which reads the job's status and stop under
+     its row lock (`reading/client.py`, `RecordedClient._reserve`, lines 221 to 224) and raises `StopAsked` before
+     anything is sent. A test asks a stop while the token count is made: nothing is sent and no call is recorded.
+   - **The job's profile and reader** (round 1): before any request, the reading process refuses a job whose profile
+     is not the one the runner loads (`freeze.PROFILE`) or whose reader fingerprint is not the frozen reader's
+     computed from the deployed files. It ends "failed" with the reason. The queue sets both from the same constants
+     and the job's row cannot change afterwards, but nothing checked them when the job runs; now it does.
+   - **An example's file** (round 1): the path is resolved and refused unless it lies inside `data/papers/`, before
+     the file is opened. The database already refuses a stored path that climbs out
+     (`data_file ~ '^data/papers/[a-z0-9_-]+/[^/]+[.]pdf$'`); the resolve check also catches a link that points
+     outside.
+   - **A reading context names only its reading job** (round 1): the access context refuses a reading job together
+     with a run, an invocation, a source, an agent setting or a parsed document.
 4. **What the model receives is what the frozen code builds.** The frozen reader builds its own requests from the
    paper and the locked profiles; merge 2 changes none of it (decision B). What it sends:
    - **Text readings:** the PDF, and the reading instructions and field definitions.
    - **The formula pass:** the PDF, the formula library's names, and the reader's own earlier records as text.
-   - **The Figure Reader:** crops that trusted code cut from the paper. For some asks it also gets the first 500
-     characters of the paper's first page. The locator sees whole pages at 100 dpi.
+   - **The Figure Reader:** crops that trusted code cut from the paper. For the specified figure tasks (identifying a
+     plot's markers, describing a trace's curves, reading a figure by eye) it also gets up to 500 characters of
+     whitespace-normalized text from the paper's first page, which can hold a title, authors, an abstract's
+     hypothesis, a result or a citation. The locator sees whole pages at 100 dpi.
+   - **No caption is sent on the site's path.** The frozen functions that can add a caption are
+     `reader_model.describe_traces` and `by_eye.read_traces` / `by_eye.read_plot`, each with an optional `caption`
+     that defaults to empty. Every production caller leaves it empty: `v2/figure_pass.py` lines 392 (`traces.read_traces`,
+     which passes its own empty default on to `describe_traces`), 395 (`v2/figures.read_plot`, which has no caption),
+     401 and 405 (`by_eye.read_traces` and `by_eye.read_plot`, no caption); `plots.read_plot` calls
+     `identify_markers`, which takes no caption. Stage A's own figure pass (`reader/figure_pass.py` lines 273 and 276,
+     not on the site's path) passes none either.
 
    The tests check the requests themselves (section 3), not the code that builds them.
 
@@ -47,19 +71,32 @@ reading instructions, never the claim, its direction, the plan or other papers' 
 
 1. **The complete input.**
    - **What the test does:** it reads a real paper through the frozen reader, end to end, on the site's path: real page
-     text, real figure location, real crops. It then accounts for every block of every request:
+     text, real rendering and cropping, with a simulated locator reply. Since round 1 it runs through the reading
+     process's own path (`child.do_job`: the bindings, the paper through the reader's access object and its hash
+     check, the Stopping wrapper). It then accounts for every block of every request:
      - each system prompt is one the frozen code builds from the locked profiles;
      - each document is the job's PDF;
      - images go to the Figure Reader only;
      - each text block is one of the frozen code's own asks, or the formula pass's wording around the reader's own
        records, or (where the code adds it) the first page's opening text before an ask;
      - the tools are the frozen formula tool, and there is no thinking block.
+
+     And since round 1, every field of every request equals the value the frozen code builds: model, system prompt,
+     messages, tools, output settings with their schema, and output limit, with no thinking. Each image is compared
+     byte for byte with the same trusted code's render of the fixture PDF: each locator image with that page at 100
+     dpi, each Figure Reader image with the crop at the located box. Each token count sends exactly its request's
+     model, system prompt, messages and tools.
    - **The question:** is that accounting complete, or is there a way for other content to reach a request?
 2. **Planted values.**
    - **Where the markers go:** in the claim, in another paper's stored values and title, in this paper's stored values,
      and in the name of the person who asked.
    - **The plan:** its own wording, the strings that are not also in the profile, is checked as well.
    - **The result:** none reaches any request, nor any token count.
+   - **And a reading twice** (round 1): the same paper read twice through the reading process, with the PDF, the
+     profile and the simulated replies held fixed, and everything rule 2 keeps from the reader different: the
+     claim's words, its direction reversed, the plan, the other paper's stored values, this paper's earlier stored
+     values and the person who asked. Every request and every token count is identical, byte for byte. This also
+     covers a change of direction alone, which a marker cannot show.
    - **The question:** are these the right places?
 3. **The binding.**
    - **What it covers:** the context names a reading job and a role.
@@ -72,8 +109,10 @@ reading instructions, never the claim, its direction, the plan or other papers' 
      program.
    - **Why readings cannot use it:** the frozen reader must do all three. It reads the paper's PDF, writes figure crops
      to its own folder, and starts the helper Python (pymupdf) for page text and images.
-   - **How readings run instead:** in their own process, started by the worker and dying with it. That process takes
-     exactly one job number on its standard input and can run nothing else. Tests show:
+   - **How readings run instead:** in their own process, started by the worker and dying with it (tested: killing
+     the worker kills the reading process within two seconds, `test_the_reading_process_dies_with_the_worker_that_started_it`,
+     with the mechanism's own tests in `tests/test_guarded_parent.py`). That process takes exactly one job number on its
+     standard input; the worker can select only a reading job through this entry point. Tests show:
      - anything else on its input is refused;
      - analysis runs are still started under the guard exactly as before.
    - **Why that is acceptable:**
@@ -84,15 +123,20 @@ reading instructions, never the claim, its direction, the plan or other papers' 
    - **The question:** is this acceptable under the stated threat model?
 5. **The Figure Reader's input and CLAUDE.md rule 2.**
    - **What rule 2 says today:** the Figure Reader sees a crop "with its caption".
-   - **What the frozen code does:** it never sends a caption. With some asks it sends the first 500 characters of the
-     paper's first page (its own comment: "so that a series credited to the paper's own authors is not taken for
-     other work").
+   - **What the frozen code does:** on the site's path it sends no caption (section 1, item 4, with the callers). With
+     the specified figure tasks it sends up to 500 characters of whitespace-normalized text from the paper's first
+     page (its own comment: "so that a series credited to the paper's own authors is not taken for other work"). That
+     text can hold a hypothesis, a result or a citation; it is the paper's own text, which the reader already has.
    - **The owner's decision (2026-12-01):** reword rule 2 to say exactly this. The wording is in section 4.
    - **The question:** can a paper's opening text carry anything rule 2 keeps from the reader?
 6. **An open address's new parameter** (merge 1's open-pages safeguard).
    - **What was added:** step 4 added `job` to the project step pages, which are open without signing in for the
      examples.
-   - **Signed out:** it is ignored. Live readings are for signed-in visitors only.
+   - **Signed out:** it is ignored. Live readings are for signed-in visitors only. Since round 1 the parameter is
+     taken as text and read only for a signed-in visitor (a malformed value used to be answered 422 before the
+     handler ran); signed in, a value that is not a number is a 404. A test shows a signed-out visitor gets the same
+     status and the same page on the Papers, Reading and Records steps with `job` omitted, naming a real private job,
+     naming a job that does not exist, and malformed.
    - **The tests:** merge 1's open-pages test lists and exercises it, including against a database that refuses
      writes.
    - **The question:** does this change what an open page can show or do?
@@ -104,7 +148,7 @@ reading instructions, never the claim, its direction, the plan or other papers' 
 
 ## 3. Tests (all passing)
 
-`tests/test_reading_access.py`, 17 tests:
+`tests/test_reading_access.py`, 28 tests (17 at v1):
 - **Binding:**
   - both roles bind to a running job, read exactly their two fields, and are refused any other;
   - no other role binds;
@@ -116,15 +160,25 @@ reading instructions, never the claim, its direction, the plan or other papers' 
     the refusal is logged as `not_bound`;
   - a request after the reading ended sends nothing;
   - every request reads through its binding first.
-- **What reaches the model:**
+- **What reaches the model** (through the reading process, `child.do_job`, since round 1):
   - no planted value reaches any request;
-  - every request's input is accounted for.
+  - every request's input is accounted for;
+  - every field of every request and token count equals its expected value, images byte for byte (round 1);
+  - a reading twice, with everything rule 2 keeps from the reader different, sends byte-identical requests and
+    counts (round 1).
+- **Round 1, also:**
+  - a job whose profile or reader fingerprint is not the runner's is refused before any request;
+  - an example's file that resolves outside `data/papers/` (a climbing path, a link) is refused before it is opened;
+  - a reading context refuses any other identifier.
 
 **Also:**
 - `tests/test_access_layer.py`: the owner's table gains the two roles at `reading`, and its existing test that the
   access layer reads no file still holds.
 - `tests/test_reading_runner.py`: the reading runs with exactly the locked profile and the formula pass's own.
 - The spending, job and screen tests run with both roles bound, as the reading process binds them.
+- Round 1: `tests/test_reading_spending.py`, a stop asked during the token count sends nothing;
+  `tests/test_reading_jobs.py`, the reading process dies with the worker that started it;
+  `tests/test_reading_screens.py`, a signed-out visitor gets the same page whatever `job` holds (3 steps).
 
 **Mutation checks:**
 - **Each caught:**
@@ -134,22 +188,55 @@ reading instructions, never the claim, its direction, the plan or other papers' 
   - the site's client puts the requester's name into the system prompt (2).
 - **First equivalent, then caught:** the runner reading with profile v2 instead of v2.1 sends the same requests,
   because the two share their reading instructions and fields. A runner test now fails on it.
+- **Round 1, each caught:**
+  - an unrelated valid PNG in place of each image (1; the v1 accounting test passed it);
+  - a changed schema (5);
+  - the project's plan key added to each system prompt (8, including the twice-read test; the marker test does not
+    catch it);
+  - a reservation that ignores a stop (1);
+  - the reading process started without the worker's id (1).
+- **Round 1, failing before the fix:** the profile check (2), the `data/papers/` check (1), the context (6), the
+  signed-out `job` page (3).
 
 **Register:**
 - `access_allow_lists` updated, with its earlier wording in the history;
-- new entry `reading_access`.
+- new entry `reading_access`, updated in round 1 with its earlier wording in the history;
+- `open_pages_without_sign_in` updated in round 1 (the `job` parameter), with its earlier wording in the history.
 
 ## 4. The rewording of CLAUDE.md rule 2 (decided by the owner on 2026-12-01, to go in with this merge's packet)
 
 Rule 2's Figure Reader paragraph today begins: "sees one figure crop that trusted code cut from the paper, with its
-caption." Proposed wording for that sentence:
+caption." The wording for that sentence:
 
-> The Figure Reader sees one figure crop that trusted code cut from the paper. When it identifies a plot's markers,
-> describes a trace's curves or reads a figure by eye, it also sees the first 500 characters of the paper's first
-> page (its title and authors), so that a series credited to the paper's own authors is not taken for other work.
-> The locator sees whole pages. It is never told the claim, its direction, the plan or other papers' values.
+> The Figure Reader sees one figure crop that trusted code cut from the paper. For the specified figure tasks
+> (identifying a plot's markers, describing a trace's curves, reading a figure by eye) it also receives up to 500
+> characters of whitespace-normalized text from the paper's first page. The locator receives whole pages. The
+> application does not add the project claim, its direction, the plan or values from stored readings of other papers.
+
+(Approved by the owner on 2026-12-01, after the second model's first round, in place of the earlier draft.)
 
 And one sentence added to the access contract (CLAUDE.md, rule 2's first paragraph): "In Stage B a live reading's
 roles, the reader and the Figure Reader, are bound by the trusted dispatcher to one reading job (no run) and read only
 the job's paper and the locked profile; readings run in their own process, outside the file guard, which analysis runs
 keep."
+
+## 5. Round 1: the reviewer's findings, and what changed (owner's items A to M, 2026-12-01)
+
+The reviewer found no disclosure and accepted readings running outside the file guard. Nothing below changes what
+the model receives: the new tests compare the requests with what the frozen code builds, and every one matched before
+any code changed.
+
+| Item | Finding | What changed |
+|---|---|---|
+| A (point 1) | The accounting test accepted any PNG | Every image is compared, byte for byte, with the same trusted code's render of the fixture PDF: each locator image with its page at 100 dpi, each Figure Reader image with the crop at the located box. Mutation: an unrelated valid PNG in place of each image fails the new test (the old test passed it) |
+| B (point 1) | The schema and the token count's other fields were not checked | Every field of every request is compared with its expected value: model, system prompt, messages, tools, output settings with their schema, output limit, no thinking. Each token count's model, system prompt, messages and tools equal its request's. Mutation: a changed schema fails 5 tests |
+| C (point 2) | A marker cannot show the direction alone | The same reading twice, with the PDF, the profile and the simulated replies fixed and everything rule 2 keeps from the reader different (the claim's words, its direction reversed, the plan, the other paper's stored values, this paper's earlier stored values, the requester): every request and every token count is byte-identical. The marker test is kept. Mutation: the project's plan key added to each system prompt fails this test; the marker test does not catch it, because the plan key is also in the profile |
+| D (point 5) | "Never sends a caption" was shown only for the fixture | The production callers are checked and listed (section 1, item 4): none on the site's path passes a caption. The rule 2 wording is the owner's (section 4) |
+| E (other finding 1) | Nothing tied the job's profile to the runner's | Before any request the reading process refuses a job whose profile or reader fingerprint is not the runner's, ending it failed with the reason. The test failed before the fix |
+| F (other finding 2) | The captures bypassed the reading process | The accounting, planted-marker, twice-read and cache-mark captures all run through `child.do_job` (bindings, the paper through the access object with its hash check, the Stopping wrapper). Only the work folder is kept for the test to read |
+| G (point 4) | Confinement under `data/papers/` was not shown | The path is resolved and refused unless it lies inside `data/papers/`, before the file is opened; the database's own pattern already refused a climbing path, and the resolve check also catches a link. The test (a climbing path, and a link pointing outside) failed before the fix |
+| H (point 7) | The context did not forbid mixed identifiers | A reading context refuses any other identifier. The test failed before the fix; the existing access-layer and dispatch tests pass unchanged |
+| I (point 6) | The route's handling of malformed values was not shown | A malformed `job` used to be answered 422 even signed out. `job` is now taken as text and read only signed in (a non-number is a 404 there). The test (omitted, a real private job, an unknown job, malformed) failed before the fix, on the 422. The route, `open_kinds` and the open-pages tests are in the code section |
+| J (point 3) | The stop's boundary after the access check | The rule is stated as in safeguard 1 (section 1, item 3), with the lines of `_reserve` that recheck the stop. Test: a stop asked during the token count sends nothing. Mutation: a reservation that ignores the stop fails it |
+| K, L | Wording | "The worker can select only a reading job through this entry point"; the coverage is real rendering and cropping with a simulated locator reply |
+| M | The reading process dying with the worker | A new test starts the reading process as the worker does, kills the worker, and the reading process is gone within two seconds. Mutation: starting it without the worker's id fails the test |

@@ -460,3 +460,39 @@ def test_a_stop_asked_during_the_figures_ends_the_reading_stopped(w, fixed, monk
     assert (job_row(w, j).status, job_row(w, j).end_reason) == ("stopped", "visitor")
     assert w.val("SELECT count(*) FROM reading WHERE job_id = :j", j=j) == 0
     assert client.asked.count("figure_reader") == 1      # the locator's request, before the stop; none after it
+
+
+WAITING_CHILD = """import sys, time
+import hypocurate.reading.child as C
+C.do_job = lambda engine, job_id, **k: time.sleep(60)      # the reading process's own entry point, reading nothing
+sys.exit(C.main())
+"""
+WORKER_PARENT = """import json, sys, time
+from hypocurate.reading import jobs as J
+J.CHILD_MODULE = "hc_waiting_child"
+proc = J.start_child(1)                                    # as the worker starts it: the worker's pid in its settings
+print(json.dumps({"child": proc.pid}), flush=True)
+time.sleep(60)
+"""
+
+
+def test_the_reading_process_dies_with_the_worker_that_started_it(tmp_path):
+    """M (safeguard 2 review): the reading process is started by `jobs.start_child` and runs the reading process's
+    own `main`, which ties it to the worker (`HC_READING_PARENT`, the mechanism of tests/test_guarded_parent.py).
+    Killing the worker kills it within two seconds."""
+    import signal
+    import time
+    from test_guarded_parent import gone
+    (tmp_path / "hc_waiting_child.py").write_text(WAITING_CHILD)
+    (tmp_path / "worker_parent.py").write_text(WORKER_PARENT)
+    parent = subprocess.Popen([sys.executable, str(tmp_path / "worker_parent.py")], stdout=subprocess.PIPE, text=True,
+                              cwd=tmp_path)
+    child = json.loads(parent.stdout.readline())["child"]
+    time.sleep(1.0)
+    assert not gone(child)
+    parent.send_signal(signal.SIGKILL)
+    parent.wait(5)
+    deadline = time.time() + 2
+    while not gone(child) and time.time() < deadline:
+        time.sleep(0.05)
+    assert gone(child), "the reading process outlived the worker"

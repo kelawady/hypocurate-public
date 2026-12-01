@@ -45,6 +45,10 @@ PAPER3 = REPO / "data/papers/spall/Paper3.pdf"
 PAPER1 = REPO / "data/papers/spall/Paper1.pdf"
 MARK = {"claim": "PLANTED-CLAIM-5e1d", "other_paper": "PLANTED-OTHER-PAPER-8c2a", "this_paper": "PLANTED-STORED-3b7f",
         "person": "PLANTED-PERSON-41aa"}
+# C (safeguard 2, round 1): a second world in which everything rule 2 keeps from the reader differs
+MARK_B = {"claim": "OTHER-CLAIM-77c0", "other_paper": "OTHER-PAPER-19fe", "this_paper": "OTHER-STORED-a4d2",
+          "person": "OTHER-PERSON-6b31"}
+LOCATED_BOX = [0.1, 0.1, 0.9, 0.5]           # where the simulated locator reply puts the one figure
 H = "a" * 64
 
 
@@ -61,13 +65,19 @@ def _value(text_, quote):
     return json.dumps({"field": "spall_strength", "tag": "stated", "text": text_, "quote": quote})
 
 
-def planted_world(w):
-    """The spall example as stored, with markers where the reader must never look; a running re-read of Paper 3."""
+def planted_world(w, variant=0, job=None):
+    """The spall example as stored, with markers where the reader must never look; a running re-read of Paper 3.
+    Variant 1 differs in everything rule 2 keeps from the reader: the claim's words and its direction (reversed), the
+    plan, both papers' stored values and titles, and the person who asked. `job` overrides columns of the job."""
+    marks = (MARK, MARK_B)[variant]
+    claim = (f"Spall strength rises with strain rate. {marks['claim']}",
+             f"Spall strength falls as strain rate rises. {marks['claim']}")[variant]
+    plan_key, plan_sha, value = (("spall_strength_v2_1", H, "1.5"), ("spall_strength_v2", "c" * 64, "2.7"))[variant]
     pid = w.val("INSERT INTO project (slug, version, bundle_sha256, kind, title, claim, profile, profile_sha256, "
-                "plan_key, plan_sha256, plan_after_data, created_by) VALUES ('spall-access', 1, :h, 'example', 'Spall', "
-                ":claim, 'spall_strength_v2_1', :h, 'spall_strength_v2_1', :h, true, 'loader') RETURNING id",
-                h=H, claim=f"Spall strength rises with strain rate. {MARK['claim']}")
-    for pos, path, mark in ((3, PAPER3, MARK["this_paper"]), (1, PAPER1, MARK["other_paper"])):
+                "plan_key, plan_sha256, plan_after_data, created_by) VALUES (:slug, 1, :h, 'example', 'Spall', "
+                ":claim, 'spall_strength_v2_1', :h, :plan, :plan_sha, true, 'loader') RETURNING id",
+                h=H, claim=claim, slug=("spall-access", "spall-access-b")[variant], plan=plan_key, plan_sha=plan_sha)
+    for pos, path, mark in ((3, PAPER3, marks["this_paper"]), (1, PAPER1, marks["other_paper"])):
         pp = w.val("INSERT INTO project_paper (project_id, position, label, data_file, pdf_sha256, material, title) "
                    "VALUES (:p, :pos, :l, :f, :h, :m, :t) RETURNING id", p=pid, pos=pos, l=f"Paper {pos}",
                    f=f"data/papers/spall/{path.name}", h=sha(path), m=mark, t=f"Title {mark}")
@@ -79,10 +89,12 @@ def planted_world(w):
                     "VALUES (:r, 0, :l, false, '[]') RETURNING id", r=r, l=f"Shot {mark}")
         w.val("INSERT INTO reader_value (record_id, position, field, text, tag, status, used, raw, quote) VALUES "
               "(:rec, 0, 'spall_strength', :t, 'stated', 'usable', true, CAST(:raw AS jsonb), :q) RETURNING id",
-              rec=rec, t=f"1.5 {mark}", raw=_value(f"1.5 {mark}", mark), q=mark)
+              rec=rec, t=f"{value} {mark}", raw=_value(f"{value} {mark}", mark), q=mark)
+    cols = {"prof": FZ.PROFILE, "fp": FZ.V2_FROZEN}
+    cols.update({{"profile": "prof", "reader_fingerprint": "fp"}[k]: v for k, v in (job or {}).items()})
     j = w.val("INSERT INTO reading_job (project_id, paper_position, pdf_sha256, kind, profile, reader_fingerprint, "
               "per_paper_limit_usd, visit_sha256, requested_by) VALUES (:p, 3, :h, 're_read', :prof, :fp, 10, :v, :by) "
-              "RETURNING id", p=pid, h=sha(PAPER3), prof=FZ.PROFILE, fp=FZ.V2_FROZEN, v="e" * 64, by=MARK["person"])
+              "RETURNING id", p=pid, h=sha(PAPER3), v="e" * 64, by=marks["person"], **cols)
     J.claim_next(w.e, "worker-1")
     return pid, j
 
@@ -225,7 +237,7 @@ class Responder(RC.FakeSDK):
                     answer = TR.ANSWER
                 elif "figures" in (schema.get("required") or []) and not located:
                     located.append(1)
-                    answer = {"figures": [{"figure": 1, "panel": None, "kind": "data_plot", "box": [0.1, 0.1, 0.9, 0.5],
+                    answer = {"figures": [{"figure": 1, "panel": None, "kind": "data_plot", "box": LOCATED_BOX,
                                            "x_quantity": "x", "y_quantity": "y"}]}
                 elif "figures" in (schema.get("required") or []):
                     answer = {"figures": []}
@@ -247,21 +259,18 @@ class Responder(RC.FakeSDK):
         self.messages = Messages()
 
 
-def _read(w, tmp_path):
+def _read(w, tmp_path, monkeypatch):
+    """A whole reading through the reading process (`child.do_job`, safeguard 2 review, round 1, F): the bindings,
+    the paper through the reader's access object and its hash check, and the Stopping wrapper are on the path."""
     _, j = planted_world(w)
-    accesses = bind_both(w, j)
-    sdk = Responder()
-    client = RCL.RecordedClient(w.e, j, sdk_client=sdk, accesses=accesses)
-    paper = accesses["reader"].get("reading_paper")
-    work = tmp_path / "work"
-    out = SR.read_paper(REPO / paper["data_file"], paper["paper_id"], client, work)
-    return j, sdk, out, work
+    status, sdk = _do_job(w, j, tmp_path / "work", monkeypatch)
+    return j, sdk, status, tmp_path / "work" / "reading"
 
 
-def test_no_planted_value_reaches_any_request(w, tmp_path):
+def test_no_planted_value_reaches_any_request(w, tmp_path, monkeypatch):
     from hypocurate.offline import plan as PL
-    j, sdk, out, _ = _read(w, tmp_path)
-    assert out["outcome"] == "read" and len(sdk.sent) >= 5
+    j, sdk, status, _ = _read(w, tmp_path, monkeypatch)
+    assert status == "finished" and len(sdk.sent) >= 5
     sent = json.dumps([sdk.sent, sdk.counted], default=str)
     for name, marker in MARK.items():
         assert marker not in sent, name
@@ -282,7 +291,7 @@ def _strings(node):
             yield from _strings(v)
 
 
-def test_every_request_s_input_is_accounted_for(w, tmp_path):
+def test_every_request_s_input_is_accounted_for(w, tmp_path, monkeypatch):
     from hypocurate.reader import agent as AG
     from hypocurate.reader import read as RD
     from hypocurate.reader import records as R
@@ -290,7 +299,8 @@ def test_every_request_s_input_is_accounted_for(w, tmp_path):
     from hypocurate.reader.figures import reader_model as M
     from hypocurate.reader.v2 import by_eye as BE
     from hypocurate.reader.v2 import read as RD2
-    j, sdk, out, work = _read(w, tmp_path)
+    j, sdk, status, work = _read(w, tmp_path, monkeypatch)
+    assert status == "finished"
     p2, p1 = P.load(FZ.PROFILE), P.load(FZ.FORMULA_PROFILE)
     pdf_b64 = base64.standard_b64encode(PAPER3.read_bytes()).decode("ascii")
     base = json.loads((work / "Paper3.v2_text.json").read_text())
@@ -338,3 +348,193 @@ def test_every_request_s_input_is_accounted_for(w, tmp_path):
                 raise AssertionError(f"an unexpected block: {t}")
     assert seen_kinds == {"text", "formula", "figure"}
     assert [k["messages"] for k in sdk.counted] == [k["messages"] for k in sdk.sent]
+
+
+# --- the second model's review of safeguard 2, round 1 (owner, 2026-12-01) -------------------------------------------
+
+def _do_job(w, j, work, monkeypatch, sdk=None):
+    """F: the reading through the reading process's own path (`child.do_job`): the job's bindings, the paper taken
+    through the reader's access object and checked against the job's hash, and the Stopping wrapper. Only the work
+    folder is kept (it is normally removed) so the test can read what the reading wrote."""
+    from types import SimpleNamespace
+    sdk = sdk or Responder()
+    work.mkdir(parents=True)
+    monkeypatch.setattr(CH, "tempfile", SimpleNamespace(mkdtemp=lambda prefix="": str(work)))
+    monkeypatch.setattr(CH, "shutil", SimpleNamespace(rmtree=lambda *a, **k: None))
+    factory = lambda job, engine: (RCL.RecordedClient(engine, job.id, sdk_client=sdk), False)  # noqa: E731
+    return CH.do_job(w.e, j, client_factory=factory), sdk
+
+
+def _expected_images(tmp_path):
+    """A: the images the trusted code makes from the fixture PDF, made again here by the same trusted code: every page
+    with a figure caption at the locator's 100 dpi, and the crop at the box the simulated locator reply names (widened
+    by the locator's margin, as `locate.locate_figures` does), at the Figure Reader's resolution."""
+    from hypocurate.reader.figures import locate as LOC
+    from hypocurate.reader.figures import plots as L
+    out = tmp_path / "expected"
+    out.mkdir()
+    L.worker("pages", str(PAPER3), str(LOC.PAGE_DPI), str(out))
+    pages = json.loads((out / "pages.json").read_text())
+    pg = pages[0]                                     # the simulated locator names one figure on the first page asked
+    left, top, right, bottom = LOCATED_BOX
+    mx, my = LOC.MARGIN
+    box = [max(0.0, left - mx) * pg["width"], max(0.0, top - my) * pg["height"],
+           min(1.0, right + mx) * pg["width"], min(1.0, bottom + my) * pg["height"]]
+    crop = L.Crop("Paper3_fig1", PAPER3, pg["page"], box, out)
+    crop_png, _ = crop.render(L.FIRST_DPI)
+    return [Path(p["png"]).read_bytes() for p in pages], crop_png.read_bytes()
+
+
+def _check_every_request(sdk, work, tmp_path):
+    """A and B: every field of every request equals what the frozen code builds from the fixture PDF and the locked
+    profiles; every image equals the trusted render; every token count sends exactly its request's fields."""
+    from hypocurate.reader import agent as AG
+    from hypocurate.reader import read as RD
+    from hypocurate.reader import records as R
+    from hypocurate.reader.figures import plots as L
+    from hypocurate.reader.figures import reader_model as M
+    from hypocurate.reader.v2 import by_eye as BE
+    from hypocurate.reader.v2 import read as RD2
+    p2, p1 = P.load(FZ.PROFILE), P.load(FZ.FORMULA_PROFILE)
+    paper = RD.Paper("Paper3", PAPER3)
+    pdf_b64 = base64.standard_b64encode(PAPER3.read_bytes()).decode("ascii")
+    fmt = lambda effort, schema: {"effort": effort, "format": {"type": "json_schema", "schema": schema}}  # noqa: E731
+    text_request = {"model": RD.READER_MODEL, "system": RD2.system_prompt(p2, RD.TEXT_ONLY_TAGS),
+                    "messages": [{"role": "user", "content": RD.user_content(paper, "pdf", None)}],
+                    "max_tokens": RD2.V2_MAX_TOKENS,
+                    "output_config": fmt(RD.READER_EFFORT, RD2.output_schema(p2, RD.TEXT_ONLY_TAGS))}
+    base = json.loads((work / "reading" / "Paper3.v2_text.json").read_text())
+    formula_request = {
+        "model": RD.READER_MODEL,
+        "system": "\n\n".join([RD.ROLE, P.instructions(p1), RD.field_definitions(p1), AG.FORMULA_PASS_NOTE]),
+        "messages": [{"role": "user", "content": [
+            {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": pdf_b64},
+             "cache_control": {"type": "ephemeral"}},
+            {"type": "text", "text": "The records already read from this paper:\n\n"
+                                     + AG.records_text(R.from_saved(base["records"]))
+                                     + "\n\nAdd the values that can be calculated."}]}],
+        "max_tokens": RD.READER_MAX_TOKENS, "tools": [AG.calculate_tool(p1)],
+        "output_config": fmt(RD.READER_EFFORT, AG.additions_schema(p1))}
+    pages, crop = _expected_images(tmp_path)
+    b64 = lambda b: base64.standard_b64encode(b).decode("ascii")  # noqa: E731
+    head = f"The figure is from the paper whose first page begins:\n{L.paper_head(PAPER3)}\n\n"
+    # each Figure Reader ask the frozen code can send: its schema, and whether the paper's opening text goes before it
+    asks = {M.LOCATE_ASK: (M.LOCATE_SCHEMA, False), M.TICKS_ASK: (M.TICKS_SCHEMA, False),
+            M.MARKERS_ASK: (M.MARKERS_SCHEMA, True), M.TRACES_ASK: (M.TRACES_SCHEMA, True),
+            M.INSPECT_ASK: (M.INSPECT_SCHEMA, False), BE.TRACES_ASK: (BE.TRACES_SCHEMA, True),
+            BE.PLOT_ASK: (BE.PLOT_SCHEMA, True)}
+    kinds, located = [], 0
+    for kw in sdk.sent:
+        if kw.get("system") == text_request["system"]:
+            kinds.append("text")
+            assert kw == text_request
+        elif kw.get("system") == formula_request["system"]:
+            kinds.append("formula")
+            assert kw == formula_request
+        else:
+            kinds.append("figure")
+            words = kw["messages"][0]["content"][-1]["text"]
+            ask = words[len(head):] if words.startswith(head) else words
+            schema, headed = asks[ask]
+            if ask == M.LOCATE_ASK:
+                png = pages[located]                   # the locator sees each captioned page in turn
+                located += 1
+            else:
+                png = crop
+            expected = {"model": M.FIGURE_MODEL, "system": M.SYSTEM,
+                        "messages": [{"role": "user", "content": [
+                            {"type": "image",
+                             "source": {"type": "base64", "media_type": "image/png", "data": b64(png)}},
+                            {"type": "text", "text": (head if headed else "") + ask}]}],
+                        "max_tokens": M.FIGURE_MAX_TOKENS, "output_config": fmt(M.FIGURE_EFFORT, schema)}
+            assert kw == expected, ask[:60]
+    assert set(kinds) == {"text", "formula", "figure"} and located >= 1
+    assert len(sdk.counted) == len(sdk.sent)
+    for count, kw in zip(sdk.counted, sdk.sent):
+        assert count == {k: kw[k] for k in ("model", "system", "messages", "tools") if k in kw}
+    return kinds
+
+
+def test_every_field_of_every_request_and_token_count_through_the_reading_process(w, tmp_path, monkeypatch):
+    """A, B and F (safeguard 2, round 1): through `child.do_job`, every request's model, system prompt, messages
+    (with each image compared, byte for byte, with the trusted render of the fixture PDF), tools, output settings and
+    schema, output limit and the absence of thinking are what the frozen code builds; each token count sends exactly
+    its request's model, system prompt, messages and tools. Real rendering and cropping, with a simulated locator
+    reply."""
+    _, j = planted_world(w)
+    status, sdk = _do_job(w, j, tmp_path / "work", monkeypatch)
+    assert status == "finished"
+    kinds = _check_every_request(sdk, tmp_path / "work", tmp_path)
+    assert kinds.count("text") == 2 and kinds.count("formula") == 1
+
+
+def test_what_rule_2_keeps_from_the_reader_changes_no_byte_of_any_request(w, tmp_path, monkeypatch):
+    """C: the same paper read twice through the reading process, with the PDF, the locked profile and the simulated
+    replies held fixed, and everything rule 2 keeps from the reader different: the claim's words, its direction
+    reversed, the plan, the other paper's stored values, this paper's earlier stored values and the person who asked.
+    Every request and every token count is the same, byte for byte."""
+    _, ja = planted_world(w)
+    status_a, a = _do_job(w, ja, tmp_path / "a", monkeypatch)
+    _, jb = planted_world(w, variant=1)
+    status_b, b = _do_job(w, jb, tmp_path / "b", monkeypatch)
+    assert status_a == status_b == "finished" and len(a.sent) >= 5
+    assert json.dumps(a.sent) == json.dumps(b.sent)
+    assert json.dumps(a.counted) == json.dumps(b.counted)
+
+
+@pytest.mark.parametrize("column,value", [("profile", "spall_strength_v2"), ("reader_fingerprint", "f" * 64)])
+def test_a_job_whose_profile_or_fingerprint_is_not_the_runner_s_is_refused_before_any_request(w, tmp_path, monkeypatch,
+                                                                                            column, value):
+    """E (other finding 1): the runner reads with `freeze.PROFILE` and the frozen reader; a job naming anything else
+    ends failed, with the reason, before any request or token count."""
+    _, j = planted_world(w, job={column: value})
+    status, sdk = _do_job(w, j, tmp_path / "work", monkeypatch)
+    assert status == "failed" and sdk.sent == [] and sdk.counted == []
+    reason, error = w.rows("SELECT end_reason, error FROM reading_job WHERE id = :j", j=j)[0]
+    assert reason == "error" and error.startswith("The reading was refused before any request:") and value in error
+    assert w.rows("SELECT id FROM model_call WHERE reading_job_id = :j", j=j) == []
+
+
+class _PaperAccess:
+    def __init__(self, got):
+        self.got = got
+
+    def get(self, field):
+        assert field == "reading_paper"
+        return self.got
+
+
+def test_an_example_file_that_resolves_outside_data_papers_is_refused_before_it_is_opened(tmp_path, monkeypatch):
+    """G (point 4): the path is resolved and refused unless it is inside data/papers/, before the file is opened:
+    a path that climbs out, and a link inside data/papers/ that points outside."""
+    opened = []
+    real = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes", lambda self: opened.append(self) or real(self))
+    target = REPO / "pyproject.toml"
+    got = {"data_file": "data/papers/../../pyproject.toml", "pdf": None, "pdf_sha256": sha(target), "paper_id": "x"}
+    opened.clear()
+    with pytest.raises(ValueError, match="not inside data/papers"):
+        CH._paper(_PaperAccess(got), tmp_path)
+    assert opened == []
+    repo = tmp_path / "repo"
+    (repo / "data/papers/spall").mkdir(parents=True)
+    (tmp_path / "outside.pdf").write_bytes(b"%PDF-1.4 outside")
+    (repo / "data/papers/spall/linked.pdf").symlink_to(tmp_path / "outside.pdf")
+    monkeypatch.setattr(CH, "REPO", repo)
+    got = {"data_file": "data/papers/spall/linked.pdf", "pdf": None, "pdf_sha256": sha(tmp_path / "outside.pdf"),
+           "paper_id": "x"}
+    opened.clear()
+    with pytest.raises(ValueError, match="not inside data/papers"):
+        CH._paper(_PaperAccess(got), tmp_path)
+    assert opened == []
+
+
+@pytest.mark.parametrize("other", [{"run_id": 1}, {"invocation_id": 1}, {"source_key": "mpea"},
+                                   {"agent_setting_id": 1}, {"source_version_id": 1}, {"document_parse_id": 1}])
+def test_a_reading_context_refuses_any_other_identifier(other):
+    """H (point 7): a reading context names its reading job and nothing else."""
+    from hypocurate.access.context import AccessContext
+    AccessContext(None, "reader", "reading", reading_job_id=5)
+    kw = {"run_id": None, **other}
+    with pytest.raises(ValueError, match="names only its reading job"):
+        AccessContext(kw.pop("run_id"), "reader", "reading", reading_job_id=5, **kw)

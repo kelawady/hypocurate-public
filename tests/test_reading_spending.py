@@ -690,12 +690,29 @@ def test_an_unquoted_echo_in_the_provider_s_message_is_kept_within_the_limit_in_
     assert _job_text(w, j) == str(RCL.ProviderError(detail=detail))
 
 
-def test_no_request_on_the_site_s_path_carries_a_cache_mark_other_than_the_5_minute_kind(w, tmp_path):
+def test_no_request_on_the_site_s_path_carries_a_cache_mark_other_than_the_5_minute_kind(w, tmp_path, monkeypatch):
     """Round 2, the additional finding: settlement prices every cache write at the 5-minute rate, so only 5-minute
     marks are supported. A real reading on the site's path (text, formula pass, figures) carries no other kind."""
     import test_reading_access as TA
-    _, sdk, out, _ = TA._read(w, tmp_path)
-    assert out["outcome"] == "read"
+    _, sdk, status, _ = TA._read(w, tmp_path, monkeypatch)
+    assert status == "finished"
     marks = list(RCL._cache_marks([[k.get("system"), k["messages"], k.get("tools")] for k in sdk.sent + sdk.counted]))
     assert marks                                                   # the formula pass asks for caching
     assert all(m.get("ttl") in (None, "5m") for m in marks), marks
+
+
+def test_a_stop_asked_between_the_token_count_and_the_reservation_sends_nothing(w):
+    """J (safeguard 2 review, point 3): the access check comes before the token count; a stop asked after it, while
+    the count is made, is caught by the reservation, which reads the job under its row lock: nothing is sent and no
+    call is recorded. (A stop that loses that lock to a reservation lets that one request go, and it is counted.)"""
+    j, _ = running_job(w, 3)
+    sdk = RC.FakeSDK(RC.FakeMessage("{}"))
+    real = sdk.messages.count_tokens
+
+    def count_then_stop(**kw):
+        w.run_sql("UPDATE reading_job SET stop_requested_at = now(), stop_requested_by = 'visitor' WHERE id = :j", j=j)
+        return real(**kw)
+    sdk.messages.count_tokens = count_then_stop
+    with pytest.raises(RCL.StopAsked):
+        client(w, j, sdk).send(**request())
+    assert len(sdk.counted) == 1 and sdk.sent == [] and calls(w, j) == []

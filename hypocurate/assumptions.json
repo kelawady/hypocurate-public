@@ -15497,14 +15497,14 @@
     "key": "open_pages_without_sign_in",
     "name": "Example projects readable without signing in",
     "state": "in_force",
-    "statement": "Without signing in, a visitor may read, with GET only: Home, the projects list, Help, the assumptions register, and each published example's address, its eight steps and its records CSV. A project opens only when its slug is on the published list (the two examples), checked before any database connection, AND every version of the slug is of the kind 'example'; an unknown or missing kind is closed. The database check has a statement time limit and an overall limit; if it fails or takes longer, the page stays closed with a generic answer and no handler runs. Each open handler checks again, in the query that fetches the versions it shows, so a private version committed after the check is not served. A slug not on the list, one that is closed and one that does not exist all send the visitor to sign in with the same status, location, headers and body. Without signing in, Home and the projects list show only published examples, and a re-run is listed without the name of the person who ran it. Every other address and every other method needs sign-in, as before: the re-run, the run, query, review, sources and agents pages, every run address (the grain-size example's workbook included). HEAD is answered 405 (FastAPI's GET routes), with no body. An open page only reads: it writes nothing, calls no model and starts no work, and it shows no spending line and no re-run form.",
+    "statement": "Without signing in, a visitor may read, with GET only: Home, the projects list, Help, the assumptions register, and each published example's address, its eight steps and its records CSV. A project opens only when its slug is on the published list (the two examples), checked before any database connection, AND every version of the slug is of the kind 'example'; an unknown or missing kind is closed. The database check has a statement time limit and an overall limit; if it fails or takes longer, the page stays closed with a generic answer and no handler runs. Each open handler checks again, in the query that fetches the versions it shows, so a private version committed after the check is not served. A slug not on the list, one that is closed and one that does not exist all send the visitor to sign in with the same status, location, headers and body. Without signing in, Home and the projects list show only published examples, and a re-run is listed without the name of the person who ran it. Every other address and every other method needs sign-in, as before: the re-run, the run, query, review, sources and agents pages, every run address (the grain-size example's workbook included). HEAD is answered 405 (FastAPI's GET routes), with no body. An open page only reads: it writes nothing, calls no model and starts no work, and it shows no spending line and no re-run form. An open step page's `job` parameter (Stage B merge 2) is read only for a signed-in visitor: without signing in the page is the same, status and content, whether `job` is omitted, names a real private reading, names none, or is not a number.",
     "value": {
       "text": "GET of /, /projects, /help, /assumptions and the two published examples' steps and stored records CSV",
       "unit": null
     },
     "category": "operational",
     "affects": "Who can reach which page of the site; a safeguard (stop 3).",
-    "reason": "Owner, 2026-11-29: decision 1, option A (the examples can be read without signing in; anything that writes or spends still needs the password); approved at stop 3 with the required change that the rule depends on the project's kind (merge 2's uploads are signed-in only), and question 3 (the grain-size CSV at the project's own address; the workbook stays closed). After the second-model review of the stop 3 note (owner, 2026-11-29): findings 2 and 6 (a published list checked first; failing closed), 1 (light: the handler's own check), 4 (the proof that open pages change nothing) and 8 (planted private values) done in full or as decided.",
+    "reason": "Owner, 2026-11-29: decision 1, option A (the examples can be read without signing in; anything that writes or spends still needs the password); approved at stop 3 with the required change that the rule depends on the project's kind (merge 2's uploads are signed-in only), and question 3 (the grain-size CSV at the project's own address; the workbook stays closed). After the second-model review of the stop 3 note (owner, 2026-11-29): findings 2 and 6 (a published list checked first; failing closed), 1 (light: the handler's own check), 4 (the proof that open pages change nothing) and 8 (planted private values) done in full or as decided. 2026-12-01 (owner, safeguard 2 review, item I): the step pages' `job` parameter read only signed in.",
     "evidence": [
       "docs/reviews/stage_b_step9_open_pages.md",
       "docs/sprint2/stage_b_merge1_plan.md",
@@ -15512,7 +15512,7 @@
     ],
     "decided": {
       "by": "owner (Khalid El-Awady)",
-      "date": "2026-11-29"
+      "date": "2026-12-01"
     },
     "expert_review": {
       "status": "not_reviewed",
@@ -15579,6 +15579,12 @@
         "from": "2026-11-29",
         "to": "2026-11-29",
         "note": "Before the second-model review of stop 3: any slug whose versions were all examples, and the CSV built on each request."
+      },
+      {
+        "value": "Without signing in, a visitor may read, with GET only: Home, the projects list, Help, the assumptions register, and each published example's address, its eight steps and its records CSV. A project opens only when its slug is on the published list (the two examples), checked before any database connection, AND every version of the slug is of the kind 'example'; an unknown or missing kind is closed. The database check has a statement time limit and an overall limit; if it fails or takes longer, the page stays closed with a generic answer and no handler runs. Each open handler checks again, in the query that fetches the versions it shows, so a private version committed after the check is not served. A slug not on the list, one that is closed and one that does not exist all send the visitor to sign in with the same status, location, headers and body. Without signing in, Home and the projects list show only published examples, and a re-run is listed without the name of the person who ran it. Every other address and every other method needs sign-in, as before: the re-run, the run, query, review, sources and agents pages, every run address (the grain-size example's workbook included). HEAD is answered 405 (FastAPI's GET routes), with no body. An open page only reads: it writes nothing, calls no model and starts no work, and it shows no spending line and no re-run form.",
+        "from": "2026-11-29",
+        "to": "2026-12-01",
+        "note": "Before the step pages' `job` parameter was read only for a signed-in visitor (safeguard 2 review, round 1)."
       }
     ],
     "notes": [
@@ -15610,7 +15616,8 @@
       "tests/test_web_open_pages.py::test_head_reads_an_open_example_and_trailing_slashes_need_sign_in",
       "tests/test_web_open_pages.py::test_the_listed_parameters_are_every_parameter_the_open_handlers_take",
       "tests/test_web_open_pages.py::test_no_private_value_reaches_an_open_page_link_header_or_export",
-      "tests/test_web_open_pages.py::test_no_review_note_or_other_query_reaches_the_grain_size_examples_open_pages"
+      "tests/test_web_open_pages.py::test_no_review_note_or_other_query_reaches_the_grain_size_examples_open_pages",
+      "tests/test_reading_screens.py::test_a_signed_out_visitor_gets_the_same_page_whatever_job_holds"
     ]
   },
   {
@@ -16923,14 +16930,14 @@
     "key": "reading_access",
     "name": "A live reading's model requests go only through the access objects bound to its job",
     "state": "in_force",
-    "statement": "The trusted dispatcher binds a live reading's two roles, the reader and the Figure Reader, to its reading job (dispatch.bind_reading), at the stage 'reading': the job running with no stop asked; any other role, or a job not running or with a stop asked, is refused and logged. The reading process takes the paper only through the reader's access object (the access layer reads no file: it names an example's file, which trusted code reads and checks against the job's hash, or delivers an upload's stored bytes). The site's client sends each request only through the access object bound to its job and the request's role, reading the profile through it first; a request with no such binding, or one whose binding no longer holds, sends nothing and is written to the audit log. What reaches the model is tested on the outbound requests of a real reading through the frozen reader: every system prompt, document, image, text block and tool is one the frozen code builds from the locked profiles and the job's paper (with the reader's own earlier records in the formula pass, and the first 500 characters of the paper's first page in some Figure Reader asks), and a marker planted in the claim, other papers' stored values, this paper's stored values or the requester's name, or the plan's own wording, reaches no request. Readings run in their own process outside the file guard (the frozen reader reads the paper, writes crops and starts the helper Python); the guard is a tripwire against accidental file access, not a sandbox, and analysis runs still run under it.",
+    "statement": "The trusted dispatcher binds a live reading's two roles, the reader and the Figure Reader, to its reading job (dispatch.bind_reading), at the stage 'reading': the job running with no stop asked; any other role, or a job not running or with a stop asked, is refused and logged. The reading process takes the paper only through the reader's access object (the access layer reads no file: it names an example's file, which trusted code resolves, refuses unless it lies inside data/papers/, reads and checks against the job's hash, or delivers an upload's stored bytes). Before any request it refuses a job whose profile is not the one the runner loads or whose reader fingerprint is not the frozen reader's, ending it failed with the reason. A reading context names only its reading job: no run, invocation, source, agent setting or parsed document. The site's client sends each request only through the access object bound to its job and the request's role, reading the profile through it first; a request with no such binding, or one whose binding no longer holds, sends nothing and is written to the audit log. A stop that wins the job's row lock prevents the next reservation; a request already reserved may still be sent and is counted. What reaches the model is tested on the outbound requests of a reading through the reading process (child.do_job), with real rendering and cropping and a simulated locator reply: every field of every request (model, system prompt, messages, tools, output settings with their schema, output limit, no thinking) equals what the frozen code builds from the locked profiles and the job's paper (with the reader's own earlier records in the formula pass, and up to 500 characters of whitespace-normalized text from the paper's first page in the specified Figure Reader tasks); every image equals, byte for byte, the trusted render of that page or crop; every token count sends exactly its request's model, system prompt, messages and tools; the same reading with the claim's words and direction, the plan, other papers' and this paper's stored values and the requester all different sends byte-identical requests and counts; and a marker planted in the claim, other papers' stored values, this paper's stored values or the requester's name, or the plan's own wording, reaches no request. Readings run in their own process outside the file guard (the frozen reader reads the paper, writes crops and starts the helper Python); the guard is a tripwire against accidental file access, not a sandbox, and analysis runs still run under it.",
     "value": {
       "text": "reader and figure_reader at 'reading'",
       "unit": null
     },
     "category": "operational",
     "affects": "What a live reading's model requests can carry.",
-    "reason": "Owner, 2026-11-30 (merge 2 plan, section 5.1, safeguard 2) and 2026-12-01 (readings outside the file guard; CLAUDE.md rule 2 reworded for the Figure Reader).",
+    "reason": "Owner, 2026-11-30 (merge 2 plan, section 5.1, safeguard 2) and 2026-12-01 (readings outside the file guard; CLAUDE.md rule 2 reworded for the Figure Reader). Round 1 of the second model's review of safeguard 2 (owner, 2026-12-01): the job's profile checked before any request, an example's file confined to data/papers/, a reading context with no other identifier, and the tests on every request field, every image and a reading twice.",
     "evidence": [
       "docs/sprint2/stage_b_merge2_plan.md (section 5.1)",
       "docs/reviews/stage_b_merge2_safeguard2_access.md"
@@ -16960,11 +16967,24 @@
         },
         {
           "ref": "python:hypocurate.reading.client:RecordedClient"
+        },
+        {
+          "ref": "python:hypocurate.reading.child:PAPERS_DIR"
+        },
+        {
+          "ref": "python:hypocurate.access.context:AccessContext"
         }
       ],
       "note": null
     },
-    "history": [],
+    "history": [
+      {
+        "value": "The trusted dispatcher binds a live reading's two roles, the reader and the Figure Reader, to its reading job (dispatch.bind_reading), at the stage 'reading': the job running with no stop asked; any other role, or a job not running or with a stop asked, is refused and logged. The reading process takes the paper only through the reader's access object (the access layer reads no file: it names an example's file, which trusted code reads and checks against the job's hash, or delivers an upload's stored bytes). The site's client sends each request only through the access object bound to its job and the request's role, reading the profile through it first; a request with no such binding, or one whose binding no longer holds, sends nothing and is written to the audit log. What reaches the model is tested on the outbound requests of a real reading through the frozen reader: every system prompt, document, image, text block and tool is one the frozen code builds from the locked profiles and the job's paper (with the reader's own earlier records in the formula pass, and the first 500 characters of the paper's first page in some Figure Reader asks), and a marker planted in the claim, other papers' stored values, this paper's stored values or the requester's name, or the plan's own wording, reaches no request. Readings run in their own process outside the file guard (the frozen reader reads the paper, writes crops and starts the helper Python); the guard is a tripwire against accidental file access, not a sandbox, and analysis runs still run under it.",
+        "from": "2026-12-01",
+        "to": "2026-12-01",
+        "note": "Before round 1 of the second model's review of safeguard 2."
+      }
+    ],
     "notes": [],
     "tests": [
       "tests/test_reading_access.py::test_both_roles_bind_to_a_running_job_and_read_exactly_their_two_fields",
@@ -16972,7 +16992,14 @@
       "tests/test_reading_access.py::test_a_reading_that_is_not_running_or_has_a_stop_asked_cannot_be_bound",
       "tests/test_reading_access.py::test_a_request_without_its_own_binding_sends_nothing_and_is_logged",
       "tests/test_reading_access.py::test_no_planted_value_reaches_any_request",
-      "tests/test_reading_access.py::test_every_request_s_input_is_accounted_for"
+      "tests/test_reading_access.py::test_every_request_s_input_is_accounted_for",
+      "tests/test_reading_access.py::test_every_field_of_every_request_and_token_count_through_the_reading_process",
+      "tests/test_reading_access.py::test_what_rule_2_keeps_from_the_reader_changes_no_byte_of_any_request",
+      "tests/test_reading_access.py::test_a_job_whose_profile_or_fingerprint_is_not_the_runner_s_is_refused_before_any_request",
+      "tests/test_reading_access.py::test_an_example_file_that_resolves_outside_data_papers_is_refused_before_it_is_opened",
+      "tests/test_reading_access.py::test_a_reading_context_refuses_any_other_identifier",
+      "tests/test_reading_spending.py::test_a_stop_asked_between_the_token_count_and_the_reservation_sends_nothing",
+      "tests/test_reading_jobs.py::test_the_reading_process_dies_with_the_worker_that_started_it"
     ]
   }
 ]

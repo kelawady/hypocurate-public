@@ -389,3 +389,18 @@ def test_the_figure_positions_file_is_the_pinned_one(tmp_path, monkeypatch):
         crops.stored_boxes()
     monkeypatch.undo()
     crops.stored_boxes.cache_clear()
+
+
+@pytest.mark.parametrize("step", ["papers", "reading", "records"])
+def test_a_signed_out_visitor_gets_the_same_page_whatever_job_holds(own, step):
+    """I (safeguard 2 review, point 6): without signing in, `job` is never read: the same status and the same page
+    with `job` omitted, naming a real private job, naming a job that does not exist, and malformed."""
+    engine, url = own
+    load(engine, stored())
+    real = job_id(reread(signed_in(engine, url)))
+    out = make_client(engine, url)
+    base = out.get(f"/projects/{SLUG}/{step}")
+    assert base.status_code == 200
+    for q in (str(real), "999999", "abc", "-1", "1.5", "", "9" * 40):
+        r = out.get(f"/projects/{SLUG}/{step}", params={"job": q})
+        assert (r.status_code, r.text) == (base.status_code, base.text), q
