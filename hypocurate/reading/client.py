@@ -88,6 +88,12 @@ class ProviderFailing(Exception):
     ends_reading = True
 
 
+class AccessRefused(Exception):
+    """A request with no access object bound to this job and role, or one whose binding no longer holds: nothing is
+    sent; the refusal is in the audit log. Ends the reading (safeguard 2)."""
+    ends_reading = True
+
+
 class StopAsked(Exception):
     """A stop was asked between the check before the request and its reservation. Ends the reading."""
     ends_reading = True
@@ -159,13 +165,38 @@ def _finish_code(error: Exception, opened: bool) -> str:
 
 
 class RecordedClient:
-    def __init__(self, engine: Engine, job_id: int, *, sdk_client=None, total_cap: Decimal | None = None):
+    def __init__(self, engine: Engine, job_id: int, *, sdk_client=None, total_cap: Decimal | None = None,
+                 accesses: dict | None = None):
         if sdk_client is None:
             import anthropic
             sdk_client = anthropic.Anthropic(max_retries=0)
         self.sdk, self.engine, self.job_id = sdk_client, engine, int(job_id)
         self.total_cap = total_cap if total_cap is not None else caps.values()["total_usd"][0]
         self.errors_in_a_row = 0
+        # Safeguard 2 (owner, 2026-11-30): {role: Access} from dispatch.bind_reading, set by the reading process.
+        self.accesses = accesses
+
+    def _check_access(self, role: str) -> None:
+        """Before each request: the access object bound to this job for the request's role must still hold (the job
+        running, no stop asked); its read is in the audit log. Otherwise nothing is sent."""
+        from hypocurate.access.context import AccessContext
+        from hypocurate.access.errors import AccessDenied, AccessFailed
+        from hypocurate.access.layer import _AUDIT, _detail, _row
+        access = (self.accesses or {}).get(role)
+        if access is None or access.context.reading_job_id != self.job_id or access.context.role != role:
+            ctx = AccessContext(None, role, "reading", reading_job_id=self.job_id)
+            with self.engine.begin() as conn:
+                conn.execute(_AUDIT, _row(ctx, None, "bind", False, _detail(ctx, "denied", "not_bound")))
+            raise AccessRefused(f"no access object is bound to reading {self.job_id} for the {role}")
+        try:
+            access.get("reading_profile")
+        except (AccessDenied, AccessFailed):
+            with self.engine.connect() as conn:
+                asked = conn.execute(text("SELECT stop_requested_at IS NOT NULL FROM reading_job WHERE id = :j"),
+                                     dict(j=self.job_id)).scalar()
+            if asked:
+                raise StopAsked("a stop was asked") from None
+            raise AccessRefused(f"the {role}'s access to reading {self.job_id} no longer holds") from None
 
     def _event(self, kind: str, detail: dict) -> None:
         try:
@@ -243,6 +274,7 @@ class RecordedClient:
              profile: str, tools: list | None = None, output_config: dict | None = None,
              thinking: dict | None = None, note: str = "") -> Reply:
         role = ROLE_OF[purpose]                      # an unknown purpose is a programming error: KeyError, nothing sent
+        self._check_access(role)
         count_args: dict[str, Any] = {"model": model, "system": system, "messages": messages}
         if tools:
             count_args["tools"] = tools

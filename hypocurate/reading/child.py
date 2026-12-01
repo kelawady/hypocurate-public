@@ -92,22 +92,17 @@ def client_for(job, engine: Engine) -> tuple[object, bool]:
         raise NoClient("no model client is available to the reading process") from error
 
 
-def _paper(conn, job, work: Path) -> tuple[Path, str]:
-    row = conn.execute(text("SELECT pp.label, pp.data_file, u.pdf FROM project_paper pp "
-                            "LEFT JOIN uploaded_pdf u ON u.id = pp.uploaded_pdf_id "
-                            "WHERE pp.project_id = :p AND pp.position = :pos"),
-                       dict(p=job.project_id, pos=job.paper_position)).one()
-    if row.data_file:
-        pdf = REPO / row.data_file
-        data = pdf.read_bytes()
-    else:
-        data = bytes(row.pdf)
-        pdf = work / "paper.pdf"
-        pdf.write_bytes(data)
-    if hashlib.sha256(data).hexdigest() != job.pdf_sha256:
-        raise ValueError("the paper's PDF is not the one the job names")
-    paper_id = "".join(row.label.split()) if row.data_file else f"Upload{job.project_id}"
-    return pdf, paper_id
+def _paper(reader_access, work: Path) -> tuple[Path, str]:
+    """The paper, only as the reader's access object names it (safeguard 2): an upload's bytes, or an example's file
+    under data/papers/, read here by trusted code and checked against the job's hash; written to the reading's own
+    folder. The model never receives a path."""
+    got = reader_access.get("reading_paper")
+    data = (REPO / got["data_file"]).read_bytes() if got["data_file"] else got["pdf"]
+    if hashlib.sha256(data).hexdigest() != got["pdf_sha256"]:
+        raise ValueError("the paper's PDF is not the one the reading job names")
+    pdf = work / "paper.pdf"
+    pdf.write_bytes(data)
+    return pdf, got["paper_id"]
 
 
 def store(engine: Engine, job, result: dict | None, outcome: str, fingerprint: str, profile_sha256: str,
@@ -171,9 +166,20 @@ def do_job(engine: Engine, job_id: int, client_factory=client_for) -> str:
         return "failed"
     work = Path(tempfile.mkdtemp(prefix=f"hc-reading-{job_id}-"))
     try:
+        from hypocurate.access.dispatch import READING_ROLES, bind_reading
+        from hypocurate.access.errors import AccessDenied
+        try:
+            accesses = {role: bind_reading(engine, job_id, role) for role in READING_ROLES}
+        except AccessDenied:                            # a stop asked before the reading began: a stop, not a failure
+            with engine.connect() as conn:
+                if conn.execute(text("SELECT stop_requested_at IS NOT NULL FROM reading_job WHERE id = :j"),
+                                dict(j=job_id)).scalar():
+                    raise ReadingStopped("a stop was asked") from None
+            raise
         client, practice = client_factory(job, engine)
-        with engine.connect() as conn:
-            pdf, paper_id = _paper(conn, job, work)
+        if getattr(client, "accesses", "") is None:     # the recorded client sends only through these (safeguard 2)
+            client.accesses = accesses
+        pdf, paper_id = _paper(accesses["reader"], work)
 
         def on_event(kind, stage, detail):
             if practice and kind == "stage_started" and stage == 1:

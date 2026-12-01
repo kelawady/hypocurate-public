@@ -22,3 +22,4 @@ class AccessContext:
     source_version_id: int | None = None
     invocation_id: int | None = None
     document_parse_id: int | None = None
+    reading_job_id: int | None = None   # Stage B merge 2: a reading context (no run, stage 'reading')

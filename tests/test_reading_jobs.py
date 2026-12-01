@@ -264,8 +264,8 @@ def test_an_upload_is_read_from_its_stored_pdf(w, fixed, monkeypatch):
     seen = []
     real = CH._paper
 
-    def paper(conn, job, work):
-        pdf, paper_id = real(conn, job, work)
+    def paper(access, work):                          # safeguard 2: the paper comes through the reader's access
+        pdf, paper_id = real(access, work)
         seen.append((pdf.read_bytes(), paper_id))
         return pdf, paper_id
 
@@ -285,7 +285,7 @@ def test_a_pdf_that_is_not_the_job_s_fails_the_reading(w, fixed, tmp_path, monke
     J.claim_next(w.e, "worker-1")
     assert CH.do_job(w.e, j, client_factory=stand_factory) == "failed"
     r = job_row(w, j)
-    assert r.end_reason == "error" and "not the one the job names" in r.error
+    assert r.end_reason == "error" and "not the one the reading job names" in r.error
 
 
 def test_a_stop_asked_before_a_request_ends_the_reading_stopped_with_no_reading(w, fixed):

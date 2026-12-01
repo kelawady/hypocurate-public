@@ -217,3 +217,13 @@ def test_a_refusal_swallowed_inside_the_figure_pass_still_ends_the_reading(tmp_p
     monkeypatch.setattr(LOC, "locate_figures", lambda *a: ([dict(f) for f in FIGURES], 0.0))
     with pytest.raises(Stopped):
         events_of(tmp_path, RefusesFigures())
+
+
+def test_the_reading_runs_with_the_locked_profile_and_the_formula_pass_s_own(tmp_path, fixed, monkeypatch):
+    """The two profiles version 2 was frozen with: spall_strength_v2_1 for the readings and assembly, spall_strength
+    (v1) for Stage A's formula pass. (v2 and v2.1 send the same prompt; they differ in how records are assembled.)"""
+    loaded = []
+    real = P.load
+    monkeypatch.setattr(P, "load", lambda name, *a, **k: loaded.append(name) or real(name, *a, **k))
+    events_of(tmp_path, Stand())
+    assert sorted(set(loaded)) == sorted({FZ.PROFILE, FZ.FORMULA_PROFILE}) == ["spall_strength", "spall_strength_v2_1"]

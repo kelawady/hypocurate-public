@@ -65,7 +65,10 @@ def calls(w, j):
 
 
 def client(w, j, sdk, total=Decimal("15")):
-    return RCL.RecordedClient(w.e, j, sdk_client=sdk, total_cap=total)
+    """The recorded client as the reading process makes it: both roles bound to the job (safeguard 2)."""
+    from hypocurate.access.dispatch import READING_ROLES, bind_reading
+    return RCL.RecordedClient(w.e, j, sdk_client=sdk, total_cap=total,
+                              accesses={r: bind_reading(w.e, j, r) for r in READING_ROLES})
 
 
 # --- each request recorded before it is sent, finished once ----------------------------------------------------------
@@ -161,10 +164,11 @@ def test_the_month_counts_readings_and_refuses_at_the_site_s_monthly_cap(w, monk
 
 def test_a_stop_asked_before_the_reservation_sends_nothing(w):
     j, _ = running_job(w, 3)
-    w.run_sql("UPDATE reading_job SET stop_requested_at = now(), stop_requested_by = 'visitor' WHERE id = :j", j=j)
     sdk = RC.FakeSDK(RC.FakeMessage("{}"))
+    c = client(w, j, sdk)                              # bound while the job runs, as the reading process binds it
+    w.run_sql("UPDATE reading_job SET stop_requested_at = now(), stop_requested_by = 'visitor' WHERE id = :j", j=j)
     with pytest.raises(RCL.StopAsked):
-        client(w, j, sdk).send(**request())
+        c.send(**request())
     assert sdk.sent == [] and calls(w, j) == []
 
 

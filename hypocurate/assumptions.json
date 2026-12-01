@@ -3537,7 +3537,7 @@
     "key": "access_allow_lists",
     "name": "Allowed fields per role and stage",
     "state": "in_force",
-    "statement": "Each agent role receives exactly the fields listed for it at the run's stage, and nothing else: the Planner before the rules lock; the Critic between the lock and the freeze; the Analyst after the freeze, after a run ended without a freeze, and at 'narrowed' (a running run with no plan and code's narrowing decision of partly sufficient, where no plan can be locked), each time the same five fields: the claim, the domain, the source facts, the coverage and the Analyst's facts (code's stored results by named keys only; at 'narrowed', the narrowing facts only; below the minimums, nothing computed from outcome values). The Commentator receives nothing at any stage until step 12, when its lists are decided and reviewed (its earlier lists are in this entry's history). The Curator receives nothing at any run stage: it reads one sealed source version when that version is registered (stage 'registration', no run), and then only that version's documentation and the fields it may propose values for (step 8a). Queued and failed runs give nothing. Every field reads only the run's own rows (single-run scope), or for the Curator only its invocation's source version. Every read and every refusal is logged.",
+    "statement": "Each agent role receives exactly the fields listed for it at the run's stage, and nothing else: the Planner before the rules lock; the Critic between the lock and the freeze; the Analyst after the freeze, after a run ended without a freeze, and at 'narrowed' (a running run with no plan and code's narrowing decision of partly sufficient, where no plan can be locked), each time the same five fields: the claim, the domain, the source facts, the coverage and the Analyst's facts (code's stored results by named keys only; at 'narrowed', the narrowing facts only; below the minimums, nothing computed from outcome values). The Commentator receives nothing at any stage until step 12, when its lists are decided and reviewed (its earlier lists are in this entry's history). The Curator receives nothing at any run stage: it reads one sealed source version when that version is registered (stage 'registration', no run), and then only that version's documentation and the fields it may propose values for (step 8a). Queued and failed runs give nothing. Every field reads only the run's own rows (single-run scope), or for the Curator only its invocation's source version. Every read and every refusal is logged. Stage B merge 2 (owner, 2026-11-30, safeguard 2): the reader and the Figure Reader of a live reading, at the stage 'reading' only (a reading job running with no stop asked, no run), each reading exactly two fields: the job's paper (an upload's stored bytes, or an example's file name, which trusted code reads and checks against the job's hash) and the locked profile. Neither reads anything at any other stage, and no other role reads anything at 'reading'.",
     "value": {
       "text": "the table in hypocurate/access/allowlist.py (ALLOWED)",
       "unit": null
@@ -3553,7 +3553,7 @@
     ],
     "decided": {
       "by": "owner (Khalid El-Awady)",
-      "date": "2026-10-22"
+      "date": "2026-11-30"
     },
     "expert_review": {
       "status": "not_reviewed",
@@ -3576,7 +3576,9 @@
             "analyst",
             "commentator",
             "extractor",
-            "reconciler"
+            "reconciler",
+            "reader",
+            "figure_reader"
           ]
         },
         {
@@ -3591,7 +3593,8 @@
             "final_without_freeze",
             "registration",
             "narrowed",
-            "document"
+            "document",
+            "reading"
           ]
         }
       ],
@@ -3621,6 +3624,12 @@
         "from": "2026-10-07",
         "to": "2026-10-22",
         "note": null
+      },
+      {
+        "value": "Each agent role receives exactly the fields listed for it at the run's stage, and nothing else: the Planner before the rules lock; the Critic between the lock and the freeze; the Analyst after the freeze, after a run ended without a freeze, and at 'narrowed' (a running run with no plan and code's narrowing decision of partly sufficient, where no plan can be locked), each time the same five fields: the claim, the domain, the source facts, the coverage and the Analyst's facts (code's stored results by named keys only; at 'narrowed', the narrowing facts only; below the minimums, nothing computed from outcome values). The Commentator receives nothing at any stage until step 12, when its lists are decided and reviewed (its earlier lists are in this entry's history). The Curator receives nothing at any run stage: it reads one sealed source version when that version is registered (stage 'registration', no run), and then only that version's documentation and the fields it may propose values for (step 8a). Queued and failed runs give nothing. Every field reads only the run's own rows (single-run scope), or for the Curator only its invocation's source version. Every read and every refusal is logged.",
+        "from": "2026-10-22",
+        "to": "2026-11-30",
+        "note": "Before Stage B merge 2: no reader or Figure Reader."
       }
     ],
     "notes": [
@@ -3638,7 +3647,8 @@
       "tests/test_access_projected.py::test_the_analysts_facts_carry_the_stored_results_by_named_keys_only",
       "tests/test_access_step8b.py::test_below_the_minimums_the_analysts_facts_hold_nothing_computed_from_outcomes",
       "tests/test_access_step8b.py::test_no_plan_is_locked_at_narrowed_by_code_or_by_the_database",
-      "tests/test_extractor.py::test_the_extractors_complete_input_is_its_document_and_the_specs_reading_sections"
+      "tests/test_extractor.py::test_the_extractors_complete_input_is_its_document_and_the_specs_reading_sections",
+      "tests/test_reading_access.py::test_both_roles_bind_to_a_running_job_and_read_exactly_their_two_fields"
     ]
   },
   {
@@ -16888,6 +16898,62 @@
       "tests/test_reading_spending.py::test_a_connection_failure_neither_adds_to_nor_resets_the_count_in_a_row",
       "tests/test_reading_spending.py::test_a_cap_refusal_swallowed_by_the_locator_still_stops_the_reading",
       "tests/test_reading_spending.py::test_the_parity_covers_tools_thinking_and_no_output_schema"
+    ]
+  },
+  {
+    "key": "reading_access",
+    "name": "A live reading's model requests go only through the access objects bound to its job",
+    "state": "in_force",
+    "statement": "The trusted dispatcher binds a live reading's two roles, the reader and the Figure Reader, to its reading job (dispatch.bind_reading), at the stage 'reading': the job running with no stop asked; any other role, or a job not running or with a stop asked, is refused and logged. The reading process takes the paper only through the reader's access object (the access layer reads no file: it names an example's file, which trusted code reads and checks against the job's hash, or delivers an upload's stored bytes). The site's client sends each request only through the access object bound to its job and the request's role, reading the profile through it first; a request with no such binding, or one whose binding no longer holds, sends nothing and is written to the audit log. What reaches the model is tested on the outbound requests of a real reading through the frozen reader: every system prompt, document, image, text block and tool is one the frozen code builds from the locked profiles and the job's paper (with the reader's own earlier records in the formula pass, and the first 500 characters of the paper's first page in some Figure Reader asks), and a marker planted in the claim, other papers' stored values, this paper's stored values or the requester's name, or the plan's own wording, reaches no request. Readings run in their own process outside the file guard (the frozen reader reads the paper, writes crops and starts the helper Python); the guard is a tripwire against accidental file access, not a sandbox, and analysis runs still run under it.",
+    "value": {
+      "text": "reader and figure_reader at 'reading'",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "What a live reading's model requests can carry.",
+    "reason": "Owner, 2026-11-30 (merge 2 plan, section 5.1, safeguard 2) and 2026-12-01 (readings outside the file guard; CLAUDE.md rule 2 reworded for the Figure Reader).",
+    "evidence": [
+      "docs/sprint2/stage_b_merge2_plan.md (section 5.1)",
+      "docs/reviews/stage_b_merge2_safeguard2_access.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-12-01"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.access.dispatch:READING_ROLES",
+          "equals": [
+            "reader",
+            "figure_reader"
+          ]
+        },
+        {
+          "ref": "python:hypocurate.access.dispatch:bind_reading"
+        },
+        {
+          "ref": "python:hypocurate.reading.client:RecordedClient"
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_reading_access.py::test_both_roles_bind_to_a_running_job_and_read_exactly_their_two_fields",
+      "tests/test_reading_access.py::test_no_other_role_binds_to_a_reading",
+      "tests/test_reading_access.py::test_a_reading_that_is_not_running_or_has_a_stop_asked_cannot_be_bound",
+      "tests/test_reading_access.py::test_a_request_without_its_own_binding_sends_nothing_and_is_logged",
+      "tests/test_reading_access.py::test_no_planted_value_reaches_any_request",
+      "tests/test_reading_access.py::test_every_request_s_input_is_accounted_for"
     ]
   }
 ]
