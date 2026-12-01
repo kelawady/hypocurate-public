@@ -505,7 +505,9 @@ def pv_id(engine, slug, version=1):
 # Every query parameter the open handlers read (hypocurate/web/app.py): the register's `review`, Help's `q`, and a
 # project step's `version`, `paper`, `value` and `duplicates`. Each is exercised below with a good and a bad value.
 OPEN_PARAMETERS = {"/assumptions": ["review"], "/help": ["q"], "/projects/{slug}/{step}": ["version", "paper", "value",
-                                                                                         "duplicates"]}
+                                                                                         "duplicates", "job"]}
+# Stage B merge 2 (step 4): `job` names a live reading on the Papers and Reading steps; without signing in it is ignored
+# (live readings are for signed-in visitors only, owner 2026-11-30), as the cases below and the test after them show.
 
 
 def read_only_engine(url):
@@ -575,7 +577,8 @@ def test_every_open_address_and_parameter_reads_with_the_database_refusing_write
             f"/projects/{SLUG}/result?version=abc", f"/projects/{SLUG}/records?paper=1",
             f"/projects/{SLUG}/records?paper=999", f"/projects/{SLUG}/records?paper=1&value={vid}",
             f"/projects/{SLUG}/records?paper=1&value=999999", f"/projects/{SLUG}/records?paper=1&duplicates=1",
-            f"/projects/{SLUG}/records?duplicates=abc"]
+            f"/projects/{SLUG}/records?duplicates=abc", f"/projects/{SLUG}/reading?job=1",
+            f"/projects/{SLUG}/papers?job=1", f"/projects/{SLUG}/reading?job=abc"]
         for path in cases:
             resp = c.get(path)
             assert resp.status_code in (200, 303, 404, 422), (path, resp.status_code)

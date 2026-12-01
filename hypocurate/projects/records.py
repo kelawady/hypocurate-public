@@ -123,8 +123,8 @@ def spall_papers(engine: Engine, project_id: int) -> list[dict]:
             "AS in_tables, count(DISTINCT rr.id) FILTER (WHERE rr.possible_duplicate) AS hidden, "
             "count(v.id) FILTER (WHERE v.used AND NOT rr.possible_duplicate AND NOT ('series value' = ANY(v.labels)) "
             "AND v.labels && CAST(:review AS text[])) AS to_look "
-            "FROM project_paper pp JOIN reading r ON r.project_paper_id = pp.id JOIN reader_record rr ON rr.reading_id "
-            "= r.id LEFT JOIN main m ON m.record_id = rr.id LEFT JOIN reader_value v ON v.record_id = rr.id "
+            "FROM project_paper pp JOIN reading r ON r.project_paper_id = pp.id AND r.kind = 'imported' JOIN reader_record rr "
+            "ON rr.reading_id = r.id LEFT JOIN main m ON m.record_id = rr.id LEFT JOIN reader_value v ON v.record_id = rr.id "
             "WHERE pp.project_id = :p GROUP BY pp.position, pp.label, pp.material ORDER BY pp.position"),
             dict(p=project_id, review=list(REVIEW), main=list(MAIN_FIELDS))).mappings().all()
     return [dict(r) for r in rows]
@@ -139,7 +139,7 @@ def spall_paper(engine: Engine, project_id: int, position: int, show_duplicates:
         rows = c.execute(text(
             "SELECT rr.id AS rid, rr.position, rr.label, rr.possible_duplicate, v.id AS vid, v.raw FROM reading r "
             "JOIN reader_record rr ON rr.reading_id = r.id JOIN reader_value v ON v.record_id = rr.id "
-            "WHERE r.project_paper_id = :pp AND v.used ORDER BY rr.position, v.position"),
+            "WHERE r.project_paper_id = :pp AND r.kind = 'imported' AND v.used ORDER BY rr.position, v.position"),
             dict(pp=paper["id"])).all()
     records: dict[int, dict] = {}
     series: dict[tuple, dict] = {}
@@ -186,8 +186,8 @@ def spall_value(engine: Engine, project_id: int, value_id: int) -> dict | None:
         row = c.execute(text(
             "SELECT v.id, v.raw, v.used, rr.id AS rid, rr.label AS record, rr.possible_duplicate, pp.label AS paper, "
             "pp.position FROM reader_value v JOIN reader_record rr ON rr.id = v.record_id JOIN reading r "
-            "ON r.id = rr.reading_id JOIN project_paper pp ON pp.id = r.project_paper_id WHERE v.id = :v AND "
-            "pp.project_id = :p"), dict(v=value_id, p=project_id)).one_or_none()
+            "ON r.id = rr.reading_id AND r.kind = 'imported' JOIN project_paper pp ON pp.id = r.project_paper_id "
+            "WHERE v.id = :v AND pp.project_id = :p"), dict(v=value_id, p=project_id)).one_or_none()
         if row is None:
             return None
         others = c.execute(text("SELECT id, raw, used FROM reader_value WHERE record_id = :r AND field = :f AND id <> :v "
@@ -226,7 +226,7 @@ def spall_counts(engine: Engine, project_id: int) -> dict:
     papers = spall_papers(engine, project_id)
     with engine.connect() as c:
         total = c.execute(text("SELECT count(*), count(*) FILTER (WHERE NOT v.used) FROM reader_value v JOIN reader_record rr "
-                               "ON rr.id = v.record_id JOIN reading r ON r.id = rr.reading_id JOIN project_paper pp ON "
-                               "pp.id = r.project_paper_id WHERE pp.project_id = :p"), dict(p=project_id)).one()
+                               "ON rr.id = v.record_id JOIN reading r ON r.id = rr.reading_id AND r.kind = 'imported' "
+                               "JOIN project_paper pp ON pp.id = r.project_paper_id WHERE pp.project_id = :p"), dict(p=project_id)).one()
     return {"papers": len(papers), "shown": sum(x["shown"] for x in papers), "in_tables": sum(x["in_tables"] for x in papers), "hidden": sum(x["hidden"] for x in papers),
             "to_look": sum(x["to_look"] for x in papers), "values": total[0], "not_used": total[1]}

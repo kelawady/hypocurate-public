@@ -1,0 +1,43 @@
+{# One live reading (Stage B merge 2, step 4). Everything here comes from what the worker recorded: the job, its events
+   and its model calls. While the reading is open the fragment carries data-poll (poll.js asks again every 5 s); once it
+   has ended it carries data-ended and the page is shown once more in full. #}
+<div id="run-state" class="reading-state"
+  {%- if job.open %} data-poll="/projects/{{ p.slug }}/readings/{{ job.id }}/state"{% else %} data-ended="true"{% endif %}>
+  <h2 class="reading-head">Re-reading {{ job.paper }}:
+    {% if job.status == "queued" %}waiting to start{% if job.ahead %}, {{ job.ahead }} reading{{ "s" if job.ahead != 1 }} ahead{% endif %}
+    {%- elif job.status == "running" %}{% if job.current %}step {{ job.current }} of 5{% else %}starting{% endif %}, {{ minutes(job.seconds) }} so far
+    {%- elif job.status == "finished" %}finished in {{ minutes(job.seconds) }}
+    {%- else %}{{ "stopped" if job.status == "stopped" else "ended" }}{% endif %}</h2>
+  <p class="muted">The stored records are not changed by a re-read.{% if job.stop_asked and job.open %} A stop was asked: no further request is sent.{% endif %}</p>
+  {% if job.practice_words %}<p class="caution practice">{{ job.practice_words }}</p>{% endif %}
+  <div class="reading-grid">
+  <section class="reading-stages" aria-label="What the agent is doing">
+    <h3>What the agent is doing</h3>
+    <ol class="stages">
+    {% for s in job.stages %}<li class="stage {{ s.state }}">
+      <span class="stage-n">{{ s.n }}</span>
+      <span class="stage-body"><strong>{{ s.name }}</strong><br><span class="muted small">{{ s.detail or s.note }}</span>
+        {% if s.n == 4 and s.of %}<progress max="{{ s.of }}" value="{{ s.done or 0 }}">{{ s.done or 0 }} of {{ s.of }}</progress>{% endif %}</span>
+      <span class="stage-state">{{ {"waiting": "Waiting", "working": "Working", "done": "Done", "ended": "Ended here"}[s.state] }}</span>
+    </li>{% endfor %}
+    </ol>
+  </section>
+  <aside class="reading-side">
+    <section><h3>Spending on this paper</h3>
+      <p class="spent"><strong>${{ "%.2f"|format(job.spent) }}</strong> of a ${{ "%.2f"|format(job.limit) }} limit</p>
+      <progress max="{{ job.limit }}" value="{{ [job.spent, job.limit]|min }}"></progress>
+      <p class="muted small">{{ job.calls }} model request{{ "s" if job.calls != 1 }} so far, each recorded before it was sent. The reading stops by itself if the next request would pass the limit.</p>
+    </section>
+    {% if job.open %}
+    <section><h3>When it finishes</h3><p>You will see the new values beside the stored ones, with a count of how many agree.</p></section>
+    {% if not job.stop_asked %}<form method="post" action="/projects/{{ p.slug }}/readings/{{ job.id }}/stop" class="stop-form">
+      <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+      <button type="submit" class="secondary">Stop this reading</button></form>{% endif %}
+    {% else %}
+    <section><h3>{{ "Finished" if job.status == "finished" else "How it ended" }}</h3><p>{{ job.end_words }}</p>
+      {% if job.error %}<p class="muted small">{{ job.error }}</p>{% endif %}</section>
+    {% endif %}
+  </aside>
+  </div>
+  <p class="muted small">Asked for by {{ job.requested_by }} at {{ job.requested_at.strftime('%H:%M UTC, %-d %b %Y') }}. Reader version 2, <span class="mono">{{ frozen[:12] }}…</span></p>
+</div>

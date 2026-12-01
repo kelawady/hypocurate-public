@@ -160,7 +160,7 @@ def spall_records_csv_in(c: Connection, project_id: int) -> str:
     from hypocurate.projects.records import tags
     rows = c.execute(text(
         "SELECT pp.label AS paper, pp.doi, rr.id AS rid, rr.label AS shot, rr.possible_duplicate, v.field, v.raw "
-        "FROM project_paper pp JOIN reading r ON r.project_paper_id = pp.id JOIN reader_record rr "
+        "FROM project_paper pp JOIN reading r ON r.project_paper_id = pp.id AND r.kind = 'imported' JOIN reader_record rr "
         "ON rr.reading_id = r.id LEFT JOIN reader_value v ON v.record_id = rr.id AND v.used "
         "WHERE pp.project_id = :p ORDER BY pp.position, rr.position, v.field"), dict(p=project_id)).all()
     records: dict[int, dict] = {}

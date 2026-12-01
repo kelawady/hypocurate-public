@@ -93,6 +93,19 @@ def _term(key: str) -> Markup:
 # of statistical significance has one).
 STATEMENT_TERMS = ("sig_estimate", "sig_test", "sig_validity", "sig_data", "sig_suff", "sig_source", "sig_other", "cal")
 templates.env.globals.update(info=_info, dial=dial.svg, term=_term, statement_terms=STATEMENT_TERMS)
+
+
+def _minutes(seconds):
+    from hypocurate.projects.live import minutes_seconds
+    return minutes_seconds(seconds)
+
+
+def _frozen() -> str:
+    from hypocurate.reading.freeze import V2_FROZEN
+    return V2_FROZEN
+
+
+templates.env.globals.update(minutes=_minutes, frozen=_frozen())   # Stage B merge 2: the Reading screen
 templates.env.filters.update(units=textfmt.units, model_text=textfmt.model_text)
 
 
@@ -219,6 +232,58 @@ def create_app(
         request.session["rerun_finished"] = slug          # the next Result page says "Re-run finished" (owner)
         return RedirectResponse(f"/projects/{slug}/result#rerun-result", status_code=303)
 
+    @app.post("/projects/{slug}/papers/{position}/reread")
+    def project_reread(request: Request, slug: str, position: int, csrf_token: str = Form("")):
+        """Re-read a paper (Stage B merge 2, step 4): queues a reading job for the worker; the stored records are never
+        changed. Signed in only (the middleware), with the form's token."""
+        import secrets
+        from hypocurate.projects import live as lv
+        from hypocurate.projects import view as pv
+        security.check_csrf(request, csrf_token)
+        name = security.signed_in_name(request)
+        try:
+            p = pv.project(engine, slug)
+        except pv.NoSuchProject as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        visit = request.session.get("visit")
+        if not isinstance(visit, str) or len(visit) != 32:
+            visit = request.session["visit"] = secrets.token_hex(16)   # one visit: one sign-in (merge 2 plan, 5.2)
+        try:
+            job = lv.queue_reread(engine, p, position, by=name, visit=visit)
+        except lv.CannotReread as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        return RedirectResponse(f"/projects/{slug}/reading?job={job}", status_code=303)
+
+    @app.post("/projects/{slug}/readings/{job_id}/stop")
+    def project_reading_stop(request: Request, slug: str, job_id: int, csrf_token: str = Form("")):
+        """Stop this reading: a queued one ends at once; a running one sends no further request."""
+        from hypocurate.projects import live as lv
+        from hypocurate.projects import view as pv
+        security.check_csrf(request, csrf_token)
+        name = security.signed_in_name(request)
+        try:
+            p = pv.project(engine, slug)
+        except pv.NoSuchProject as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        if lv.stop(engine, p["id"], job_id, by=name) is None:
+            raise HTTPException(status_code=404, detail=f"no reading {job_id}")
+        return RedirectResponse(f"/projects/{slug}/reading?job={job_id}", status_code=303)
+
+    @app.get("/projects/{slug}/readings/{job_id}/state", response_class=HTMLResponse)
+    def project_reading_state(request: Request, slug: str, job_id: int):
+        """The live reading's state, for the page's polling script (signed in only: not an open address)."""
+        from hypocurate.projects import live as lv
+        from hypocurate.projects import view as pv
+        try:
+            p = pv.project(engine, slug)
+        except pv.NoSuchProject as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        shown = lv.screen(engine, p["id"], job_id)
+        if shown is None:
+            raise HTTPException(status_code=404, detail=f"no reading {job_id}")
+        return templates.TemplateResponse(request, "_reading_state.html", {
+            "p": p, "job": shown, "csrf_token": security.csrf_token(request), "csrf_field": security.CSRF_FIELD})
+
     @app.get("/projects/{slug}/export/records.csv")
     def project_records_csv(request: Request, slug: str):
         """A project version's records CSV (Stage B merge 1, step 8): the bytes stored when the version was loaded,
@@ -245,7 +310,7 @@ def create_app(
     @app.get("/projects/{slug}/{step}", response_class=HTMLResponse)
     def project_step(request: Request, slug: str, step: str, version: int | None = Query(None),
                      paper: int | None = Query(None), value: int | None = Query(None),
-                     duplicates: int = Query(0)):
+                     duplicates: int = Query(0), job: int | None = Query(None)):
         from hypocurate.projects import view as pv
         if step not in pv.STEP_KEYS:
             raise HTTPException(status_code=404, detail=f"no step {step}")
@@ -285,6 +350,20 @@ def create_app(
                                  "written_after": (plan.get("drafted") or {}).get("written_after"),
                                  "after_data_words": ps.after_data_words(p["plan_key"]),
                                  "record_rules": plan.get("record_rules") or {}}
+        if step in ("papers", "reading"):
+            # Stage B merge 2 (step 4): live re-reads, for signed-in visitors only (owner, 2026-11-30); a visitor who
+            # has not signed in sees the papers and readings exactly as loaded, whatever the address asks for.
+            extra["live"] = None
+            if open_kinds(request) is None:
+                from hypocurate.projects import live as lv
+                if lv.can_reread(p):
+                    recent = lv.recent(engine, p["id"])
+                    shown = lv.screen(engine, p["id"], job) if job else None
+                    if job and shown is None:
+                        raise HTTPException(status_code=404, detail=f"no reading {job}")
+                    extra["live"] = {"job": shown, "recent": recent,
+                                     "busy": {x["position"]: x["id"] for x in reversed(recent)
+                                              if x["status"] in ("queued", "running")}}
         back, forward = pv.neighbours(step)
         return page(request, "project_step.html", {
             "p": p, "step": step, "step_name": dict(pv.STEPS)[step], "steps": pv.STEPS, "back": back,

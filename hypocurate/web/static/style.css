@@ -222,3 +222,26 @@ table.records a.value { color: var(--fg); text-decoration: underline dotted; }
 .rerun-result.differs { border-color: var(--bad); background: #fbeeee; }
 .rerun-result .rerun-head { font-weight: 600; margin: 0 0 .4rem; }
 .rerun-form button[disabled] { opacity: .7; cursor: progress; }
+
+/* Stage B merge 2: the Reading screen of a live reading */
+.reading-state { border: 1px solid var(--line, #d8dde6); border-radius: 10px; padding: 1rem 1.25rem; margin: 1rem 0 1.5rem; }
+.reading-head { margin-top: 0; }
+.reading-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1.25rem; }
+@media (max-width: 800px) { .reading-grid { grid-template-columns: 1fr; } }
+.stages { list-style: none; padding: 0; margin: 0; }
+.stage { display: grid; grid-template-columns: 2.2rem 1fr auto; gap: .75rem; align-items: start; padding: .7rem .5rem;
+         border-top: 1px solid var(--line, #e3e7ee); }
+.stage-n { width: 1.9rem; height: 1.9rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+           background: #eef1f5; font-weight: 600; }
+.stage.done .stage-n { background: #e3f4e8; color: #17603a; }
+.stage.working { background: #f1f5fd; }
+.stage.working .stage-n { background: #1f5fbf; color: #fff; }
+.stage.ended .stage-n { background: #f6e7e7; color: #8a2a2a; }
+.stage-state { font-weight: 600; white-space: nowrap; }
+.stage.done .stage-state { color: #17603a; }
+.stage.working .stage-state { color: #1f5fbf; }
+.stage progress, .reading-side progress { width: 100%; }
+.reading-side section { border: 1px solid var(--line, #e3e7ee); border-radius: 8px; padding: .75rem 1rem; margin-bottom: .75rem; }
+.spent strong { font-size: 1.6rem; }
+.practice { font-weight: 600; }
+.reread-form, .stop-form { margin: 0; }

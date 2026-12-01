@@ -159,3 +159,8 @@ is written for what the frozen code sends.
 1 are the title, the authors and usually the start of the abstract. An abstract can state the paper's own finding;
 it never states this project's claim, its direction or the plan, which is what rule 2 keeps from the reader. The
 planted-value tests of step 7 check that none of those reaches any request.
+
+## 6. The owner's answer (2026-12-01)
+
+Option a: rule 2 is reworded to say what the frozen code sends, as proposed in section 5. The CLAUDE.md edit goes in
+this merge's packet for the owner's approval.

@@ -29,6 +29,7 @@ from hypocurate.access import guarded
 from hypocurate.config import load_settings
 from hypocurate.db.engine import make_engine
 from hypocurate.pipeline import queue, recovery
+from hypocurate.reading import jobs as reading_jobs
 
 log = logging.getLogger("hypocurate.worker")
 CHILD_TARGET = "hypocurate.pipeline.orchestrator:work_guarded"
@@ -180,15 +181,28 @@ def run(once: bool = False, engine: Engine | None = None, max_cycles: int | None
     cycles = 0
     while not stop.is_set() and (max_cycles is None or cycles < max_cycles):
         cycles += 1
+        job = None
         try:
             recovery.finish_narrower_questions(engine)
-            claim = queue.claim_next(engine, name)
+            # Stage B merge 2 (step 3): readings share the worker. A run being taken up again or a confirmed waiting
+            # run comes first; otherwise the item queued first, a run or a reading (reading_jobs.reading_first).
+            reading_jobs.reclaim_stale(engine)
+            job = reading_jobs.claim_next(engine, name) if reading_jobs.reading_first(engine) else None
+            claim = None if job is not None else queue.claim_next(engine, name)
+            if claim is None and job is None:
+                job = reading_jobs.claim_next(engine, name)
         except Exception as error:  # noqa: BLE001 (the database is away: say so, try again later)
             log.error("worker idle: database NOT reachable (%s)", type(error).__name__)
             claim = None
         else:
-            if claim is None:
+            if claim is None and job is None:
                 log.info("worker idle: nothing to claim; database reachable")
+        if job is not None:
+            how = reading_jobs.work(engine, job, stop=stop)     # in its own process, outside the file guard
+            log.info(json.dumps({"reading_finished": job, "how": how}))
+            if once:
+                break
+            continue
         if claim is None:
             if once:
                 break

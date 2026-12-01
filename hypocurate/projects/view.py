@@ -89,7 +89,7 @@ def project(engine: Engine, slug: str, version: int | None = None, open_kinds: f
             "(SELECT count(*) FROM reader_value v JOIN reader_record rr ON rr.id = v.record_id "
             " WHERE rr.reading_id = r.id) AS values_found, "
             "(SELECT count(*) FROM reader_record rr WHERE rr.reading_id = r.id) AS records "
-            "FROM project_paper pp LEFT JOIN reading r ON r.project_paper_id = pp.id "
+            "FROM project_paper pp LEFT JOIN reading r ON r.project_paper_id = pp.id AND r.kind = 'imported' "
             "WHERE pp.project_id = :p ORDER BY pp.position"), dict(p=p["id"])).mappings().all()]
     p["run"] = None
     if p["run_id"] is not None:

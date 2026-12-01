@@ -45,18 +45,29 @@
 
 {% elif step in ("papers", "reading") %}
   {% if r %}<p class="caution">They cannot be re-read here: grain size has no reader version 2 profile.</p>{% endif %}
+  {% if live and live.job %}{% with job = live.job %}{% include "_reading_state.html" %}{% endwith %}{% endif %}
+  {% if live and step == "reading" and live.recent %}<section><h2>Live readings</h2>
+  <table class="list readings-live"><thead><tr><th>Paper</th><th>Asked for</th><th>Status</th><th>Spent</th><th></th></tr></thead><tbody>
+  {% for x in live.recent %}<tr><td>{{ x.paper }}</td><td>{{ x.requested_by }}, {{ x.requested_at.strftime('%H:%M UTC, %-d %b') }}</td>
+    <td>{{ {"queued": "Waiting", "running": "Reading now", "finished": "Finished", "stopped": "Stopped", "failed": "Ended"}[x.status] }}</td>
+    <td>${{ "%.2f"|format(x.spent) }}</td><td><a href="/projects/{{ p.slug }}/reading?job={{ x.id }}">Watch</a></td></tr>{% endfor %}
+  </tbody></table><p class="muted small">Visible to signed-in visitors only. A re-read never changes the stored records below.</p></section>{% endif %}
   <section><h2>{{ "Papers in this project" if step == "papers" else "Readings" }}</h2>
   <table class="list papers"><thead><tr><th>Paper</th>{% if not r %}<th>Material</th>{% endif %}<th>Pages</th>
-    {% if step == "papers" %}<th>Values found</th><th>Status</th>{% else %}<th>Read</th><th>Cost</th>{% endif %}</tr></thead><tbody>
+    {% if step == "papers" %}<th>Values found</th><th>Status</th>{% if live %}<th></th>{% endif %}{% else %}<th>Read</th><th>Cost</th>{% endif %}</tr></thead><tbody>
   {% for x in p.papers %}<tr><td>{% if not r %}<strong>{{ x.label }}</strong><br>{% endif %}{% if x.title %}<span class="paper-title">{{ x.title }}</span>
       <br><span class="muted small">{% if x.first_author %}First author {{ x.first_author }}{% endif %}{% if x.journal %}; {{ x.journal }}{% endif %}{% if x.year %}, {{ x.year }}{% endif %}{% if x.doi %}.
       <a href="https://doi.org/{{ x.doi }}" rel="noopener noreferrer">doi:{{ x.doi }}</a>{% endif %}</span>{% else %}{{ x.label }}{% endif %}</td>
     {% if not r %}<td>{{ x.material or "—" }}</td>{% endif %}<td>{{ x.pages or "—" }}</td>
     {% if step == "papers" %}<td>{{ "{:,}".format(x.values_found) if x.read_at else "—" }}</td><td>{{ "Read" if x.read_at else ("Read by the pilot" if r else "Not read") }}</td>
+    {% if live %}<td>{% if live.busy.get(x.position) %}<a href="/projects/{{ p.slug }}/reading?job={{ live.busy[x.position] }}">Re-reading now: watch</a>
+      {% else %}<form method="post" action="/projects/{{ p.slug }}/papers/{{ x.position }}/reread" class="reread-form"><input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+      <button type="submit" class="secondary">Re-read</button></form>{% endif %}</td>{% endif %}
     {% else %}<td>{{ x.read_at.strftime('%-d %b %Y') if x.read_at else ("October 2026, by the pilot" if r else "—") }}</td><td>{{ "$%.2f"|format(x.cost_usd) if x.cost_usd is not none else "—" }}</td>{% endif %}</tr>{% endfor %}
   </tbody></table>
   <p class="muted small">Titles, authors, years and journals are from Crossref, found by each paper's DOI.
-    {% if step == "papers" %}Re-reading a paper and adding papers come in a later version of the site; here the papers are shown as they were read.{% endif %}</p></section>
+    {% if step == "papers" %}{% if live %}A re-read sends one paper through the agent again, with reader version 2 as frozen, and shows the new values beside the stored ones. It never changes the stored records.
+    {% elif not r and not signed_in %}<a href="/login">Sign in</a> to re-read a paper.{% else %}Here the papers are shown as they were read.{% endif %}{% endif %}</p></section>
 
 {% elif step == "records" %}
   {% if rec.grain is defined %}
