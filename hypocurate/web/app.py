@@ -118,6 +118,8 @@ def record_caps(app: FastAPI) -> bool:
     try:
         reading_caps.record_seen(app.state.engine, "web")
         return True
+    except reading_caps.CapSettingError:       # review point 9: a bad setting is never swallowed
+        raise
     except Exception as error:  # noqa: BLE001
         logging.getLogger("hypocurate.web").warning("cap values not recorded: %s", type(error).__name__)
         return False

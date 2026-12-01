@@ -67,6 +67,22 @@ class CapRefused(Exception):
         super().__init__(f"model call refused: {CODES[code]}")
 
 
+class ProviderError(Exception):
+    """A request the provider did not answer (owner, 2026-12-01, the second model's review, point 8). It replaces the
+    SDK's own exception, whose text may echo the request, so nothing but these words can be stored or shown: for an
+    error status, the HTTP status, the error type and the scrubbed message the call's row keeps; otherwise the kind of
+    failure only."""
+
+    def __init__(self, detail: dict | None = None, kind: str | None = None):
+        self.detail, self.kind = detail, kind
+        if detail is not None:
+            words = (f"The provider answered HTTP {detail['http_status']} ({detail['error_type']}): "
+                     f"{detail['message']}")
+        else:
+            words = f"The request to the provider failed ({kind}); its outcome is unknown."
+        super().__init__(words)
+
+
 class ProviderFailing(Exception):
     """The provider refused requests in a row: the reading ends failed, with the reason (`ends_reading`)."""
     ends_reading = True
@@ -80,6 +96,38 @@ class StopAsked(Exception):
 def total_spent(conn) -> Decimal:
     return conn.execute(text("SELECT coalesce(sum(coalesce(cost, max_cost)), 0) FROM model_call "
                              "WHERE reading_job_id IS NOT NULL")).scalar_one()
+
+
+CACHE_WRITE_FACTORS = {None: Decimal("1.25"), "5m": Decimal("1.25"), "1h": Decimal("2")}   # of the base input rate
+
+
+def _cache_marks(node):
+    if isinstance(node, dict):
+        if isinstance(node.get("cache_control"), dict):
+            yield node["cache_control"]
+        for v in node.values():
+            yield from _cache_marks(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _cache_marks(v)
+
+
+def cache_write_factor(system, messages, tools) -> Decimal:
+    """Review point 2 (owner, 2026-12-01): the highest input rate a request can be billed, as a multiple of the base
+    rate. 1 with no cache mark; a cache write otherwise: 1.25 for the 5-minute kind (the frozen formula pass asks for
+    it: {"type": "ephemeral"}, no ttl), 2 for the 1-hour kind. An unknown lifetime is reserved at the highest."""
+    factors = [CACHE_WRITE_FACTORS.get(m.get("ttl"), max(CACHE_WRITE_FACTORS.values()))
+               for m in _cache_marks([system, messages, tools])]
+    return max(factors, default=Decimal(1))
+
+
+def cache_write_margin(model: str, counted: int, factor: Decimal) -> Decimal:
+    """What a cache write can add to Stage A's reservation, which prices all input at the base rate."""
+    from hypocurate.pipeline.agents import prices
+    if factor <= 1:
+        return Decimal(0)
+    return (Decimal(counted + prices.FRAMING_ALLOWANCE_TOKENS) * prices.price(model).input * (factor - 1)
+            / prices.PER_MILLION)
 
 
 def _plain(block) -> dict:
@@ -169,6 +217,28 @@ class RecordedClient:
                      e=cols.get("code"), d=json.dumps(detail) if detail else None, id=call_id))
         run_transaction(self.engine, body)
 
+    def _failed(self, error: Exception, role: str, *, call_id: int | None, opened: bool):
+        """A request (or its token count, `call_id` None) that the provider did not answer: finish its row, keep the
+        count of error statuses in a row, and raise ProviderError or ProviderFailing, never the SDK's exception.
+        - An error status before the stream opened (or from the count): not billed. Its row, if any, counts at zero;
+          it adds one to the count in a row; at PROVIDER_ERRORS_TO_END the reading ends (ProviderFailing).
+        - Anything else (after the stream opened, or no status: a dropped connection): its row counts at its largest
+          possible cost; the count in a row is left as it was (owner, 2026-12-01: neither adds nor resets)."""
+        detail = None if opened else error_detail(error)
+        if detail is not None:
+            if call_id is not None:
+                self._finish(call_id, "failed", i=0, o=0, c=0, cost=Decimal(0), code=NOT_BILLED, detail=detail)
+                self._event("request_finished", {"role": role, "status": "failed", "cost": "0"})
+            self.errors_in_a_row += 1
+            if self.errors_in_a_row >= PROVIDER_ERRORS_TO_END:
+                raise ProviderFailing(f"the provider refused {self.errors_in_a_row} requests in a row "
+                                      f"(HTTP {detail['http_status']}, {detail['error_type']})") from None
+            raise ProviderError(detail=detail) from None
+        if call_id is not None:
+            self._finish(call_id, "failed", code=_finish_code(error, opened))
+            self._event("request_finished", {"role": role, "status": "failed"})
+        raise ProviderError(kind=type(error).__name__) from None
+
     def send(self, *, model: str, system: str, messages: list, max_tokens: int, purpose: str, paper: str,
              profile: str, tools: list | None = None, output_config: dict | None = None,
              thinking: dict | None = None, note: str = "") -> Reply:
@@ -176,10 +246,14 @@ class RecordedClient:
         count_args: dict[str, Any] = {"model": model, "system": system, "messages": messages}
         if tools:
             count_args["tools"] = tools
-        counted = self.sdk.messages.count_tokens(**count_args).input_tokens
+        try:                                   # review point 8: the count is the provider's answer too
+            counted = self.sdk.messages.count_tokens(**count_args).input_tokens
+        except Exception as error:  # nothing reserved, nothing recorded as spent
+            self._failed(error, role, call_id=None, opened=False)
         if output_config and "format" in output_config:  # the output schema is input too (as the frozen client)
             counted += len(json.dumps(output_config["format"]).encode("utf-8"))
-        max_cost = L.reservation_cost(model, counted, max_tokens)
+        max_cost = L.reservation_cost(model, counted, max_tokens) + cache_write_margin(
+            model, counted, cache_write_factor(system, messages, tools))
         call_id = self._reserve(role, model, max_cost)
         self._event("request_reserved", {"role": role, "max_cost": str(max_cost)})
         args: dict[str, Any] = {"model": model, "system": system, "messages": messages, "max_tokens": max_tokens}
@@ -195,19 +269,8 @@ class RecordedClient:
             with self.sdk.messages.stream(**args) as stream:
                 opened = True
                 message = stream.get_final_message()
-        except Exception as error:  # finish the call as failed, then re-raise
-            detail = None if opened else error_detail(error)
-            if detail is not None:            # an error status before any of the answer: not billed, counted at zero
-                self._finish(call_id, "failed", i=0, o=0, c=0, cost=Decimal(0), code=NOT_BILLED, detail=detail)
-                self._event("request_finished", {"role": role, "status": "failed", "cost": "0"})
-                self.errors_in_a_row += 1
-                if self.errors_in_a_row >= PROVIDER_ERRORS_TO_END:
-                    raise ProviderFailing(f"the provider refused {self.errors_in_a_row} requests in a row "
-                                          f"(HTTP {detail['http_status']}, {detail['error_type']})") from None
-            else:                             # it may have been billed: counted at its largest possible cost
-                self._finish(call_id, "failed", code=_finish_code(error, opened))
-                self._event("request_finished", {"role": role, "status": "failed"})
-            raise
+        except Exception as error:  # finish the call as failed, then raise the site's own error
+            self._failed(error, role, call_id=call_id, opened=opened)
         seconds = time.monotonic() - started
         self.errors_in_a_row = 0
         usage = _plain(message.usage)

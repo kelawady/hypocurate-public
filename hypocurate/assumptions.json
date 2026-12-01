@@ -16455,7 +16455,7 @@
     "key": "call_error_detail",
     "name": "A failed provider call keeps its HTTP status, error type and at most 200 characters of its message",
     "state": "in_force",
-    "statement": "When a provider request fails, its model_call row may carry exactly three things: the HTTP status, the provider's error type, and at most 200 characters of the provider's message, as text. Nothing else is stored there, and only on a failed call. A planted prompt string must never appear in it (tested when the site's client fills it). The message is kept with any quoted text removed, so nothing the request carried is stored.",
+    "statement": "When a provider request fails, its model_call row may carry exactly three things: the HTTP status, the provider's error type, and at most 200 characters of the provider's message, as text. Nothing else is stored there, and only on a failed call. A planted prompt string must never appear in it (tested when the site's client fills it). The message is kept with any quoted text removed, so nothing the request carried is stored. The database also requires the status to be a number and the error type text. A reading that ends on a provider's failure stores, as the job's error, only these three scrubbed fields (or the kind of failure); never the SDK's own text. A finish may not move a call to another reading job.",
     "value": {
       "text": "200",
       "unit": "characters"
@@ -16469,7 +16469,7 @@
     ],
     "decided": {
       "by": "owner (Khalid El-Awady)",
-      "date": "2026-11-30"
+      "date": "2026-12-01"
     },
     "expert_review": {
       "status": "not_reviewed",
@@ -16494,13 +16494,24 @@
       ],
       "note": "The column and its check (migration 0012) and the recorded client (step 6), which fills it for an error status from the provider, with quoted text removed from the message."
     },
-    "history": [],
+    "history": [
+      {
+        "value": "When a provider request fails, its model_call row may carry exactly three things: the HTTP status, the provider's error type, and at most 200 characters of the provider's message, as text. Nothing else is stored there, and only on a failed call. A planted prompt string must never appear in it (tested when the site's client fills it). The message is kept with any quoted text removed, so nothing the request carried is stored.",
+        "from": "2026-11-30",
+        "to": "2026-12-01",
+        "note": "Before the second model's review of safeguard 1, round 1."
+      }
+    ],
     "notes": [],
     "tests": [
       "tests/test_migrations_step0012.py::test_a_failed_call_may_carry_its_status_type_and_message",
       "tests/test_migrations_step0012.py::test_an_error_detail_is_three_keys_on_a_failed_call_only",
       "tests/test_reading_spending.py::test_an_error_status_keeps_its_status_type_and_message_without_anything_the_request_carried",
-      "tests/test_reading_spending.py::test_a_message_is_kept_to_200_characters"
+      "tests/test_reading_spending.py::test_a_message_is_kept_to_200_characters",
+      "tests/test_reading_spending.py::test_a_provider_s_message_reaches_no_stored_text_nor_any_event_through_do_job",
+      "tests/test_reading_spending.py::test_an_sdk_error_without_a_status_keeps_only_its_kind",
+      "tests/test_migrations_step0012.py::test_an_error_detail_s_status_is_a_number_and_its_type_is_text",
+      "tests/test_migrations_step0012.py::test_a_finish_never_moves_a_call_to_another_reading_job"
     ]
   },
   {
@@ -16564,7 +16575,7 @@
     "key": "reading_jobs",
     "name": "Readings share the worker, run in a process of their own outside the file guard, and are never resumed",
     "state": "in_force",
-    "statement": "A live reading is a reading job claimed by the worker. A run being taken up again, or a confirmed waiting run, comes first; otherwise the worker takes whichever was queued first, a run or a reading, one at a time. Each reading runs in a process of its own that takes only the job's id and can run nothing else; it dies with the worker. It runs outside the file guard, because the frozen reader reads the paper's PDF, writes figure crops and starts the helper Python, all of which the guard refuses; analysis runs are still started under the guard exactly as before. The job's heartbeat is written every 15 seconds; a running job whose heartbeat is older than 120 seconds ends failed (the worker restarted), and its open model calls become interrupted, counted at their largest possible cost. A reading is never resumed. A reading longer than 45 minutes is stopped and fails. A stop asked by a visitor is checked before each request. A practice client (fixed answers, no model) exists for previews and is never allowed in production.",
+    "statement": "A live reading is a reading job claimed by the worker. A run being taken up again, or a confirmed waiting run, comes first; otherwise the worker takes whichever was queued first, a run or a reading, one at a time. Each reading runs in a process of its own that takes only the job's id and can run nothing else; it dies with the worker. It runs outside the file guard, because the frozen reader reads the paper's PDF, writes figure crops and starts the helper Python, all of which the guard refuses; analysis runs are still started under the guard exactly as before. The job's heartbeat is written every 15 seconds; a running job whose heartbeat is older than 120 seconds ends failed (the worker restarted), and its open model calls become interrupted, counted at their largest possible cost. A reading is never resumed. A reading longer than 45 minutes is stopped and fails. A stop asked by a visitor is checked before each request. A practice client (fixed answers, no model) exists for previews and is never allowed in production. A stale job's heartbeat is checked again under its row lock before its calls are interrupted and it is ended, so a heartbeat written meanwhile keeps it running.",
     "value": {
       "text": "heartbeat 15 s; stale after 120 s; 45-minute limit; never resumed",
       "unit": null
@@ -16610,7 +16621,14 @@
       ],
       "note": null
     },
-    "history": [],
+    "history": [
+      {
+        "value": "A live reading is a reading job claimed by the worker. A run being taken up again, or a confirmed waiting run, comes first; otherwise the worker takes whichever was queued first, a run or a reading, one at a time. Each reading runs in a process of its own that takes only the job's id and can run nothing else; it dies with the worker. It runs outside the file guard, because the frozen reader reads the paper's PDF, writes figure crops and starts the helper Python, all of which the guard refuses; analysis runs are still started under the guard exactly as before. The job's heartbeat is written every 15 seconds; a running job whose heartbeat is older than 120 seconds ends failed (the worker restarted), and its open model calls become interrupted, counted at their largest possible cost. A reading is never resumed. A reading longer than 45 minutes is stopped and fails. A stop asked by a visitor is checked before each request. A practice client (fixed answers, no model) exists for previews and is never allowed in production.",
+        "from": "2026-12-01",
+        "to": "2026-12-01",
+        "note": "Before the second model's review of safeguard 1, round 1."
+      }
+    ],
     "notes": [],
     "tests": [
       "tests/test_reading_jobs.py::test_a_reading_goes_first_only_when_it_was_queued_before_the_oldest_queued_run",
@@ -16620,7 +16638,8 @@
       "tests/test_reading_jobs.py::test_the_reading_process_takes_only_a_job_id",
       "tests/test_reading_jobs.py::test_analysis_runs_are_still_started_under_the_file_guard_exactly_as_before",
       "tests/test_reading_jobs.py::test_a_stop_asked_during_the_reading_sends_no_further_request",
-      "tests/test_reading_jobs.py::test_the_practice_client_is_never_allowed_in_production"
+      "tests/test_reading_jobs.py::test_the_practice_client_is_never_allowed_in_production",
+      "tests/test_reading_spending.py::test_a_stale_job_whose_heartbeat_is_refreshed_before_it_is_ended_keeps_running"
     ]
   },
   {
@@ -16771,14 +16790,16 @@
       "tests/test_reading_spending.py::test_each_service_records_a_cap_value_once_and_again_when_it_changes",
       "tests/test_reading_spending.py::test_an_unusable_cap_setting_stops_the_web_service_starting",
       "tests/test_reading_spending.py::test_a_visit_s_re_reads_are_capped_when_they_are_queued_and_a_restart_does_not_count",
-      "tests/test_reading_spending.py::test_no_reading_is_queued_once_the_total_is_reached"
+      "tests/test_reading_spending.py::test_no_reading_is_queued_once_the_total_is_reached",
+      "tests/test_reading_spending.py::test_the_real_web_entry_point_refuses_to_start_on_a_bad_cap_setting",
+      "tests/test_reading_spending.py::test_the_web_record_of_cap_values_does_not_swallow_a_bad_setting"
     ]
   },
   {
     "key": "reading_spending_path",
     "name": "Each request of a live reading is reserved against the caps before it is sent",
     "state": "in_force",
-    "statement": "Before each request of a live reading, in one transaction (the job's row lock, then the site's month lock, then the totals), code reserves the request's largest possible cost (its counted input tokens and its output limit, priced as Stage A reserved them) and refuses it if it would pass the job's per-paper limit, the total for all live readings, or the site's monthly cap; a refusal sends nothing, is written to the audit log in the same transaction, and ends the reading stopped, keeping the finished stages and the calls already made. Otherwise the call is recorded in model_call as started, with its role (reader or figure_reader) and its job, then sent outside any transaction, then finished once: with its usage and cost (priced as Stage A priced it); failed with an error status before any of the answer arrived, counted at zero (the provider did not bill it; zero tokens and cost, the code refused_not_billed, as Stage A's ledger settled such a request); or failed after the answer began or with an unknown outcome, counted at its largest possible cost (a worker restart leaves it interrupted, counted the same way). Two error statuses in a row end the reading failed, with the provider's status and error type as the reason. The analysis runs still count every failed call at its largest possible cost (register request_failure_policy); the month therefore counts a refused request of a run at its largest cost and one of a reading at zero, which only overstates the month. Aligning the runs is Stage B list item 30. The site's client sends exactly the request the frozen client would. A refusal inside the frozen figure pass, which swallows errors inside a figure, is raised again by the site's runner after the figure. A reading's cost is summed from its model_call rows each time it is shown; it is never stored a second time.",
+    "statement": "Before each request of a live reading, in one transaction (the job's row lock, then the site's month lock, then the totals), code reserves the request's largest possible cost (its counted input tokens and its output limit, priced as Stage A reserved them) and refuses it if it would pass the job's per-paper limit, the total for all live readings, or the site's monthly cap; a refusal sends nothing, is written to the audit log in the same transaction, and ends the reading stopped, keeping the finished stages and the calls already made. Otherwise the call is recorded in model_call as started, with its role (reader or figure_reader) and its job, then sent outside any transaction, then finished once: with its usage and cost (priced as Stage A priced it); failed with an error status before any of the answer arrived, counted at zero (the provider did not bill it; zero tokens and cost, the code refused_not_billed, as Stage A's ledger settled such a request); or failed after the answer began or with an unknown outcome, counted at its largest possible cost (a worker restart leaves it interrupted, counted the same way). Two error statuses in a row end the reading failed, with the provider's status and error type as the reason. The analysis runs still count every failed call at its largest possible cost (register request_failure_policy); the month therefore counts a refused request of a run at its largest cost and one of a reading at zero, which only overstates the month. Aligning the runs is Stage B list item 30. The site's client sends exactly the request the frozen client would. A refusal inside the frozen figure pass, which swallows errors inside a figure, is raised again by the site's runner after the figure. A reading's cost is summed from its model_call rows each time it is shown; it is never stored a second time. Round 1 of the second model's review (owner, 2026-12-01): the reservation prices a request that asks for caching at the cache-write rate (1.25 times the base input rate for the 5-minute cache the frozen formula pass asks for; 2 times for the 1-hour kind), so it is an upper bound for every request the frozen reader sends (Stage A's ledger: no request of 2,407 cost more than its reservation; the provider never billed more input than it counted). A status error from the token count counts toward the two-in-a-row rule, with no call row and nothing counted as spent; a failure with no status neither adds to nor resets that count. A provider's failure reaches the reading as the site's own error, whose words come only from the call's scrubbed status, error type and message (or the kind of failure), never the SDK's text; any other error is stored with quoted text and numbers replaced. A refusal frozen code swallows anywhere in the reading is raised again before anything is stored.",
     "value": {
       "text": "reserved before each request",
       "unit": null
@@ -16824,6 +16845,12 @@
         {
           "ref": "python:hypocurate.reading.client:NOT_BILLED",
           "equals": "refused_not_billed"
+        },
+        {
+          "ref": "python:hypocurate.reading.client:cache_write_factor"
+        },
+        {
+          "ref": "python:hypocurate.reading.client:ProviderError"
         }
       ],
       "note": null
@@ -16834,6 +16861,12 @@
         "from": "2026-11-30",
         "to": "2026-12-01",
         "note": "Before the owner's failed-request rule: every failed call counted at its largest possible cost."
+      },
+      {
+        "value": "Before each request of a live reading, in one transaction (the job's row lock, then the site's month lock, then the totals), code reserves the request's largest possible cost (its counted input tokens and its output limit, priced as Stage A reserved them) and refuses it if it would pass the job's per-paper limit, the total for all live readings, or the site's monthly cap; a refusal sends nothing, is written to the audit log in the same transaction, and ends the reading stopped, keeping the finished stages and the calls already made. Otherwise the call is recorded in model_call as started, with its role (reader or figure_reader) and its job, then sent outside any transaction, then finished once: with its usage and cost (priced as Stage A priced it); failed with an error status before any of the answer arrived, counted at zero (the provider did not bill it; zero tokens and cost, the code refused_not_billed, as Stage A's ledger settled such a request); or failed after the answer began or with an unknown outcome, counted at its largest possible cost (a worker restart leaves it interrupted, counted the same way). Two error statuses in a row end the reading failed, with the provider's status and error type as the reason. The analysis runs still count every failed call at its largest possible cost (register request_failure_policy); the month therefore counts a refused request of a run at its largest cost and one of a reading at zero, which only overstates the month. Aligning the runs is Stage B list item 30. The site's client sends exactly the request the frozen client would. A refusal inside the frozen figure pass, which swallows errors inside a figure, is raised again by the site's runner after the figure. A reading's cost is summed from its model_call rows each time it is shown; it is never stored a second time.",
+        "from": "2026-12-01",
+        "to": "2026-12-01",
+        "note": "Before the second model's review of safeguard 1, round 1."
       }
     ],
     "notes": [],
@@ -16847,7 +16880,14 @@
       "tests/test_reading_spending.py::test_a_request_refused_before_any_answer_leaves_the_per_paper_total_and_month_figures_unchanged",
       "tests/test_reading_spending.py::test_a_request_that_may_have_been_billed_still_counts_at_its_largest_possible_cost",
       "tests/test_reading_spending.py::test_two_error_statuses_in_a_row_end_the_reading_and_a_success_resets_the_count",
-      "tests/test_reading_spending.py::test_a_reading_whose_provider_keeps_refusing_ends_failed_with_the_reason_and_sends_nothing_more"
+      "tests/test_reading_spending.py::test_a_reading_whose_provider_keeps_refusing_ends_failed_with_the_reason_and_sends_nothing_more",
+      "tests/test_reading_spending.py::test_a_request_that_asks_for_caching_reserves_its_input_at_the_cache_write_rate",
+      "tests/test_reading_spending.py::test_the_reservation_covers_a_full_output_with_every_input_token_written_to_the_cache",
+      "tests/test_reading_spending.py::test_a_refused_token_count_ends_the_text_stage_failed_with_no_spending_row",
+      "tests/test_reading_spending.py::test_refused_token_counts_in_the_figure_stage_end_the_reading_after_the_second",
+      "tests/test_reading_spending.py::test_a_connection_failure_neither_adds_to_nor_resets_the_count_in_a_row",
+      "tests/test_reading_spending.py::test_a_cap_refusal_swallowed_by_the_locator_still_stops_the_reading",
+      "tests/test_reading_spending.py::test_the_parity_covers_tools_thinking_and_no_output_schema"
     ]
   }
 ]

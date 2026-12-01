@@ -36,6 +36,15 @@ READER_NAME = "reader version 2"
 SITE_FIGURE_BOXES = "site_figure_boxes"   # a live reading's figure positions, added by the site (not by the reader)
 
 
+def scrubbed(error: Exception) -> str:
+    """Any other error, as stored on the job: its kind and its text with anything quoted and every number replaced,
+    so no value read from the paper or a model's answer is kept (review point 8, the same rule as a figure's reason)."""
+    import re
+    words = re.sub(r"'[^']*'|\"[^\"]*\"", "'…'", str(error))
+    words = re.sub(r"[-+]?\d[\d.,eE+-]*", "#", words)
+    return f"{type(error).__name__}: {words}"[:2000]
+
+
 class ReadingStopped(Exception):
     """A stop was asked for this reading; no further request is sent."""
 
@@ -172,7 +181,10 @@ def do_job(engine: Engine, job_id: int, client_factory=client_for) -> str:
             with engine.begin() as conn:
                 jobs.event(conn, job_id, kind, stage, detail)
 
-        out = SR.read_paper(pdf, paper_id, Stopping(client, engine, job_id), work / "reading", on_event=on_event)
+        stopping = Stopping(client, engine, job_id)
+        out = SR.read_paper(pdf, paper_id, stopping, work / "reading", on_event=on_event)
+        if stopping.refusal is not None:   # review point 5: a refusal frozen code swallowed outside the figure loop
+            raise stopping.refusal
         store(engine, job, out["records"], out["outcome"], fingerprint, P.fingerprint(P.load(FZ.PROFILE)),
               figure_boxes=out.get("figure_boxes"))
         return "finished"
@@ -180,8 +192,8 @@ def do_job(engine: Engine, job_id: int, client_factory=client_for) -> str:
         jobs.end(engine, job_id, "stopped", "visitor")
         return "stopped"
     except Exception as e:  # noqa: BLE001
-        from hypocurate.reading.client import CapRefused, ProviderFailing, StopAsked
-        if isinstance(e, ProviderFailing):                     # failed, with the provider's status and error type
+        from hypocurate.reading.client import CapRefused, ProviderError, ProviderFailing, StopAsked
+        if isinstance(e, (ProviderFailing, ProviderError)):   # the site's own words, built from scrubbed fields
             jobs.end(engine, job_id, "failed", "error", str(e))
             return "failed"
         if isinstance(e, CapRefused):
@@ -190,7 +202,7 @@ def do_job(engine: Engine, job_id: int, client_factory=client_for) -> str:
         if isinstance(e, StopAsked):
             jobs.end(engine, job_id, "stopped", "visitor")
             return "stopped"
-        jobs.end(engine, job_id, "failed", "error", f"{type(e).__name__}: {e}"[:2000])
+        jobs.end(engine, job_id, "failed", "error", scrubbed(e))
         return "failed"
     finally:
         shutil.rmtree(work, ignore_errors=True)

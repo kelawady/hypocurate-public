@@ -181,7 +181,7 @@ def test_an_error_status_keeps_its_status_type_and_message_without_anything_the_
     j, _ = running_job(w, 3)
     error = _status_error(529, "overloaded_error", f"Overloaded while reading '{PLANTED} and more of the prompt'")
     sdk = RC.FakeSDK(("open", error))
-    with pytest.raises(type(error)):
+    with pytest.raises(RCL.ProviderError):          # the site's own error, never the SDK's (review point 8)
         client(w, j, sdk).send(**request())
     (status, role, max_cost, cost, code, detail), = calls(w, j)
     assert (status, cost, code) == ("failed", 0, "refused_not_billed")         # owner, 2026-12-01: not billed
@@ -200,7 +200,7 @@ def test_a_message_is_kept_to_200_characters(w):
 def test_an_error_after_the_answer_began_is_counted_in_full_with_no_detail(w):
     j, _ = running_job(w, 3)
     sdk = RC.FakeSDK(("read", ConnectionError("dropped")))
-    with pytest.raises(ConnectionError):
+    with pytest.raises(RCL.ProviderError, match="ConnectionError"):
         client(w, j, sdk).send(**request())
     assert calls(w, j)[0][3:] == (None, "cost_unknown", None)
 
@@ -379,3 +379,252 @@ def test_a_reading_whose_provider_keeps_refusing_ends_failed_with_the_reason_and
     assert len(sdk.sent) == 5                       # 2 text readings, 1 formula turn, 2 refused figures; no more
     assert w.val("SELECT count(*) FROM model_call WHERE reading_job_id = :j AND error = 'refused_not_billed'",
                  j=j) == 2
+
+
+# --- the second model's review of safeguard 1, round 1 (owner, 2026-12-01) -------------------------------------------
+
+class CountRefusing(RC.FakeSDK):
+    """The token count answers with the given outcomes in turn (an exception, or a number); then 20,000."""
+
+    def __init__(self, counts, *outcomes):
+        super().__init__(*outcomes)
+        counts = list(counts)
+        real = self.messages.count_tokens
+
+        def count_tokens(**kw):
+            if counts:
+                c = counts.pop(0)
+                if isinstance(c, Exception):
+                    raise c
+            return real(**kw)
+        self.messages.count_tokens = count_tokens
+
+
+def _job_text(w, j):
+    return w.val("SELECT error FROM reading_job WHERE id = :j", j=j) or ""
+
+
+def _events_text(w, j):
+    return json.dumps(w.rows("SELECT kind, detail FROM reading_event WHERE job_id = :j", j=j), default=str)
+
+
+def test_a_provider_s_message_reaches_no_stored_text_nor_any_event_through_do_job(w, fixed):
+    """A (point 8): the job's error is built from the call's three scrubbed fields, never from the SDK's text."""
+    j, _ = running_job(w, 3)
+    sdk = RC.FakeSDK(("open", _status_error(400, "invalid_request_error",
+                                            f"bad request near '{PLANTED}' and \"{PLANTED}\"")))
+    factory = lambda job, engine: (RCL.RecordedClient(engine, job.id, sdk_client=sdk), False)  # noqa: E731
+    assert CH.do_job(w.e, j, client_factory=factory) == "failed"
+    stored = json.dumps(w.rows("SELECT error, error_detail FROM model_call"), default=str) + _job_text(w, j) \
+        + _events_text(w, j)
+    assert PLANTED not in stored
+    assert _job_text(w, j) == "The provider answered HTTP 400 (invalid_request_error): bad request near '…' and '…'"
+
+
+def test_an_sdk_error_without_a_status_keeps_only_its_kind(w, fixed):
+    j, _ = running_job(w, 3)
+    sdk = RC.FakeSDK(("open", ConnectionError(f"lost while sending {PLANTED}")))
+    factory = lambda job, engine: (RCL.RecordedClient(engine, job.id, sdk_client=sdk), False)  # noqa: E731
+    assert CH.do_job(w.e, j, client_factory=factory) == "failed"
+    assert PLANTED not in _job_text(w, j) + _events_text(w, j)
+    assert _job_text(w, j) == "The request to the provider failed (ConnectionError); its outcome is unknown."
+
+
+def test_an_error_that_is_not_the_provider_s_is_stored_with_quoted_text_and_numbers_replaced(w, fixed, monkeypatch):
+    from hypocurate.reader.v2 import read as RD2
+    j, _ = running_job(w, 3)
+
+    def broken(*a, **k):
+        raise ValueError(f"could not read '{PLANTED}' at 1.52 GPa")
+    monkeypatch.setattr(RD2, "read", broken)
+    assert CH.do_job(w.e, j, client_factory=lambda job, engine: (TR.Stand(), False)) == "failed"
+    assert _job_text(w, j) == "ValueError: could not read '…' at # GPa"
+
+
+def test_a_refused_token_count_ends_the_text_stage_failed_with_no_spending_row(w, fixed):
+    """B: a status error from the count is the provider's refusal too; no call row, nothing counted."""
+    j, _ = running_job(w, 3)
+    sdk = CountRefusing([_status_error(401, "authentication_error", "bad key")] * 5)
+    factory = lambda job, engine: (RCL.RecordedClient(engine, job.id, sdk_client=sdk), False)  # noqa: E731
+    assert CH.do_job(w.e, j, client_factory=factory) == "failed"
+    assert _job_text(w, j) == "The provider answered HTTP 401 (authentication_error): bad key"
+    assert calls(w, j) == [] and sdk.sent == []
+
+
+def test_refused_token_counts_in_the_figure_stage_end_the_reading_after_the_second(w, fixed, monkeypatch):
+    from hypocurate.reader.figures import locate as LOC
+    from hypocurate.reader.v2 import figure_pass as FP2
+    j, _ = running_job(w, 3)
+    refusals = [_status_error(401, "authentication_error", "bad key")] * 5
+    sdk = CountRefusing([20_000, 20_000, 20_000] + refusals, RC.FakeMessage(json.dumps(TR.ANSWER)),
+                        RC.FakeMessage(json.dumps(TR.ANSWER)), RC.FakeMessage(json.dumps({"additions": [], "notes": ""})))
+    monkeypatch.setattr(LOC, "locate_figures", lambda *a: ([dict(f) for f in TR.FIGURES], 0.0))
+    figure_counts = []
+
+    def read_figures(pdf, paper_id, profile, client_, located_list, scratch, saved_traces=None, save_to=None):
+        try:                                       # as the frozen pass does: the error is recorded and swallowed
+            figure_counts.append(1)
+            client_.send(**request(purpose="figure_reader", model="claude-opus-5-5"))
+        except Exception as e:
+            return [], [{"figure": located_list[0]["name"], "error": f"{type(e).__name__}: {e}"}], 0.0
+        return [], [], 0.0
+
+    monkeypatch.setattr(FP2, "read_figures", read_figures)
+    factory = lambda job, engine: (RCL.RecordedClient(engine, job.id, sdk_client=sdk), False)  # noqa: E731
+    assert CH.do_job(w.e, j, client_factory=factory) == "failed"
+    assert "refused 2 requests in a row (HTTP 401, authentication_error)" in _job_text(w, j)
+    assert len(figure_counts) == 2 and len(calls(w, j)) == 3          # the text and formula calls only
+
+
+def test_a_connection_failure_neither_adds_to_nor_resets_the_count_in_a_row(w):
+    """Owner's default (2026-12-01): a failure with no status from the provider leaves the count as it was."""
+    j, _ = running_job(w, 3)
+    s529 = _status_error(529, "overloaded_error", "x")
+    sdk = CountRefusing([s529, ConnectionError("no route"), s529])
+    c = client(w, j, sdk)
+    for _ in range(2):
+        with pytest.raises(Exception) as e:
+            c.send(**request())
+        assert not isinstance(e.value, RCL.ProviderFailing)
+    with pytest.raises(RCL.ProviderFailing):
+        c.send(**request())
+
+
+def test_a_stale_job_whose_heartbeat_is_refreshed_before_it_is_ended_keeps_running(w, monkeypatch):
+    """C: staleness is checked again under the job's row lock."""
+    j, _ = running_job(w, 3)
+    w.run_sql("UPDATE reading_job SET heartbeat_at = now() - interval '10 minutes' WHERE id = :j", j=j)
+    real = J._stale_ids
+
+    def selected_then_refreshed(engine, seconds):
+        ids = real(engine, seconds)
+        w.run_sql("UPDATE reading_job SET heartbeat_at = now() WHERE id = :j", j=j)    # the worker beats again
+        return ids
+
+    monkeypatch.setattr(J, "_stale_ids", selected_then_refreshed)
+    assert J.reclaim_stale(w.e) == []
+    assert w.val("SELECT status FROM reading_job WHERE id = :j", j=j) == "running"
+
+
+def test_a_late_finish_on_a_call_already_closed_is_refused_and_it_stays_at_its_largest_cost(w):
+    """D: the update trigger (migration 0005, hc_model_call_update) refuses a second terminal change."""
+    from sqlalchemy.exc import IntegrityError
+    j, _ = running_job(w, 3)
+    call = w.val("INSERT INTO model_call (reading_job_id, role, model, price_table_version, max_cost) VALUES "
+                 "(:j, 'reader', :m, 'anthropic-2026-09-25', :c) RETURNING id", j=j, m=MODEL, c=M)
+    w.run_sql("UPDATE reading_job SET heartbeat_at = now() - interval '10 minutes' WHERE id = :j", j=j)
+    J.reclaim_stale(w.e)                                                   # closed as interrupted
+    late = RCL.RecordedClient(w.e, j, sdk_client=RC.FakeSDK())
+    with pytest.raises(IntegrityError, match="finished exactly once"):
+        late._finish(call, "succeeded", i=10, o=10, c=0, cost=Decimal("0.0001"))
+    assert w.rows("SELECT status, coalesce(cost, max_cost) FROM model_call WHERE id = :c", c=call) == \
+           [("interrupted", M)]
+
+
+def test_a_call_cannot_be_moved_to_another_reading_job_when_it_is_finished(w):
+    from sqlalchemy.exc import IntegrityError
+    j1, pid = running_job(w, 3)
+    j2, _ = running_job(w, 3, pid=pid)
+    call = w.val("INSERT INTO model_call (reading_job_id, role, model, price_table_version, max_cost) VALUES "
+                 "(:j, 'reader', :m, 'anthropic-2026-09-25', :c) RETURNING id", j=j1, m=MODEL, c=M)
+    with pytest.raises(IntegrityError, match="cannot change"):
+        w.run_sql("UPDATE model_call SET status = 'interrupted', finished_at = now(), reading_job_id = :j2 "
+                  "WHERE id = :c", j2=j2, c=call)
+
+
+def test_a_cap_refusal_swallowed_by_the_locator_still_stops_the_reading(w, fixed, monkeypatch):
+    """F: a kept refusal is raised after read_paper returns, before anything is stored (here the locator swallows it
+    and finds no figures, so the per-figure check never runs)."""
+    from hypocurate.reader.figures import locate as LOC
+    j, _ = running_job(w, 3)
+    sdk = RC.FakeSDK(RC.FakeMessage(json.dumps(TR.ANSWER)), RC.FakeMessage(json.dumps(TR.ANSWER)),
+                     RC.FakeMessage(json.dumps({"additions": [], "notes": ""})))
+
+    class RefusesFigures(RCL.RecordedClient):
+        def send(self, **kw):
+            if kw["purpose"] == "figure_reader":
+                raise RCL.CapRefused("per_paper_limit")
+            return super().send(**kw)
+
+    def swallowing_locator(pdf, paper, profile, client_, scratch):
+        try:
+            client_.send(**request(purpose="figure_reader", model="claude-opus-5-5"))
+        except Exception:
+            pass
+        return [], 0.0
+
+    monkeypatch.setattr(LOC, "locate_figures", swallowing_locator)
+    factory = lambda job, engine: (RefusesFigures(engine, job.id, sdk_client=sdk), False)  # noqa: E731
+    assert CH.do_job(w.e, j, client_factory=factory) == "stopped"
+    assert w.val("SELECT end_reason FROM reading_job WHERE id = :j", j=j) == "per_paper_limit"
+    assert w.val("SELECT count(*) FROM reading WHERE job_id = :j", j=j) == 0
+
+
+@pytest.mark.parametrize("extra", [{"tools": [{"name": "calculate", "description": "d", "input_schema": {"type": "object"}}]},
+                                   {"thinking": {"type": "adaptive"}}, {"output_config": None},
+                                   {"tools": [{"name": "c", "description": "d", "input_schema": {"type": "object"}}],
+                                    "thinking": {"type": "adaptive"}}])
+def test_the_parity_covers_tools_thinking_and_no_output_schema(w, tmp_path, extra):
+    """L: the count call and the stream call, with each optional argument present or absent."""
+    j, _ = running_job(w, 3)
+    frozen_sdk, site_sdk = RC.FakeSDK(RC.FakeMessage("{}")), RC.FakeSDK(RC.FakeMessage("{}"))
+    ReaderClient(L.Ledger(tmp_path / "ledger.jsonl"), sdk_client=frozen_sdk).send(**request(**extra))
+    client(w, j, site_sdk).send(**request(**extra))
+    assert site_sdk.sent == frozen_sdk.sent and site_sdk.counted == frozen_sdk.counted
+
+
+def test_the_real_web_entry_point_refuses_to_start_on_a_bad_cap_setting():
+    """M: `hypocurate.web.main`, as uvicorn loads it, with an unusable setting: it stops with the reason."""
+    import os
+    import subprocess
+    import sys
+    env = {**os.environ, "HYPOCURATE_CAP_TOTAL_USD": "fifteen"}
+    out = subprocess.run([sys.executable, "-c", "import hypocurate.web.main"], capture_output=True, text=True,
+                         env=env, timeout=120)
+    assert out.returncode != 0 and "CapSettingError" in out.stderr and "HYPOCURATE_CAP_TOTAL_USD" in out.stderr
+
+
+def test_the_web_record_of_cap_values_does_not_swallow_a_bad_setting(db, monkeypatch):
+    from hypocurate.web import app as A
+    app = A.create_app(engine=db)
+    monkeypatch.setenv("HYPOCURATE_CAP_PER_VISIT", "2.5")
+    with pytest.raises(caps.CapSettingError):
+        A.record_caps(app)
+
+
+def _cached(ttl=None):
+    mark = {"type": "ephemeral", **({"ttl": ttl} if ttl else {})}
+    return [{"role": "user", "content": [{"type": "document", "source": {"type": "text", "media_type": "text/plain",
+                                                                         "data": "paper"}, "cache_control": mark},
+                                         {"type": "text", "text": "read"}]}]
+
+
+@pytest.mark.parametrize("ttl,factor", [(None, Decimal("1.25")), ("5m", Decimal("1.25")), ("1h", Decimal("2"))])
+def test_a_request_that_asks_for_caching_reserves_its_input_at_the_cache_write_rate(w, ttl, factor):
+    """E (owner, 2026-12-01): the frozen formula pass asks for the 5-minute cache ({"type": "ephemeral"}, no ttl), a
+    write costing 1.25 times base; a 1-hour request would cost 2 times base. Its input is reserved at that rate."""
+    from hypocurate.pipeline.agents import prices
+    j, _ = running_job(w, 10)
+    client(w, j, RC.FakeSDK(RC.FakeMessage("{}"))).send(**request(messages=_cached(ttl)))
+    counted = 20_000 + len(json.dumps(SCHEMA).encode("utf-8"))
+    base = prices.price(MODEL).input
+    expected = M + (counted + prices.FRAMING_ALLOWANCE_TOKENS) * base * (factor - 1) / prices.PER_MILLION
+    assert calls(w, j)[0][2] == expected
+
+
+def test_a_request_with_no_cache_mark_reserves_as_before(w):
+    j, _ = running_job(w, 10)
+    client(w, j, RC.FakeSDK(RC.FakeMessage("{}"))).send(**request())
+    assert calls(w, j)[0][2] == M
+
+
+def test_the_reservation_covers_a_full_output_with_every_input_token_written_to_the_cache(w):
+    """The worst a request asking for caching can be billed: every input token written to the cache, the whole output
+    limit used. It never passes its reservation."""
+    j, _ = running_job(w, 10)
+    counted = 20_000 + len(json.dumps(SCHEMA).encode("utf-8"))
+    worst = {"input_tokens": 0, "cache_creation_input_tokens": counted, "cache_read_input_tokens": 0,
+             "output_tokens": MAX_TOKENS}
+    client(w, j, RC.FakeSDK(RC.FakeMessage("{}", usage=worst))).send(**request(messages=_cached()))
+    (_, _, max_cost, cost, _, _), = calls(w, j)
+    assert cost <= max_cost

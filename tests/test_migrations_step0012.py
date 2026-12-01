@@ -615,3 +615,32 @@ def test_with_nothing_of_0012_s_the_downgrade_returns_to_0011_exactly(migrated_d
     finally:
         at_head.dispose()
         at_0011.dispose()
+
+
+# --- the second model's review of safeguard 1, round 1 (owner, 2026-12-01) -------------------------------------------
+
+@pytest.mark.parametrize("detail", ['{"http_status": "529", "error_type": "overloaded_error", "message": "x"}',
+                                    '{"http_status": 529, "error_type": {"a": 1}, "message": "x"}',
+                                    '{"http_status": 529, "error_type": 7, "message": "x"}'])
+def test_an_error_detail_s_status_is_a_number_and_its_type_is_text(w, detail):
+    _, _, j = a_running_upload_job(w)
+    c = call(w, j)
+    refused(w, "UPDATE model_call SET status = 'failed', finished_at = now(), error_detail = CAST(:d AS jsonb) "
+               "WHERE id = :c", "ck_model_call_error_detail", d=detail, c=c)
+
+
+def test_a_finish_never_moves_a_call_to_another_reading_job(w):
+    _, _, j1 = a_running_upload_job(w)
+    pid2, _, _ = an_upload(w, "upload-2")
+    j2 = job(w, pid2)
+    claim(w, j2)
+    c = call(w, j1)
+    refused(w, "UPDATE model_call SET status = 'interrupted', finished_at = now(), reading_job_id = :j2 WHERE id = :c",
+            "cannot change", j2=j2, c=c)
+
+
+def test_the_copy_of_0005_s_update_function_equals_0005_s_own():
+    M5 = ScriptDirectory(str(migrate.MIGRATIONS)).get_revision("0005").module
+    assert M12.MODEL_CALL_UPDATE_0005 == M5.MODEL_CALL_UPDATE_0005
+    assert M12.MODEL_CALL_UPDATE_0012 != M12.MODEL_CALL_UPDATE_0005
+    assert "NEW.reading_job_id IS DISTINCT FROM OLD.reading_job_id" in M12.MODEL_CALL_UPDATE_0012

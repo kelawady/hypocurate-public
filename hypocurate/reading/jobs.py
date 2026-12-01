@@ -134,11 +134,17 @@ def _interrupt_open_calls(conn: Connection, job_id: int, why: str) -> int:
                              "WHERE reading_job_id = :j AND status = 'started'"), dict(e=why, j=job_id)).rowcount
 
 
-def end(engine: Engine, job_id: int, status: str, reason: str, error: str | None = None) -> bool:
-    """Ends a job that has not ended (its open calls interrupted first); False if it had already ended."""
+def end(engine: Engine, job_id: int, status: str, reason: str, error: str | None = None,
+        only_if_stale: float | None = None) -> bool:
+    """Ends a job that has not ended (its open calls interrupted first); False if it had already ended, or, with
+    `only_if_stale`, if its heartbeat is no longer that old once its row is locked (review, additional finding 1)."""
     def body(conn: Connection):
         now = conn.execute(text("SELECT status FROM reading_job WHERE id = :j FOR UPDATE"), dict(j=job_id)).scalar_one()
         if now in ENDED:
+            return False
+        if only_if_stale is not None and not conn.execute(text(
+                "SELECT heartbeat_at < clock_timestamp() - make_interval(secs => :s) FROM reading_job WHERE id = :j"),
+                dict(s=only_if_stale, j=job_id)).scalar_one():
             return False
         if now == "running":
             _interrupt_open_calls(conn, job_id, "worker_stopped" if status == "failed" else "reading_stopped")
@@ -150,14 +156,19 @@ def end(engine: Engine, job_id: int, status: str, reason: str, error: str | None
     return run_transaction(engine, body)
 
 
-def reclaim_stale(engine: Engine, stale_seconds: float = STALE_SECONDS) -> list[int]:
-    """Ends every running job whose heartbeat is older than `stale_seconds`: failed, the worker restarted."""
+def _stale_ids(engine: Engine, stale_seconds: float) -> list[int]:
     with engine.connect() as conn:
-        stale = conn.execute(text("SELECT id FROM reading_job WHERE status = 'running' AND heartbeat_at < "
-                                  "clock_timestamp() - make_interval(secs => :s) ORDER BY id"),
-                             dict(s=stale_seconds)).scalars().all()
-    ended = [j for j in stale if end(engine, j, "failed", "worker_restarted",
-                                     "the worker restarted during the reading; it is not resumed")]
+        return conn.execute(text("SELECT id FROM reading_job WHERE status = 'running' AND heartbeat_at < "
+                                 "clock_timestamp() - make_interval(secs => :s) ORDER BY id"),
+                            dict(s=stale_seconds)).scalars().all()
+
+
+def reclaim_stale(engine: Engine, stale_seconds: float = STALE_SECONDS) -> list[int]:
+    """Ends every running job whose heartbeat is older than `stale_seconds`: failed, the worker restarted. Staleness
+    is checked again under each job's row lock, so a heartbeat written meanwhile keeps the job running."""
+    ended = [j for j in _stale_ids(engine, stale_seconds)
+             if end(engine, j, "failed", "worker_restarted", "the worker restarted during the reading; it is not resumed",
+                    only_if_stale=stale_seconds)]
     for j in ended:
         log.warning(json.dumps({"reading_ended_stale": j}))
     return ended

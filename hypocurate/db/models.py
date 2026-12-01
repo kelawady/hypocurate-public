@@ -665,6 +665,8 @@ class ModelCall(Base):
         CheckConstraint("(reading_job_id IS NOT NULL) = (role IN ('reader', 'figure_reader'))", name="reader_roles"),
         CheckConstraint("error_detail IS NULL OR (status = 'failed' AND jsonb_typeof(error_detail) = 'object' "
                         "AND error_detail ?& array['http_status', 'error_type', 'message'] "
+                        "AND jsonb_typeof(error_detail->'http_status') = 'number' "
+                        "AND jsonb_typeof(error_detail->'error_type') = 'string' "
                         "AND jsonb_typeof(error_detail->'message') = 'string' "
                         f"AND length(error_detail->>'message') <= {ERROR_DETAIL_MAX} "
                         "AND error_detail - 'http_status' - 'error_type' - 'message' = '{}'::jsonb)",

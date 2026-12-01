@@ -8,7 +8,7 @@ rows of an uploaded paper with an upload_removal row; the project row stays as t
 error_detail.
 
 Works with merge 1's code: it never reads or writes what this migration adds. Replaces hc_model_call_insert (0010's
-text kept below for the downgrade; a test checks the copy). The downgrade refuses while anything 0012 added holds data.
+text kept below for the downgrade; a test checks the copy) and hc_model_call_update (0005's text kept the same way). The downgrade refuses while anything 0012 added holds data.
 
 Revision ID: 0012
 Revises: 0011
@@ -141,6 +141,66 @@ MODEL_CALL_INSERT_0012 = """
         END IF;
         IF NEW.started_at IS DISTINCT FROM now() THEN
             PERFORM hc_reject('started_at is set by the database');
+        END IF;
+        RETURN NEW;
+    END $$
+    """
+
+# --- hc_model_call_update: 0005's text (restored by the downgrade), and 0012's, which adds reading_job_id to what a
+# finish may not change (owner, 2026-12-01, the second model's review of safeguard 1, point 10) ---------------------
+
+MODEL_CALL_UPDATE_0005 = """
+    CREATE OR REPLACE FUNCTION hc_model_call_update() RETURNS trigger LANGUAGE plpgsql AS $$
+    DECLARE s text := coalesce(hc_lock_run(OLD.run_id), '');
+    BEGIN
+        IF OLD.run_id IS NOT NULL THEN
+            IF NOT (s = 'running' OR s = 'completed' AND OLD.role = 'commentator') THEN
+                PERFORM hc_reject('a model call is finished only while its run is running');
+            END IF;
+        END IF;
+        IF OLD.status <> 'started' OR NEW.status = 'started' THEN
+            PERFORM hc_reject('a model call is finished exactly once');
+        END IF;
+        IF NEW.run_id <> OLD.run_id OR NEW.stage_result_id <> OLD.stage_result_id OR NEW.role <> OLD.role
+           OR NEW.model <> OLD.model OR NEW.price_table_version <> OLD.price_table_version
+           OR NEW.max_cost <> OLD.max_cost OR NEW.started_at <> OLD.started_at THEN
+            PERFORM hc_reject('what was recorded before the request cannot change');
+        END IF;
+        IF NEW.run_id IS DISTINCT FROM OLD.run_id OR NEW.stage_result_id IS DISTINCT FROM OLD.stage_result_id
+           OR NEW.invocation_id IS DISTINCT FROM OLD.invocation_id THEN
+            PERFORM hc_reject('what was recorded before the request cannot change');
+        END IF;
+        IF NEW.finished_at IS DISTINCT FROM now() THEN
+            PERFORM hc_reject('finished_at is set by the database');
+        END IF;
+        RETURN NEW;
+    END $$
+    """
+
+MODEL_CALL_UPDATE_0012 = """
+    CREATE OR REPLACE FUNCTION hc_model_call_update() RETURNS trigger LANGUAGE plpgsql AS $$
+    DECLARE s text := coalesce(hc_lock_run(OLD.run_id), '');
+    BEGIN
+        IF OLD.run_id IS NOT NULL THEN
+            IF NOT (s = 'running' OR s = 'completed' AND OLD.role = 'commentator') THEN
+                PERFORM hc_reject('a model call is finished only while its run is running');
+            END IF;
+        END IF;
+        IF OLD.status <> 'started' OR NEW.status = 'started' THEN
+            PERFORM hc_reject('a model call is finished exactly once');
+        END IF;
+        IF NEW.run_id <> OLD.run_id OR NEW.stage_result_id <> OLD.stage_result_id OR NEW.role <> OLD.role
+           OR NEW.model <> OLD.model OR NEW.price_table_version <> OLD.price_table_version
+           OR NEW.max_cost <> OLD.max_cost OR NEW.started_at <> OLD.started_at THEN
+            PERFORM hc_reject('what was recorded before the request cannot change');
+        END IF;
+        IF NEW.run_id IS DISTINCT FROM OLD.run_id OR NEW.stage_result_id IS DISTINCT FROM OLD.stage_result_id
+           OR NEW.invocation_id IS DISTINCT FROM OLD.invocation_id
+           OR NEW.reading_job_id IS DISTINCT FROM OLD.reading_job_id THEN
+            PERFORM hc_reject('what was recorded before the request cannot change');
+        END IF;
+        IF NEW.finished_at IS DISTINCT FROM now() THEN
+            PERFORM hc_reject('finished_at is set by the database');
         END IF;
         RETURN NEW;
     END $$
@@ -477,10 +537,13 @@ def upgrade() -> None:
     op.create_check_constraint(ck('ck_model_call_error_detail'), 'model_call',
         "error_detail IS NULL OR (status = 'failed' AND jsonb_typeof(error_detail) = 'object' "
         "AND error_detail ?& array['http_status', 'error_type', 'message'] "
+        "AND jsonb_typeof(error_detail->'http_status') = 'number' "
+        "AND jsonb_typeof(error_detail->'error_type') = 'string' "
         "AND jsonb_typeof(error_detail->'message') = 'string' "
         f"AND length(error_detail->>'message') <= {ERROR_DETAIL_MAX} "
         "AND error_detail - 'http_status' - 'error_type' - 'message' = '{}'::jsonb)")
     op.execute(MODEL_CALL_INSERT_0012)
+    op.execute(MODEL_CALL_UPDATE_0012)
 
     # --- functions and triggers -----------------------------------------------------------------------------------
     for f in FUNCTIONS:
@@ -543,6 +606,7 @@ def downgrade() -> None:
     op.execute("DROP TRIGGER hc_reading_insert ON reading")
     # model_call back to 0011's (0010's text for the function)
     op.execute(MODEL_CALL_INSERT_0010)
+    op.execute(MODEL_CALL_UPDATE_0005)
     op.drop_constraint(ck('ck_model_call_error_detail'), 'model_call', type_='check')
     op.drop_constraint(ck('ck_model_call_reader_roles'), 'model_call', type_='check')
     op.drop_constraint(ck('ck_model_call_with_invocation'), 'model_call', type_='check')
