@@ -19,6 +19,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -156,6 +157,26 @@ def store(engine: Engine, job, result: dict | None, outcome: str, fingerprint: s
     return run_transaction(engine, body)
 
 
+# Safeguard 2, round 2, additional finding 2: the paper's id goes into file names in the work folder (the frozen reader's
+# own names). An example's id is its label without whitespace, which nothing in the loader or the database limits to
+# one file-name component; an upload's is "Upload" and the project's number. Both are checked here.
+PAPER_ID_RX = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def safe_paper_id(paper_id: object) -> bool:
+    return isinstance(paper_id, str) and PAPER_ID_RX.fullmatch(paper_id) is not None
+
+
+def _stopped_or_raise(engine: Engine, job_id: int) -> None:
+    """Called while an AccessDenied is being handled: a stop asked meanwhile ends the reading stopped by the visitor;
+    otherwise the refusal stands (re-raised)."""
+    with engine.connect() as conn:
+        if conn.execute(text("SELECT stop_requested_at IS NOT NULL FROM reading_job WHERE id = :j"),
+                        dict(j=job_id)).scalar():
+            raise ReadingStopped("a stop was asked") from None
+    raise
+
+
 def do_job(engine: Engine, job_id: int, client_factory=client_for) -> str:
     """Reads one running job to its end; returns its end status."""
     from hypocurate import profiles as P
@@ -181,18 +202,24 @@ def do_job(engine: Engine, job_id: int, client_factory=client_for) -> str:
     try:
         from hypocurate.access.dispatch import READING_ROLES, bind_reading
         from hypocurate.access.errors import AccessDenied
+        # A stop asked before the reading began is a stop, not a failure: while binding the roles, and (safeguard 2,
+        # round 2, additional finding 1) while the paper is taken through the reader's access object.
         try:
             accesses = {role: bind_reading(engine, job_id, role) for role in READING_ROLES}
-        except AccessDenied:                            # a stop asked before the reading began: a stop, not a failure
-            with engine.connect() as conn:
-                if conn.execute(text("SELECT stop_requested_at IS NOT NULL FROM reading_job WHERE id = :j"),
-                                dict(j=job_id)).scalar():
-                    raise ReadingStopped("a stop was asked") from None
-            raise
+        except AccessDenied:
+            _stopped_or_raise(engine, job_id)
         client, practice = client_factory(job, engine)
         if getattr(client, "accesses", "") is None:     # the recorded client sends only through these (safeguard 2)
             client.accesses = accesses
-        pdf, paper_id = _paper(accesses["reader"], work)
+        try:
+            pdf, paper_id = _paper(accesses["reader"], work)
+        except AccessDenied:
+            _stopped_or_raise(engine, job_id)
+        if not safe_paper_id(paper_id):               # round 2, additional finding 2: before any path is built from it
+            jobs.end(engine, job_id, "failed", "error",
+                     "The reading was refused before any request: the paper's name is not a single safe file name "
+                     "(letters, digits, dash and underscore only).")
+            return "failed"
 
         def on_event(kind, stage, detail):
             if practice and kind == "stage_started" and stage == 1:

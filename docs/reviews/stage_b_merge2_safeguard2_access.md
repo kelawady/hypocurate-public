@@ -1,6 +1,7 @@
 # Stage B merge 2, safeguard 2: what the reader and the Figure Reader may see (stop 4)
 
-Version 2026-12-01 v2 (v1 went to the second model's first round; v2 answers it, section 5). Branch `stage-b-merge2`. For the owner, and for the second model's review. The code goes to the
+Version 2026-12-01 v3 (v1 went to the second model's first round; v2 answered it, section 5, and went to round 2;
+v3 answers round 2, section 6). Branch `stage-b-merge2`. For the owner, and for the second model's review. The code goes to the
 reviewer as text pasted into the message, not as attached files: `~/hc-work/stage-b/review_safeguard2_paste.md` holds
 this description followed by the code. No model was called; nothing was spent.
 
@@ -37,8 +38,8 @@ reading instructions, never the claim, its direction, the plan or other papers' 
    - **The stop's boundary** (the same rule as safeguard 1): a stop that wins the job's row lock prevents the next
      reservation; a request already reserved may still be sent and is counted. The access check comes before the
      token count, so a stop asked after it is caught by the reservation, which reads the job's status and stop under
-     its row lock (`reading/client.py`, `RecordedClient._reserve`, lines 221 to 224) and raises `StopAsked` before
-     anything is sent. A test asks a stop while the token count is made: nothing is sent and no call is recorded.
+     its row lock (`reading/client.py`, `RecordedClient._reserve`) and raises `StopAsked` before generation is reserved or streamed; the authorized token-count request may already have reached the provider (the token count is not billed). A test asks a stop while the
+     token count is made: one token count, no generation request reserved or streamed, and no call recorded.
    - **The job's profile and reader** (round 1): before any request, the reading process refuses a job whose profile
      is not the one the runner loads (`freeze.PROFILE`) or whose reader fingerprint is not the frozen reader's
      computed from the deployed files. It ends "failed" with the reason. The queue sets both from the same constants
@@ -240,3 +241,44 @@ any code changed.
 | J (point 3) | The stop's boundary after the access check | The rule is stated as in safeguard 1 (section 1, item 3), with the lines of `_reserve` that recheck the stop. Test: a stop asked during the token count sends nothing. Mutation: a reservation that ignores the stop fails it |
 | K, L | Wording | "The worker can select only a reading job through this entry point"; the coverage is real rendering and cropping with a simulated locator reply |
 | M | The reading process dying with the worker | A new test starts the reading process as the worker does, kills the worker, and the reading process is gone within two seconds. Mutation: starting it without the worker's id fails the test |
+
+## 6. Round 2: the reviewer's remaining findings, and what changed (owner's items 1 to 5, 2026-12-01)
+
+The reviewer confirmed items A to M. Nothing below changes what the model receives.
+
+| Item | Finding | What changed |
+|---|---|---|
+| 1 (additional finding 1) | A stop committed after both roles were bound and before the paper was read through the reader's access object raised `AccessDenied`, which ended the reading "failed" | The paper's read has the same stop-aware handling as the binding (`child._stopped_or_raise`): a stop asked meanwhile ends the reading stopped by the visitor. The other access reads outside a request were checked: the binding (already handled) and the client's check before each request (`RecordedClient._check_access`, already raises `StopAsked`). There are no others. Test: `test_a_stop_asked_after_both_bindings_and_before_the_paper_is_read_ends_the_reading_stopped` (stopped / visitor, no token count, no request, no call row). Mutation check: without the handling, the test fails |
+| 2 (item J) | "Before anything is sent" is not exact: the token count may already have gone | Section 2's stop boundary, the test's docstring and name, and the register (`reading_access`) now say: "before generation is reserved or streamed; the authorized token-count request may already have reached the provider" (the token count is not billed). The test is now `test_a_stop_asked_between_the_token_count_and_the_reservation_reserves_and_streams_nothing`; its assertions are unchanged. The client's "Otherwise nothing is sent" stays: that access check comes before the token count |
+| 3 (additional finding 2) | The paper's id goes into file names in the work folder | No rule made it one safe component: the database only requires an example's label to be trimmed and 1 to 200 characters long. The reading process now checks the id (`child.safe_paper_id`: ASCII letters, digits, dash and underscore only) after the paper is read and before any path is built from it; otherwise the reading ends "failed" with the reason, before any token count or request. An upload's id (`Upload` and the project's number) is safe by construction and goes through the same check. Tests: `test_a_paper_whose_name_is_not_a_single_safe_file_name_is_refused_before_any_request` (five labels, among them `Paper/3` and `../Paper 3`) and `test_the_paper_id_check_allows_only_letters_digits_dash_and_underscore`. Mutation check: a check that allows anything fails 10 cases |
+| 4 (additional finding 3) | The request-accounting test allowed a run with no crop request and did not require every locator page | `_check_every_request` now also asserts that the locator saw every captioned page of the fixture and that at least one Figure Reader request other than the locator's carried the crop, compared byte for byte. Mutation check: a runner that skips the figure pass (the locator still runs) fails the test; the round-1 assertions let it pass |
+| 5, D | The callers' bodies were not in the paste | Every production call that can carry a caption, as it stands: see below. None passes one |
+| 5, F | The cache-mark capture was not identifiable | It is `tests/test_reading_spending.py::test_no_request_on_the_site_s_path_carries_a_cache_mark_other_than_the_5_minute_kind` (safeguard 1, round 2), which reads a real paper through `child.do_job` and checks every request's cache marks |
+
+**Item D: every production call that can carry a caption.** Three frozen functions take an optional `caption`
+(default `""`): `reader_model.describe_traces`, `by_eye.read_traces` and `by_eye.read_plot`. `reader_model.identify_markers`
+takes none. Every call, verbatim:
+
+- `hypocurate/reader/figures/traces.py` 364 and 371, the only caller of `describe_traces`; its own `caption` defaults to `""`:
+  ```python
+  def read_traces(crop: L.Crop, client: ReaderClient, paper: str, profile: str, caption: str = "",
+                  inspect: bool = True) -> TraceReading:
+      desc, r = M.describe_traces(client, png, paper, profile, caption=caption, note=crop.name,
+                                  paper_head=L.paper_head(crop.pdf))
+  ```
+- the callers of `traces.read_traces`, neither passing a caption:
+  - `hypocurate/reader/v2/figure_pass.py` 392 (the site's path): `r = TR.read_traces(crop, client, paper_id, profile["profile"])`
+  - `hypocurate/reader/figure_pass.py` 276 (Stage A): `reading = TR.read_traces(crop, client, paper_id, profile["profile"])`
+- `hypocurate/reader/v2/figure_pass.py` 401 and 405 (the site's path), the only callers of `by_eye`:
+  ```python
+  ans, rep = BE.read_traces(client, png, paper_id, profile["profile"], note=fig["name"],
+                            paper_head=head)
+  ans, rep = BE.read_plot(client, png, paper_id, profile["profile"], note=fig["name"],
+                          paper_head=head)
+  ```
+- the data plots, which reach `identify_markers` (no caption parameter):
+  - `hypocurate/reader/v2/figure_pass.py` 395 (the site's path): `r = FV2.read_plot(crop, client, paper_id, profile["profile"])`; `v2/figures.read_plot` has no caption parameter, and its line 84 is `ident, r = M.identify_markers(client, pp, paper, profile, note=crop.name, paper_head=L.paper_head(crop.pdf))`
+  - `hypocurate/reader/figure_pass.py` 273 (Stage A): `reading = L.read_plot(crop, client, paper_id, profile["profile"])`; `plots.read_plot` has no caption parameter, and its line 150 is the same `identify_markers` call
+
+A search of `hypocurate/` for `caption=` finds only `caption=caption` in `traces.py` line 371.
+

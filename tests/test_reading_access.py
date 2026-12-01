@@ -65,10 +65,11 @@ def _value(text_, quote):
     return json.dumps({"field": "spall_strength", "tag": "stated", "text": text_, "quote": quote})
 
 
-def planted_world(w, variant=0, job=None):
+def planted_world(w, variant=0, job=None, label=None):
     """The spall example as stored, with markers where the reader must never look; a running re-read of Paper 3.
     Variant 1 differs in everything rule 2 keeps from the reader: the claim's words and its direction (reversed), the
-    plan, both papers' stored values and titles, and the person who asked. `job` overrides columns of the job."""
+    plan, both papers' stored values and titles, and the person who asked. `job` overrides columns of the job;
+    `label` replaces the read paper's label."""
     marks = (MARK, MARK_B)[variant]
     claim = (f"Spall strength rises with strain rate. {marks['claim']}",
              f"Spall strength falls as strain rate rises. {marks['claim']}")[variant]
@@ -79,7 +80,8 @@ def planted_world(w, variant=0, job=None):
                 h=H, claim=claim, slug=("spall-access", "spall-access-b")[variant], plan=plan_key, plan_sha=plan_sha)
     for pos, path, mark in ((3, PAPER3, marks["this_paper"]), (1, PAPER1, marks["other_paper"])):
         pp = w.val("INSERT INTO project_paper (project_id, position, label, data_file, pdf_sha256, material, title) "
-                   "VALUES (:p, :pos, :l, :f, :h, :m, :t) RETURNING id", p=pid, pos=pos, l=f"Paper {pos}",
+                   "VALUES (:p, :pos, :l, :f, :h, :m, :t) RETURNING id", p=pid, pos=pos,
+                   l=label if label and pos == 3 else f"Paper {pos}",
                    f=f"data/papers/spall/{path.name}", h=sha(path), m=mark, t=f"Title {mark}")
         r = w.val("INSERT INTO reading (project_paper_id, kind, reader, reader_sha256, profile, profile_sha256, read_at, "
                   "cost_usd, cost_source, source_sha256, paper_info, imported_by) VALUES (:pp, 'imported', 'v2', :h, "
@@ -423,7 +425,7 @@ def _check_every_request(sdk, work, tmp_path):
             M.MARKERS_ASK: (M.MARKERS_SCHEMA, True), M.TRACES_ASK: (M.TRACES_SCHEMA, True),
             M.INSPECT_ASK: (M.INSPECT_SCHEMA, False), BE.TRACES_ASK: (BE.TRACES_SCHEMA, True),
             BE.PLOT_ASK: (BE.PLOT_SCHEMA, True)}
-    kinds, located = [], 0
+    kinds, located, cropped = [], 0, 0
     for kw in sdk.sent:
         if kw.get("system") == text_request["system"]:
             kinds.append("text")
@@ -441,6 +443,7 @@ def _check_every_request(sdk, work, tmp_path):
                 located += 1
             else:
                 png = crop
+                cropped += 1
             expected = {"model": M.FIGURE_MODEL, "system": M.SYSTEM,
                         "messages": [{"role": "user", "content": [
                             {"type": "image",
@@ -449,6 +452,9 @@ def _check_every_request(sdk, work, tmp_path):
                         "max_tokens": M.FIGURE_MAX_TOKENS, "output_config": fmt(M.FIGURE_EFFORT, schema)}
             assert kw == expected, ask[:60]
     assert set(kinds) == {"text", "formula", "figure"} and located >= 1
+    # Round 2, additional finding 3: the image comparison ran. The locator saw every captioned page of the fixture,
+    # and at least one Figure Reader request other than the locator's carried the crop, compared above.
+    assert located == len(pages) and cropped >= 1
     assert len(sdk.counted) == len(sdk.sent)
     for count, kw in zip(sdk.counted, sdk.sent):
         assert count == {k: kw[k] for k in ("model", "system", "messages", "tools") if k in kw}
@@ -493,6 +499,56 @@ def test_a_job_whose_profile_or_fingerprint_is_not_the_runner_s_is_refused_befor
     reason, error = w.rows("SELECT end_reason, error FROM reading_job WHERE id = :j", j=j)[0]
     assert reason == "error" and error.startswith("The reading was refused before any request:") and value in error
     assert w.rows("SELECT id FROM model_call WHERE reading_job_id = :j", j=j) == []
+
+
+def _ask_stop(w, j):
+    w.run_sql("UPDATE reading_job SET stop_requested_at = now(), stop_requested_by = 'v' WHERE id = :j", j=j)
+
+
+def test_a_stop_asked_after_both_bindings_and_before_the_paper_is_read_ends_the_reading_stopped(w, tmp_path,
+                                                                                               monkeypatch):
+    """Round 2, additional finding 1: a stop committed after both roles are bound and before the paper is taken
+    through the reader's access object ends the reading stopped by the visitor, not failed: no token count, no
+    request, no call recorded."""
+    _, j = planted_world(w)
+    real, seen = CH._paper, []
+
+    def stop_then_read(access, work):
+        seen.append(access.context.role)
+        _ask_stop(w, j)
+        return real(access, work)
+    monkeypatch.setattr(CH, "_paper", stop_then_read)
+    status, sdk = _do_job(w, j, tmp_path / "work", monkeypatch)
+    assert seen == ["reader"]
+    assert {role for role, _, _, allowed, _ in audit(w, "bind") if allowed} == set(dispatch.READING_ROLES)
+    assert status == "stopped" and sdk.sent == [] and sdk.counted == []
+    assert w.rows("SELECT status, end_reason FROM reading_job WHERE id = :j", j=j) == [("stopped", "visitor")]
+    assert w.rows("SELECT id FROM model_call WHERE reading_job_id = :j", j=j) == []
+
+
+@pytest.mark.parametrize("label", ["Paper/3", "../Paper 3", "Paper.3", "Paper\\3", "Papier\u00e93"])
+def test_a_paper_whose_name_is_not_a_single_safe_file_name_is_refused_before_any_request(w, tmp_path, monkeypatch,
+                                                                                       label):
+    """Round 2, additional finding 2: the paper's id (an example's label without whitespace) is put into file names
+    in the work folder. Nothing in the loader or the database makes it one safe file-name component, so the reading
+    process checks it (letters, digits, dash and underscore only) before any path is built from it, and ends the
+    reading failed with the reason, before any token count or request."""
+    _, j = planted_world(w, label=label)
+    status, sdk = _do_job(w, j, tmp_path / "work", monkeypatch)
+    assert status == "failed" and sdk.sent == [] and sdk.counted == []
+    reason, error = w.rows("SELECT end_reason, error FROM reading_job WHERE id = :j", j=j)[0]
+    assert reason == "error" and error.startswith("The reading was refused before any request:")
+    assert "letters, digits, dash and underscore" in error
+    assert w.rows("SELECT id FROM model_call WHERE reading_job_id = :j", j=j) == []
+    assert sorted(p.name for p in (tmp_path / "work").iterdir()) == ["paper.pdf"]
+
+
+@pytest.mark.parametrize("paper_id,safe", [("Paper3", True), ("Upload12", True), ("Paper_3-b", True), ("", False),
+                                           ("Paper/3", False), ("..", False), (".", False), ("Paper.3", False)])
+def test_the_paper_id_check_allows_only_letters_digits_dash_and_underscore(paper_id, safe):
+    """The same check for an upload's id (`Upload` and the project's number, so safe by construction) and an
+    example's."""
+    assert CH.safe_paper_id(paper_id) is safe
 
 
 class _PaperAccess:

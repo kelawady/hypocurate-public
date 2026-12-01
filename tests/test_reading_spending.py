@@ -702,10 +702,12 @@ def test_no_request_on_the_site_s_path_carries_a_cache_mark_other_than_the_5_min
     assert all(m.get("ttl") in (None, "5m") for m in marks), marks
 
 
-def test_a_stop_asked_between_the_token_count_and_the_reservation_sends_nothing(w):
-    """J (safeguard 2 review, point 3): the access check comes before the token count; a stop asked after it, while
-    the count is made, is caught by the reservation, which reads the job under its row lock: nothing is sent and no
-    call is recorded. (A stop that loses that lock to a reservation lets that one request go, and it is counted.)"""
+def test_a_stop_asked_between_the_token_count_and_the_reservation_reserves_and_streams_nothing(w):
+    """J (safeguard 2 review, point 3; wording of round 2): the access check comes before the token count; a stop
+    asked after it, while the count is made, is caught by the reservation, which reads the job under its row lock.
+    The reading stops before generation is reserved or streamed; the authorized token-count request may already have
+    reached the provider (the token count is not billed). No call is recorded. (A stop that loses that lock to a
+    reservation lets that one request go, and it is counted.)"""
     j, _ = running_job(w, 3)
     sdk = RC.FakeSDK(RC.FakeMessage("{}"))
     real = sdk.messages.count_tokens
