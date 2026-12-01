@@ -12,7 +12,7 @@ It has the frozen client's interface (`send(...)` returning `reader.client.Reply
    - the job's per-paper limit (stored on the job when it was queued), over its calls so far;
    - the total for all live readings, ever (`caps`), over every reading's calls;
    - the site's monthly cap (`spend.MONTH_CAP_USD`), over every call this month;
-   each call counted at its cost, or at its largest possible cost while unfinished. A refusal sends nothing, writes an
+   each call counted at its cost, or at its reserved amount while unfinished. A refusal sends nothing, writes an
    `audit_log` row in the same transaction, and raises `CapRefused`, which ends the reading. Otherwise the call is
    recorded as started (`model_call`, role reader or figure_reader, its reading job; migration 0012 refuses it unless
    the job is running and no stop was asked);
@@ -24,7 +24,7 @@ It has the frozen client's interface (`send(...)` returning `reader.client.Reply
      second model's review, point 4): the provider did not bill it, so it counts at zero (zero tokens, zero cost, the
      code `refused_not_billed`), as Stage A's ledger settled such a request as "unsent";
    - anything else (after the answer began, an unknown outcome such as a dropped connection, or any other exception,
-     whatever status it carries): no usage, counted at its largest possible cost (`cost_unknown`); a worker restart
+     whatever status it carries): no usage, counted at its reserved amount (`cost_unknown`); a worker restart
      leaves it interrupted, counted the same way;
    and for a refusal, its HTTP status, error type (as the provider gave it, at most 80 characters) and the provider's
    message, at most 200 characters with quoted text removed (Stage B item 4). The message is kept because it says why
@@ -265,7 +265,7 @@ class RecordedClient:
         - A refusal (`provider_refused`) before the stream opened (or from the count): not billed. Its row, if any,
           counts at zero; it adds one to the count in a row; at PROVIDER_ERRORS_TO_END the reading ends.
         - Anything else (after the stream opened, or any other exception, whatever status it carries): its row counts
-          at its largest possible cost (`cost_unknown`); the count in a row is left as it was (owner, 2026-12-01:
+          at its reserved amount (`cost_unknown`); the count in a row is left as it was (owner, 2026-12-01:
           neither adds nor resets)."""
         detail = None if opened else error_detail(error)
         if detail is not None:

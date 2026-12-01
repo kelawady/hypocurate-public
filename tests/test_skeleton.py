@@ -143,11 +143,33 @@ def test_the_parse_lock_is_pinned_with_hashes_and_matches_its_input():
     assert set(wanted) == PARSE_PACKAGES and all(pins[k] == v for k, v in wanted.items())
 
 
+# Stage B merge 2, step 8 (owner's plan, stop 5): pymupdf joins the runtime lock for the live reader's helper
+# interpreter. Docling, torch and torchvision stay out of every project lock and image.
+NEVER_IN_A_PROJECT_LOCK = PARSE_PACKAGES - {"pymupdf"}
+# The helper interpreter's packages in the image are the versions Stage A and the replay proof used.
+HELPER_PINS = {"pymupdf": "2.0", "pillow": "12.3.0"}
+
+
 def test_the_parsers_are_in_no_project_lock_and_no_image():
     for path in ["requirements.lock", "requirements-dev.lock"]:
-        assert not PARSE_PACKAGES & set(locked(path)), path
+        assert not NEVER_IN_A_PROJECT_LOCK & set(locked(path)), path
     for path in ["Dockerfile", "docker-compose.yml", "render.yaml", ".github/workflows/tests.yml"]:
         assert "requirements-parse" not in read(path) and "docling" not in read(path).lower(), path
+
+
+def test_the_helper_interpreter_s_packages_are_in_the_runtime_lock_at_the_proven_versions():
+    """Stage B merge 2, step 8: pymupdf and Pillow, at the versions Stage A and the replay proof used."""
+    runtime = locked("requirements.lock")
+    assert {k: runtime.get(k) for k in HELPER_PINS} == HELPER_PINS
+
+
+def test_the_image_links_the_frozen_helper_path_to_its_own_python():
+    """Stage B merge 2, step 8: the frozen figure code's fixed helper path is, in the image, the image's own Python
+    (which has pymupdf and Pillow); the link is made in the base stage, so the test image has it too."""
+    from hypocurate.reader.figures import plots
+    base = dict((name, body) for name, _, body in dockerfile_stages())["base"]
+    assert plots.PARSE_PYTHON == "/tmp/hc-parse/venv/bin/python"
+    assert f"ln -s /usr/local/bin/python {plots.PARSE_PYTHON}" in base
 
 
 def test_runtime_and_dev_locks_agree():
@@ -156,14 +178,20 @@ def test_runtime_and_dev_locks_agree():
 
 
 def test_test_tools_are_not_in_the_runtime_lock():
-    """pytest and httpx2 never reach the runtime image. pyyaml is a test tool too, but from step 8a
+    """pytest never reaches the runtime image. httpx2 and pyyaml are test tools too; from Stage B merge 2 (step 8)
+    httpx2 is also the anthropic SDK's dependency, and from step 8a
     it is also a dependency of the runtime libraries (litellm, and huggingface-hub through it;
     owner, 2026-10-06): it may be in the runtime lock only as theirs, never as our own runtime
     dependency."""
     runtime = locked("requirements.lock")
-    assert {"pytest", "httpx2"}.isdisjoint(runtime)
+    assert "pytest" not in runtime
     assert "pyyaml" not in direct_dependencies()
-    assert via("requirements.lock", "pyyaml") <= {"huggingface-hub", "litellm"}
+    # Stage B merge 2, step 8: pymupdf requires pyyaml too (its own dependency, as for litellm and huggingface-hub).
+    assert via("requirements.lock", "pyyaml") <= {"huggingface-hub", "litellm", "pymupdf"}
+    # Stage B merge 2, step 8: httpx2 is the anthropic SDK's own HTTP library, so it reaches the runtime lock with
+    # the SDK; as with pyyaml, only as that library's dependency, never as our own runtime dependency.
+    assert "httpx2" not in direct_dependencies()
+    assert via("requirements.lock", "httpx2") <= {"anthropic"}
 
 
 def via(path, package):

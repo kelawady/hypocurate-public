@@ -9,7 +9,7 @@ A live reading is a `reading_job` row (migration 0012). The worker:
 - stops the process at the time limit (`READING_TIMEOUT_SECONDS`, failed: timeout) or at a shutdown;
 - ends any running job whose heartbeat is older than `STALE_SECONDS` (failed: the worker restarted). A reading is
   never resumed: the frozen functions keep their half-finished state in memory only. Its open model calls become
-  interrupted and count at their largest possible cost (the existing recovery rule).
+  interrupted and count at their reserved amount (the existing recovery rule).
 
 Readings run outside the file guard (owner, 2026-12-01): the frozen reader reads the paper's PDF, writes figure crops
 and starts the helper Python, all of which the guard refuses. Analysis runs are started under the guard exactly as

@@ -686,7 +686,8 @@ def test_an_unquoted_echo_in_the_provider_s_message_is_kept_within_the_limit_in_
     assert (cost, code) == (0, "refused_not_billed")
     assert set(detail) == {"http_status", "error_type", "message"}
     assert detail["http_status"] == 400 and detail["error_type"] == "invalid_request_error"
-    assert len(detail["message"]) <= RCL.ERROR_MESSAGE_MAX and message.startswith(detail["message"])
+    # Round 3: an empty message would pass a prefix check, so the kept message is pinned exactly.
+    assert RCL.ERROR_MESSAGE_MAX == 200 and detail["message"] == message[:200]
     assert _job_text(w, j) == str(RCL.ProviderError(detail=detail))
 
 

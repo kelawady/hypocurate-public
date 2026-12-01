@@ -1,10 +1,12 @@
 # Stage B merge 2, safeguard 1: the spending path of a live reading (stop 3)
 
-Version 2026-12-01 v4, for the third round of the second model's review.
+Version 2026-12-01 v5. Version 4 went to the third round of the second model's review.
 - **Version 2:** the owner's failed-request rule.
 - **Version 3:** the reviewer's first-round findings, each answered (section 5), with the changes they led to.
 - **Version 4:** the reviewer's second-round findings (section 6): the zero-cost test narrowed, the promise about the
   provider's message removed, and two wording changes.
+- **Version 5:** approved by the second model at round 3 on commit 2deb9f1, with two follow-ups (section 7), folded
+  into the next commit with no further review round.
 
 Branch `stage-b-merge2`. For the owner, and for the second model's review. The code goes to the reviewer as text pasted
 into the message, not as attached files: `~/hc-work/stage-b/review_safeguard1_paste.md` holds this description
@@ -44,7 +46,7 @@ own client (`hypocurate/reading/client.py`). The steps, for each request:
      - the total for all live readings, ever;
      - the site's monthly cap ($50), which now counts readings too.
 
-     Each call counts at its cost, or at its largest possible cost while unfinished.
+     Each call counts at its cost, or at its reserved amount while unfinished.
    - **A refused request:** nothing is sent. The refusal is written to `audit_log` in the same transaction, and the
      reading ends "stopped" with the cap's name.
    - **An accepted request:** the call is recorded in `model_call` as started, with its role (`reader` or
@@ -59,7 +61,7 @@ own client (`hypocurate/reading/client.py`). The steps, for each request:
      keeps its reservation, whatever status it carries. Its row holds zero tokens, zero cost and the code
      `refused_not_billed`. Stage A's ledger settled such a request the same way, as "unsent".
    - **failed after the stream opened, or with an unknown outcome** (a dropped connection): no usage, counted at its
-     largest possible cost (`cost_unknown`). A worker restart leaves the call interrupted, counted the same way.
+     reserved amount (`cost_unknown`). A worker restart leaves the call interrupted, counted the same way.
 
    **What a failed request leaves behind:**
    - **The error detail:** for a refusal, the row also keeps three things (Stage B item 4): the HTTP status, the
@@ -95,17 +97,18 @@ own client (`hypocurate/reading/client.py`). The steps, for each request:
    - **The question:** can two requests both pass a cap on a stale total?
 2. **The per-paper limit.**
    - **The rule:** each request is checked against the limit with the calls so far, each counted at its cost or,
-     while unfinished, at its largest possible cost. A request that fits exactly is sent; one cent more is refused.
+     while unfinished, at its reserved amount. A request that fits exactly is sent; one cent more is refused.
    - **What the record shows** (round 2): no request exceeded its reservation in the 2,407-request Stage A ledger;
      live reservations include a 1,000-token allowance and the applicable cache-write premium. The largest
      actual/reserved ratio was 0.9947. The input count is the provider's estimate, so this is an observation, not a
      guarantee.
-   - **If a request ever cost more than its reservation,** it would be recorded at its real cost and counted from
-     then on, so the next reservation sees it. The overshoot can only come from input billed beyond the count plus
+   - **If a request ever cost more than its reservation** (wording settled in round 3): when final usage is
+     available, the site records actual cost and subsequent reservations include it. When usage is unavailable, the
+     site continues to count the reservation. Any actual charge above that amount remains unobserved. The overshoot can only come from input billed beyond the count plus
      1,000 tokens, priced at the input rate: at most $0.005 for each 1,000 such tokens at today's prices for the
      reader's models (Opus 5.5 at $4 per million input tokens, times 1.25 for a cache write). Output cannot overshoot,
-     because the reservation holds the whole output limit. A reading sends one request at a time, so a cap can be
-     passed by at most one such overshoot for each reading running at that moment. In the ledger the provider billed
+     because the reservation holds the whole output limit. A reading sends one request at a time, so for overruns that
+     settle with usage a cap can be passed by at most one such overshoot for each reading running at that moment. In the ledger the provider billed
      between 60 and 969 tokens fewer than it counted; an overshoot of even $0.01 would need the count to fall short
      by 3,000 tokens.
    - **The consequence:** a text request reserves about $1.33 and usually costs $0.25 to $0.75, so a limit just above
@@ -120,7 +123,7 @@ own client (`hypocurate/reading/client.py`). The steps, for each request:
      the stream sends the request (`MessageStreamManager.__enter__`), so an HTTP error status is raised there and
      `opened` stays false. An error event after the stream opened is raised from inside it, so `opened` is true and
      the call counts in full.
-   - **Counted at its largest possible cost:** anything after the stream opened, and any other exception, whatever
+   - **Counted at its reserved amount:** anything after the stream opened, and any other exception, whatever
      status it carries (an exception that carries status 200, or one of another class that carries 500). A stranded
      "started" row counts in full until it is closed, and after.
    - **How the analysis runs differ:** they count every failed call at its largest possible cost (register
@@ -258,18 +261,21 @@ earlier wording in their history.
 ## 4. The amendment to CLAUDE.md rule 12 (approved by the owner on 2026-12-01)
 
 Rule 12 today ends with the Stage A ledger, "not in `model_call` and not counted by the site's $50 monthly cap until
-Stage B joins the two. The site's caps and spending code are unchanged." The addition, as approved, with its failed
-request sentence in the wording settled in round 1:
+Stage B joins the two. The site's caps and spending code are unchanged." The addition, as approved. Its failed-request
+sentence was settled in round 1 and reworded by the owner on 2026-12-01 after round 3 (option A): it now names the
+one kind of refusal that counts at zero, and says "reserved amount". The earlier sentence read: "A request the
+provider refused with a confirmed error status before the stream opened counts at zero; one that failed after the
+stream opened, or whose outcome is unknown, counts at its largest possible cost."
 
 > **Stage B, live readings (owner, 2026-11-30):** a live reading's requests (re-reads and uploads, made by the site's
 > client in `hypocurate/reading/`) are recorded in `model_call`, one row per request, written before it is sent with
 > its largest possible cost, with the role reader or figure_reader and its reading job. Before each request code
 > refuses it if it would pass the reading's per-paper limit, the total for all live readings, or the site's $50 monthly
 > cap; a refusal sends nothing and ends the reading. The three caps on readings (per paper, per visit, total; $3, 3,
-> $15 to start) are Render settings, recorded by the site when they change. A request the provider refused with a
-> confirmed error status before the stream opened counts at zero; one that failed after the stream opened, or whose
-> outcome is unknown, counts at its largest possible cost. The per-visit cap is a courtesy limit tied to a sign-in; the
-> total is the real bound. The Stage A ledger is not used by the site.
+> $15 to start) are Render settings, recorded by the site when they change. A request the provider refused
+> before the stream opened, which means only the Anthropic SDK's own HTTP status error with a status of 400 or above,
+> counts at zero; any other failed request, including one whose outcome is unknown, counts at its reserved amount. The
+> per-visit cap is a courtesy limit tied to a sign-in; the total is the real bound. The Stage A ledger is not used by the site.
 
 ## 5. Round 1: the reviewer's findings, and what changed (owner's sorting, 2026-12-01)
 
@@ -288,7 +294,18 @@ request sentence in the wording settled in round 1:
 
 | Item | Finding | What changed |
 |---|---|---|
-| 1 (point 4) | The zero-cost branch accepted any exception carrying a status code | Zero only for the SDK's own HTTP status error (`anthropic.APIStatusError`) with a status of 400 or above, before the stream opened (`provider_refused`). Anything else keeps its reservation, counted at its largest possible cost. The token count's two-in-a-row counting uses the same test. The old finish codes for that branch could no longer occur and were removed: every other failure is `cost_unknown` |
+| 1 (point 4) | The zero-cost branch accepted any exception carrying a status code | Zero only for the SDK's own HTTP status error (`anthropic.APIStatusError`) with a status of 400 or above, before the stream opened (`provider_refused`). Anything else keeps its reservation, counted at its reserved amount. The token count's two-in-a-row counting uses the same test. The old finish codes for that branch could no longer occur and were removed: every other failure is `cost_unknown` |
 | 2 (item A, point 8) | The description promised that no request content is stored, but the message keeps unquoted text | The owner keeps the message as stored (at most 200 characters, quoted text removed) in the call's row and the job's error, because it says why a request failed. The promise is removed from the code's comments, this description and the register: an unquoted echo of request content could remain |
 | 3a (point 2) | "Upper bound for every request" is an observation, not a guarantee | Point 2 restates the record as observed, and says what happens if a request ever costs more than its reservation and how large that could be |
 | 3b (additional finding) | Settlement prices every cache write at the 5-minute rate | Only 5-minute cache marks are supported; the frozen reader uses only those, now tested on a real reading's requests. 1-hour settlement is not built |
+
+## 7. Round 3: approved, with two follow-ups (owner, 2026-12-01)
+
+The second model approved safeguard 1 for the frozen reader at round 3, on commit 2deb9f1, confirming items 1, 2 and
+3b. Its two follow-ups change no spending logic and were folded into the next commit, with no separate review round:
+
+| Follow-up | What changed |
+|---|---|
+| 1. Test | The unquoted-marker test pinned the kept message only by a prefix check, which an empty message also passes. It now asserts that the kept message equals the first 200 characters of the provider's message. Mutation check: a client that keeps an empty message now fails it (the old check passed it) |
+| 2. Wording | Point 2 now says: "When final usage is available, the site records actual cost and subsequent reservations include it. When usage is unavailable, the site continues to count the reservation. Any actual charge above that amount remains unobserved." The "at most one overshoot per running reading" sentence is limited to overruns that settle with usage. Where "largest possible cost" described a call whose outcome is unknown, it now says "reserved amount", here, in the register (`reading_spending_path`, `reading_caps`) and in the code's comments. The rule 12 amendment's failed-request sentence in section 4 was reworded by the owner (option A, 2026-12-01) |
+| Owner, after round 3 | Item 4 of `docs/sprint2/post_pilot_list.md` (2026-10-23) promised a test that a planted prompt string never appears in a failed call's row. The October sentence is kept, with a dated note: the test covers a string inside quotes; an unquoted echo can remain, kept within 200 characters with only the three fields stored (option A, 2026-12-01) |

@@ -10,7 +10,7 @@ Items deferred from the pilot, each with its source. None of them blocks the mer
 
 ## Carried from earlier decisions
 
-4. **Error reason on failed provider calls** (owner, 2026-10-23, approved as a safeguard change): store the HTTP status, the provider's error type and at most 200 characters of its message on the model_call row, with a test that a planted prompt string never appears there.
+4. **Error reason on failed provider calls** (owner, 2026-10-23, approved as a safeguard change): store the HTTP status, the provider's error type and at most 200 characters of its message on the model_call row, with a test that a planted prompt string never appears there. *Narrowed by the owner on 2026-12-01 (safeguard 1, round 2): the test shows that a planted string inside quotes never appears. An unquoted echo of request content can remain in the message; a second test shows it is kept within the 200 characters, with only the three fields stored.*
    - It needs a column on `model_call`. 0010 adds no column to an existing table, because the six reference dumps read every column. So it is a later migration.
 5. **The survivor default should flip when the paper states the number and the compilation's value is a digitization** (owner, 2026-10-23; design open point in `pilot_rereport_survivor`).
 6. **The full second-model review of the whole branch** (owner's condition (d) for the merge).
