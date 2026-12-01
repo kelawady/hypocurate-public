@@ -19,13 +19,18 @@ It has the frozen client's interface (`send(...)` returning `reader.client.Reply
 3. send it (streamed), outside any transaction;
 4. finish the call once (owner, 2026-12-01, the failed-request rule):
    - succeeded, with its usage and cost (`ledger.request_cost`, as Stage A priced it);
-   - failed with an error status before any of the answer arrived: the provider did not bill it, so it counts at zero
-     (zero tokens, zero cost, the code `refused_not_billed`), as Stage A's ledger settled such a request as "unsent";
-   - failed after the answer began, or with an unknown outcome (a dropped connection): no usage, counted at its
-     largest possible cost (`cost_unknown`); a worker restart leaves it interrupted, counted the same way;
-   and for an error status, its HTTP status, error type and at most 200 characters of its message, quoted text
-   removed (Stage B item 4). Two error statuses in a row end the reading failed, with the provider's status and
-   error type as the reason (`ProviderFailing`), rather than going on request after request.
+   - refused by the provider before any of the answer arrived, which means only the SDK's own HTTP status error
+     (`anthropic.APIStatusError`) with a status of 400 or above, raised before the stream opened (round 2 of the
+     second model's review, point 4): the provider did not bill it, so it counts at zero (zero tokens, zero cost, the
+     code `refused_not_billed`), as Stage A's ledger settled such a request as "unsent";
+   - anything else (after the answer began, an unknown outcome such as a dropped connection, or any other exception,
+     whatever status it carries): no usage, counted at its largest possible cost (`cost_unknown`); a worker restart
+     leaves it interrupted, counted the same way;
+   and for a refusal, its HTTP status, error type (as the provider gave it, at most 80 characters) and the provider's
+   message, at most 200 characters with quoted text removed (Stage B item 4). The message is kept because it says why
+   the request failed; an unquoted echo of request content could remain in it (owner, 2026-12-01). Two refusals in a
+   row end the reading failed, with the provider's status and error type as the reason (`ProviderFailing`), rather
+   than going on request after request.
 
 Each step writes a progress event (counts and amounts only). The Stage A ledger and its $150 are never touched.
 """
@@ -69,9 +74,9 @@ class CapRefused(Exception):
 
 class ProviderError(Exception):
     """A request the provider did not answer (owner, 2026-12-01, the second model's review, point 8). It replaces the
-    SDK's own exception, whose text may echo the request, so nothing but these words can be stored or shown: for an
-    error status, the HTTP status, the error type and the scrubbed message the call's row keeps; otherwise the kind of
-    failure only."""
+    SDK's own exception, so that only these words are stored or shown: for a refusal, the HTTP status, the error type
+    and the message the call's row keeps (`error_detail`); otherwise the kind of failure only. The kept message can
+    still hold an unquoted echo of request content (owner, 2026-12-01, round 2)."""
 
     def __init__(self, detail: dict | None = None, kind: str | None = None):
         self.detail, self.kind = detail, kind
@@ -121,7 +126,10 @@ def _cache_marks(node):
 def cache_write_factor(system, messages, tools) -> Decimal:
     """Review point 2 (owner, 2026-12-01): the highest input rate a request can be billed, as a multiple of the base
     rate. 1 with no cache mark; a cache write otherwise: 1.25 for the 5-minute kind (the frozen formula pass asks for
-    it: {"type": "ephemeral"}, no ttl), 2 for the 1-hour kind. An unknown lifetime is reserved at the highest."""
+    it: {"type": "ephemeral"}, no ttl), 2 for the 1-hour kind. An unknown lifetime is reserved at the highest.
+    Round 2: settlement (`ledger.request_cost`) prices every cache write at the 5-minute rate, so only 5-minute marks
+    are supported; the frozen reader uses only those (tested on a real reading's requests). 1-hour settlement is not
+    built."""
     factors = [CACHE_WRITE_FACTORS.get(m.get("ttl"), max(CACHE_WRITE_FACTORS.values()))
                for m in _cache_marks([system, messages, tools])]
     return max(factors, default=Decimal(1))
@@ -140,12 +148,24 @@ def _plain(block) -> dict:
     return block.model_dump() if hasattr(block, "model_dump") else dict(block)
 
 
-def error_detail(error: Exception) -> dict | None:
-    """Item 4: an error status the provider returned, as three fields; None for anything else. The message keeps at
-    most 200 characters, with quoted text removed, so nothing the request carried is stored."""
+def provider_refused(error: Exception) -> bool:
+    """Round 2 of the second model's review, point 4 (owner, 2026-12-01): a refusal is the SDK's own HTTP status error
+    with a status of 400 or above, and nothing else. Only a refusal raised before the stream opened counts at zero and
+    counts toward the two-in-a-row rule; any other exception keeps its reservation, whatever status it carries."""
+    import anthropic
     status = getattr(error, "status_code", None)
-    if status is None:
+    return (isinstance(error, anthropic.APIStatusError) and isinstance(status, int) and not isinstance(status, bool)
+            and status >= 400)
+
+
+def error_detail(error: Exception) -> dict | None:
+    """Item 4: a refusal (`provider_refused`) as three fields; None for anything else. The HTTP status; the error type
+    as the provider gave it, at most 80 characters; the provider's message, at most 200 characters, with quoted text
+    removed. The message is kept because it says why the request failed (owner, 2026-12-01, round 2). An unquoted echo
+    of request content could remain in it; only quoted text is removed."""
+    if not provider_refused(error):
         return None
+    status = error.status_code
     body = getattr(error, "body", None) or {}
     inner = body.get("error") if isinstance(body, dict) else None
     kind = (inner or {}).get("type") if isinstance(inner, dict) else None
@@ -153,15 +173,6 @@ def error_detail(error: Exception) -> dict | None:
     message = re.sub(r"'[^']*'|\"[^\"]*\"", "'…'", str(message or type(error).__name__))
     return {"http_status": int(status), "error_type": str(kind or type(error).__name__)[:80],
             "message": message[:ERROR_MESSAGE_MAX]}
-
-
-def _finish_code(error: Exception, opened: bool) -> str:
-    status = getattr(error, "status_code", None)
-    if opened or status is None:
-        return "cost_unknown"            # it may have been billed: counted at its largest possible cost
-    if status in (401, 403):
-        return "model_auth"
-    return "provider_unavailable" if status >= 500 or status == 429 else "provider_rejected"
 
 
 class RecordedClient:
@@ -251,10 +262,11 @@ class RecordedClient:
     def _failed(self, error: Exception, role: str, *, call_id: int | None, opened: bool):
         """A request (or its token count, `call_id` None) that the provider did not answer: finish its row, keep the
         count of error statuses in a row, and raise ProviderError or ProviderFailing, never the SDK's exception.
-        - An error status before the stream opened (or from the count): not billed. Its row, if any, counts at zero;
-          it adds one to the count in a row; at PROVIDER_ERRORS_TO_END the reading ends (ProviderFailing).
-        - Anything else (after the stream opened, or no status: a dropped connection): its row counts at its largest
-          possible cost; the count in a row is left as it was (owner, 2026-12-01: neither adds nor resets)."""
+        - A refusal (`provider_refused`) before the stream opened (or from the count): not billed. Its row, if any,
+          counts at zero; it adds one to the count in a row; at PROVIDER_ERRORS_TO_END the reading ends.
+        - Anything else (after the stream opened, or any other exception, whatever status it carries): its row counts
+          at its largest possible cost (`cost_unknown`); the count in a row is left as it was (owner, 2026-12-01:
+          neither adds nor resets)."""
         detail = None if opened else error_detail(error)
         if detail is not None:
             if call_id is not None:
@@ -266,7 +278,7 @@ class RecordedClient:
                                       f"(HTTP {detail['http_status']}, {detail['error_type']})") from None
             raise ProviderError(detail=detail) from None
         if call_id is not None:
-            self._finish(call_id, "failed", code=_finish_code(error, opened))
+            self._finish(call_id, "failed", code="cost_unknown")     # it may have been billed: in full
             self._event("request_finished", {"role": role, "status": "failed"})
         raise ProviderError(kind=type(error).__name__) from None
 

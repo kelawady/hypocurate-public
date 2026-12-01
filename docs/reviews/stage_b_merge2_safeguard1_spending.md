@@ -1,8 +1,10 @@
 # Stage B merge 2, safeguard 1: the spending path of a live reading (stop 3)
 
-Version 2026-12-01 v3, for the second round of the second model's review.
+Version 2026-12-01 v4, for the third round of the second model's review.
 - **Version 2:** the owner's failed-request rule.
 - **Version 3:** the reviewer's first-round findings, each answered (section 5), with the changes they led to.
+- **Version 4:** the reviewer's second-round findings (section 6): the zero-cost test narrowed, the promise about the
+  provider's message removed, and two wording changes.
 
 Branch `stage-b-merge2`. For the owner, and for the second model's review. The code goes to the reviewer as text pasted
 into the message, not as attached files: `~/hc-work/stage-b/review_safeguard1_paste.md` holds this description
@@ -33,6 +35,10 @@ own client (`hypocurate/reading/client.py`). The steps, for each request:
        the rate is a cache write's, 1.25 times base. A 1-hour mark would be reserved at 2 times base, and an unknown
        lifetime at the highest. A test bills a request with every input token written to the cache and the whole
        output limit used, and the cost stays within the reservation.
+     - **Only 5-minute cache marks are supported** (round 2). Settlement prices every cache write at the 5-minute
+       rate, because the provider's usage reaches the price table as one total of cache-written tokens. The frozen
+       reader uses only 5-minute marks, and a test checks every request of a real reading on the site's path for any
+       other kind. 1-hour settlement is not built.
    - **The refusal:** the request is refused if the job's calls so far plus this one would pass:
      - the job's per-paper limit, stored on the job when it was queued;
      - the total for all live readings, ever;
@@ -47,21 +53,25 @@ own client (`hypocurate/reading/client.py`). The steps, for each request:
 4. **Finish the call exactly once.** The update trigger (migration 0005's `hc_model_call_update`, which 0012 extends)
    refuses any change to a call that is no longer "started". There are three ways to finish:
    - **succeeded:** with its usage and cost, priced as Stage A priced it (`reader/ledger.request_cost`);
-   - **a confirmed error status from the provider before the stream opened** (a bad key, a rate limit, an overload,
-     a malformed request): not billed, counted at zero. Its row holds zero tokens, zero cost and the code
+   - **a refusal from the provider before the stream opened** (a bad key, a rate limit, an overload, a malformed
+     request): not billed, counted at zero. A refusal is only the SDK's own HTTP status error
+     (`anthropic.APIStatusError`) with a status of 400 or above (`provider_refused`, round 2). Any other exception
+     keeps its reservation, whatever status it carries. Its row holds zero tokens, zero cost and the code
      `refused_not_billed`. Stage A's ledger settled such a request the same way, as "unsent".
    - **failed after the stream opened, or with an unknown outcome** (a dropped connection): no usage, counted at its
      largest possible cost (`cost_unknown`). A worker restart leaves the call interrupted, counted the same way.
 
    **What a failed request leaves behind:**
-   - **The error detail:** for an error status, the row also keeps three things (Stage B item 4): the HTTP status,
-     the provider's error type, and at most 200 characters of its message, with any quoted text removed.
+   - **The error detail:** for a refusal, the row also keeps three things (Stage B item 4): the HTTP status, the
+     error type as the provider gave it (at most 80 characters), and the provider's message, at most 200 characters,
+     with quoted text removed. The message is kept because it says why a request failed (owner, round 2). An unquoted
+     echo of request content could remain in it.
    - **What the rest of the reading sees:** the site's own error (`ProviderError`), whose words come only from those
-     three fields, or for a failure with no status, from the kind of failure. The SDK's exception, whose text could
-     echo the request, goes no further.
-   - **Two error statuses in a row** end the reading "failed", with the provider's status and error type as the
-     reason. The token count counts too, with no call row and nothing counted as spent. A success in between starts
-     the count again; a failure with no status neither adds to it nor resets it.
+     three fields, or for any other failure, from the kind of failure. The SDK's exception and its own text go no
+     further.
+   - **Two refusals in a row** end the reading "failed", with the provider's status and error type as the reason.
+     The token count counts too, under the same test, with no call row and nothing counted as spent. A success in
+     between starts the count again; any other failure neither adds to it nor resets it.
 
 **What is outside this path:**
 - **Before a reading is queued,** the web service also refuses a new reading when:
@@ -86,8 +96,18 @@ own client (`hypocurate/reading/client.py`). The steps, for each request:
 2. **The per-paper limit.**
    - **The rule:** each request is checked against the limit with the calls so far, each counted at its cost or,
      while unfinished, at its largest possible cost. A request that fits exactly is sent; one cent more is refused.
-   - **The reservation is an upper bound** for every request the frozen reader sends (section 1, step 2). The record
-     agrees: no request of 2,407 cost more than its reservation (largest actual/reserved 0.9947).
+   - **What the record shows** (round 2): no request exceeded its reservation in the 2,407-request Stage A ledger;
+     live reservations include a 1,000-token allowance and the applicable cache-write premium. The largest
+     actual/reserved ratio was 0.9947. The input count is the provider's estimate, so this is an observation, not a
+     guarantee.
+   - **If a request ever cost more than its reservation,** it would be recorded at its real cost and counted from
+     then on, so the next reservation sees it. The overshoot can only come from input billed beyond the count plus
+     1,000 tokens, priced at the input rate: at most $0.005 for each 1,000 such tokens at today's prices for the
+     reader's models (Opus 5.5 at $4 per million input tokens, times 1.25 for a cache write). Output cannot overshoot,
+     because the reservation holds the whole output limit. A reading sends one request at a time, so a cap can be
+     passed by at most one such overshoot for each reading running at that moment. In the ledger the provider billed
+     between 60 and 969 tokens fewer than it counted; an overshoot of even $0.01 would need the count to fall short
+     by 3,000 tokens.
    - **The consequence:** a text request reserves about $1.33 and usually costs $0.25 to $0.75, so a limit just above
      a paper's real cost can stop a reading on a reservation.
    - **The rehearsal:** the cost rehearsal (step 9) reports, for each paper, the peak of settled cost plus open
@@ -95,12 +115,14 @@ own client (`hypocurate/reading/client.py`). The steps, for each request:
 3. **The total.** Every live reading's calls, ever, count toward it, whatever the job's status. It never resets, and
    raising the setting makes more available. "Ever" depends on keeping the accounting rows, which are never deleted.
 4. **Unfinished and failed calls.**
-   - **Counted at zero:** a confirmed error status from the provider before the stream opened. In this SDK (anthropic
-     2.14.0), entering the stream sends the request (`MessageStreamManager.__enter__`), so an HTTP error status is
-     raised there and `opened` stays false. An error event after the stream opened is raised from inside it, so
-     `opened` is true and the call counts in full.
-   - **Counted at its largest possible cost:** anything after the stream opened, and any failure with no status. A
-     stranded "started" row counts in full until it is closed, and after.
+   - **Counted at zero:** a refusal before the stream opened, which means only the SDK's own HTTP status error
+     (`anthropic.APIStatusError`) with a status of 400 or above (round 2). In this SDK (anthropic 2.14.0), entering
+     the stream sends the request (`MessageStreamManager.__enter__`), so an HTTP error status is raised there and
+     `opened` stays false. An error event after the stream opened is raised from inside it, so `opened` is true and
+     the call counts in full.
+   - **Counted at its largest possible cost:** anything after the stream opened, and any other exception, whatever
+     status it carries (an exception that carries status 200, or one of another class that carries 500). A stranded
+     "started" row counts in full until it is closed, and after.
    - **How the analysis runs differ:** they count every failed call at its largest possible cost (register
      `request_failure_policy`). The month therefore counts a refused request two ways: a run's at its largest cost,
      a reading's at zero.
@@ -127,15 +149,18 @@ own client (`hypocurate/reading/client.py`). The steps, for each request:
      absent, thinking present or absent, and the output schema absent.
    - **The code to check:** the frozen client's `send` is in the code section.
 8. **The error detail, provider text, and repeated errors.**
-   - **What is stored:** the HTTP status (a number) and the error type (text), as the database now requires, and the
-     message with quoted text removed, at most 200 characters.
-   - **Nowhere else:**
-     - the job's error is built from those fields only;
-     - any other error is stored with quoted text and numbers replaced;
-     - events carry fixed fields;
-     - neither the frozen reader nor the site's reading code prints or logs an exception's text.
-   - **A stated limit:** I cannot show a case where this provider echoes request content without quotes, and I have no
-     sample of its error texts that does. If it did, the unquoted part would be kept, within 200 characters.
+   - **What is stored:** the HTTP status (a number) and the error type as the provider gave it (text, at most 80
+     characters), as the database now requires, and the provider's message, at most 200 characters, with quoted text
+     removed.
+   - **The owner's decision (round 2):** the message is kept, because it is what says why a request failed. An
+     unquoted echo of request content could remain in it. No claim is made that request content is never stored.
+   - **Where it goes:**
+     - the call's row (`model_call.error_detail`);
+     - the job's error, which is built from those three fields only;
+     - nowhere else: any other error is stored with quoted text and numbers replaced; events carry fixed fields; and
+       neither the frozen reader nor the site's reading code prints or logs an exception's text.
+   - **The tests:** a marker inside quotes is removed; a marker without quotes is kept within the limit, and the test
+     asserts only the three fields, the limit and the job's error built from them.
    - **Repeated errors:** two error statuses in a row end the reading, the token count included, in the text stage
      and in the figure stage.
 9. **The caps' settings.**
@@ -157,7 +182,7 @@ own client (`hypocurate/reading/client.py`). The steps, for each request:
 
 ## 3. Tests (all passing)
 
-`tests/test_reading_spending.py`, 50 tests:
+`tests/test_reading_spending.py`, 55 tests:
 - **Recording:**
   - each request is recorded before it is sent, and finished once with its cost;
   - each purpose under its role;
@@ -168,14 +193,18 @@ own client (`hypocurate/reading/client.py`). The steps, for each request:
   - the total across readings;
   - the month counting readings;
   - a stop before the reservation.
-- **The reservation as an upper bound:**
+- **The reservation:**
   - a cache-marked request reserved at 1.25 times base (no lifetime, or "5m") and 2 times base ("1h");
   - an unmarked one as before;
-  - the worst case (every input token written to the cache, the whole output used) within its reservation.
+  - the worst case (every input token written to the cache, the whole output used) within its reservation;
+  - no request of a real reading on the site's path carries a cache mark other than the 5-minute kind (round 2).
 - **Failures:**
   - a refusal before any answer leaves the per-paper, total and month figures unchanged (401, 429, 529, 400);
   - anything possibly billed counted in full;
-  - the error detail's fields, a planted prompt string kept out, the 200-character cut;
+  - the error detail's fields, a planted prompt string in quotes kept out, the 200-character cut;
+  - an unquoted planted string kept within the limit, in the three fields only (round 2);
+  - only the SDK's own status error of 400 or above, before the stream opened, counted at zero; a status 200 and
+    another class carrying 500 counted in full, and neither counts toward two in a row at the token count (round 2);
   - two in a row end the reading, and a success resets the count;
   - a connection failure neither adds nor resets.
 - **Through the reading process:**
@@ -217,6 +246,12 @@ Round 1:
 - no type checks on the error detail (3);
 - the cache rate ignored (4).
 
+Round 2:
+- any exception counted at zero if it carries a status, not only the SDK's own (2);
+- a status below 400 counted at zero (2);
+- a 1-hour cache mark added to the site's requests (2);
+- the message not cut to 200 characters (2).
+
 **Register:** `reading_spending_path`, `reading_jobs`, `call_error_detail` and `reading_caps` updated, with their
 earlier wording in their history.
 
@@ -248,3 +283,12 @@ request sentence in the wording settled in round 1:
 | F (point 5) | A refusal swallowed outside the figure loop | The reading process raises a kept refusal before storing |
 | G (finding 2) | The database accepted a non-numeric status or a non-text type | The check requires both |
 | H to N | Wording and evidence | Sections 1 and 2 above |
+
+## 6. Round 2: the reviewer's remaining findings, and what changed (owner, 2026-12-01)
+
+| Item | Finding | What changed |
+|---|---|---|
+| 1 (point 4) | The zero-cost branch accepted any exception carrying a status code | Zero only for the SDK's own HTTP status error (`anthropic.APIStatusError`) with a status of 400 or above, before the stream opened (`provider_refused`). Anything else keeps its reservation, counted at its largest possible cost. The token count's two-in-a-row counting uses the same test. The old finish codes for that branch could no longer occur and were removed: every other failure is `cost_unknown` |
+| 2 (item A, point 8) | The description promised that no request content is stored, but the message keeps unquoted text | The owner keeps the message as stored (at most 200 characters, quoted text removed) in the call's row and the job's error, because it says why a request failed. The promise is removed from the code's comments, this description and the register: an unquoted echo of request content could remain |
+| 3a (point 2) | "Upper bound for every request" is an observation, not a guarantee | Point 2 restates the record as observed, and says what happens if a request ever costs more than its reservation and how large that could be |
+| 3b (additional finding) | Settlement prices every cache write at the 5-minute rate | Only 5-minute cache marks are supported; the frozen reader uses only those, now tested on a real reading's requests. 1-hour settlement is not built |

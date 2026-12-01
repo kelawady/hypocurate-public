@@ -181,7 +181,7 @@ def _status_error(status, kind, message):
                                                                                              "message": message}})
 
 
-def test_an_error_status_keeps_its_status_type_and_message_without_anything_the_request_carried(w):
+def test_an_error_status_keeps_its_status_type_and_message_with_quoted_text_removed(w):
     j, _ = running_job(w, 3)
     error = _status_error(529, "overloaded_error", f"Overloaded while reading '{PLANTED} and more of the prompt'")
     sdk = RC.FakeSDK(("open", error))
@@ -412,7 +412,7 @@ def _events_text(w, j):
     return json.dumps(w.rows("SELECT kind, detail FROM reading_event WHERE job_id = :j", j=j), default=str)
 
 
-def test_a_provider_s_message_reaches_no_stored_text_nor_any_event_through_do_job(w, fixed):
+def test_a_quoted_marker_in_a_provider_s_message_reaches_no_stored_text_nor_any_event_through_do_job(w, fixed):
     """A (point 8): the job's error is built from the call's three scrubbed fields, never from the SDK's text."""
     j, _ = running_job(w, 3)
     sdk = RC.FakeSDK(("open", _status_error(400, "invalid_request_error",
@@ -632,3 +632,70 @@ def test_the_reservation_covers_a_full_output_with_every_input_token_written_to_
     client(w, j, RC.FakeSDK(RC.FakeMessage("{}", usage=worst))).send(**request(messages=_cached()))
     (_, _, max_cost, cost, _, _), = calls(w, j)
     assert cost <= max_cost
+
+
+# --- the second model's review of safeguard 1, round 2 (owner, 2026-12-01) -------------------------------------------
+
+class NotTheSDKsStatusError(Exception):
+    """An exception of another class that happens to carry a status code and an error body."""
+    status_code = 500
+    body = {"type": "error", "error": {"type": "api_error", "message": "odd"}}
+
+
+def _status_200_error():
+    return _status_error(200, "api_error", "an error raised on a successful response")
+
+
+@pytest.mark.parametrize("make", [_status_200_error, NotTheSDKsStatusError], ids=["status 200", "another class"])
+def test_only_the_sdk_s_own_status_error_of_400_or_above_before_the_stream_opened_counts_at_zero(w, make):
+    """Round 2, point 4: zero only for the SDK's HTTP status error, status 400 or above, before the stream opened.
+    Anything else keeps its reservation: counted at its largest possible cost, with no error detail."""
+    j, _ = running_job(w, 3)
+    before = _figures(w, j)
+    with pytest.raises(RCL.ProviderError):
+        client(w, j, RC.FakeSDK(("open", make()))).send(**request())
+    assert _figures(w, j)["per_paper"] - before["per_paper"] == M
+    assert calls(w, j)[0][3:] == (None, "cost_unknown", None)
+
+
+def test_the_token_count_s_two_in_a_row_counts_only_the_sdk_s_own_status_error_of_400_or_above(w):
+    """Round 2, point 4, the count path: an exception that is not the SDK's status error of 400 or above neither adds
+    to the count in a row nor ends the reading."""
+    j, _ = running_job(w, 3)
+    s529 = _status_error(529, "overloaded_error", "x")
+    sdk = CountRefusing([NotTheSDKsStatusError(), _status_200_error(), NotTheSDKsStatusError(), s529])
+    c = client(w, j, sdk)
+    for _ in range(4):
+        with pytest.raises(RCL.ProviderError) as e:
+            c.send(**request())
+        assert not isinstance(e.value, RCL.ProviderFailing)
+    assert c.errors_in_a_row == 1 and calls(w, j) == [] and sdk.sent == []
+
+
+def test_an_unquoted_echo_in_the_provider_s_message_is_kept_within_the_limit_in_the_three_fields_only(w, fixed):
+    """Round 2, item A (owner, 2026-12-01): the provider's message is kept, at most 200 characters, with quoted text
+    removed, because it says why a request failed. An unquoted echo of request content could therefore remain; the
+    owner accepted that. So this test asserts only what is promised: the three fields, the length limit, and the job's
+    error built from those fields alone. It does not assert that the unquoted marker is absent."""
+    j, _ = running_job(w, 3)
+    message = f"bad request near {PLANTED} " + "y" * 400
+    sdk = RC.FakeSDK(("open", _status_error(400, "invalid_request_error", message)))
+    factory = lambda job, engine: (RCL.RecordedClient(engine, job.id, sdk_client=sdk), False)  # noqa: E731
+    assert CH.do_job(w.e, j, client_factory=factory) == "failed"
+    (_, _, _, cost, code, detail), = calls(w, j)
+    assert (cost, code) == (0, "refused_not_billed")
+    assert set(detail) == {"http_status", "error_type", "message"}
+    assert detail["http_status"] == 400 and detail["error_type"] == "invalid_request_error"
+    assert len(detail["message"]) <= RCL.ERROR_MESSAGE_MAX and message.startswith(detail["message"])
+    assert _job_text(w, j) == str(RCL.ProviderError(detail=detail))
+
+
+def test_no_request_on_the_site_s_path_carries_a_cache_mark_other_than_the_5_minute_kind(w, tmp_path):
+    """Round 2, the additional finding: settlement prices every cache write at the 5-minute rate, so only 5-minute
+    marks are supported. A real reading on the site's path (text, formula pass, figures) carries no other kind."""
+    import test_reading_access as TA
+    _, sdk, out, _ = TA._read(w, tmp_path)
+    assert out["outcome"] == "read"
+    marks = list(RCL._cache_marks([[k.get("system"), k["messages"], k.get("tools")] for k in sdk.sent + sdk.counted]))
+    assert marks                                                   # the formula pass asks for caching
+    assert all(m.get("ttl") in (None, "5m") for m in marks), marks
