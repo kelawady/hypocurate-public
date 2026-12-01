@@ -16487,5 +16487,62 @@
       "tests/test_migrations_step0012.py::test_a_failed_call_may_carry_its_status_type_and_message",
       "tests/test_migrations_step0012.py::test_an_error_detail_is_three_keys_on_a_failed_call_only"
     ]
+  },
+  {
+    "key": "site_reading_runner",
+    "name": "The site reads with reader version 2 as frozen, in the outside runner's order",
+    "state": "in_force",
+    "statement": "A live reading calls reader version 2's frozen functions in the order of the outside runner that produced the stored readings (~/hc-work/spall/scripts/v2_round.py, SHA-256 1ba6260c…): two text readings combined (profile spall_strength_v2_1), Stage A's formula pass (profile v1, as frozen), the figures, assembly at no cost. It refuses to start unless version 2's fingerprint, computed from the deployed files, is the frozen d0bbac37…. A fresh reading locates the figures with Stage A's frozen locator and reads every trace again, where the stored rounds reused saved locations and trace readings. The figures are read one at a time. When neither text reading is usable, the reading ends after stage 2 with no records and sends no figure request (the outside runner read the figures and discarded them). On the 14 development and diagnosed papers, with one deterministic stand-in for the model, the site's runner and the outside runner send the same requests in the same order and save the same files.",
+    "value": {
+      "text": "version 2 as frozen (d0bbac37…)",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "Every live re-read and upload: what is read, in what order, and with which reader.",
+    "reason": "Owner, 2026-11-30: decision B (no reader changes in merge 2) and the merge 2 plan, section 0, finding 1.",
+    "evidence": [
+      "docs/sprint2/stage_b_merge2_plan.md (sections 0 and 4)",
+      "docs/reviews/stage_b_merge2_step2_replay.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-30"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reading.freeze:V2_FROZEN",
+          "equals": "d0bbac372ec54ca8130d88636c4b5cdb561fbd3c7d4147b22bcb40cd669274e1"
+        },
+        {
+          "ref": "python:hypocurate.reading.freeze:PROFILE",
+          "equals": "spall_strength_v2_1"
+        },
+        {
+          "ref": "python:hypocurate.reading.freeze:FORMULA_PROFILE",
+          "equals": "spall_strength"
+        },
+        {
+          "ref": "python:hypocurate.reading.runner:read_paper"
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_reading_runner.py::test_the_site_pin_equals_the_freeze_test_s_pin",
+      "tests/test_reading_runner.py::test_the_deployed_reader_is_version_2_as_frozen",
+      "tests/test_reading_runner.py::test_a_changed_reader_is_refused_before_any_request",
+      "tests/test_reading_runner.py::test_the_five_stages_run_in_the_frozen_order_and_the_figures_one_at_a_time",
+      "tests/test_reading_runner.py::test_a_paper_with_no_usable_text_reading_ends_after_stage_2_with_no_figure_request"
+    ]
   }
 ]
