@@ -17,10 +17,15 @@ It has the frozen client's interface (`send(...)` returning `reader.client.Reply
    recorded as started (`model_call`, role reader or figure_reader, its reading job; migration 0012 refuses it unless
    the job is running and no stop was asked);
 3. send it (streamed), outside any transaction;
-4. finish the call once: succeeded with its usage and cost (`ledger.request_cost`, as Stage A priced it), or failed
-   with no usage, counted at its largest possible cost, with a fixed code and, for an error status from the
-   provider, its HTTP status, error type and at most 200 characters of its message, quoted text removed (Stage B
-   item 4).
+4. finish the call once (owner, 2026-12-01, the failed-request rule):
+   - succeeded, with its usage and cost (`ledger.request_cost`, as Stage A priced it);
+   - failed with an error status before any of the answer arrived: the provider did not bill it, so it counts at zero
+     (zero tokens, zero cost, the code `refused_not_billed`), as Stage A's ledger settled such a request as "unsent";
+   - failed after the answer began, or with an unknown outcome (a dropped connection): no usage, counted at its
+     largest possible cost (`cost_unknown`); a worker restart leaves it interrupted, counted the same way;
+   and for an error status, its HTTP status, error type and at most 200 characters of its message, quoted text
+   removed (Stage B item 4). Two error statuses in a row end the reading failed, with the provider's status and
+   error type as the reason (`ProviderFailing`), rather than going on request after request.
 
 Each step writes a progress event (counts and amounts only). The Stage A ledger and its $150 are never touched.
 """
@@ -47,6 +52,8 @@ CODES = {"per_paper_limit": "the next request would pass this paper's limit",
          "total_cap": "the next request would pass the total for all live readings",
          "month_cap": "the next request would pass the site's monthly cap"}
 ERROR_MESSAGE_MAX = 200
+PROVIDER_ERRORS_TO_END = 2      # error statuses in a row that end a reading (owner, 2026-12-01: "repeated")
+NOT_BILLED = "refused_not_billed"
 _AUDIT = text("INSERT INTO audit_log (run_id, role, stage, function, allowed, detail) "
               "VALUES (NULL, :role, 'reading', 'model_call', false, :d)").bindparams(bindparam("d", type_=JSONB))
 
@@ -58,6 +65,11 @@ class CapRefused(Exception):
     def __init__(self, code: str):
         self.code = code
         super().__init__(f"model call refused: {CODES[code]}")
+
+
+class ProviderFailing(Exception):
+    """The provider refused requests in a row: the reading ends failed, with the reason (`ends_reading`)."""
+    ends_reading = True
 
 
 class StopAsked(Exception):
@@ -105,6 +117,7 @@ class RecordedClient:
             sdk_client = anthropic.Anthropic(max_retries=0)
         self.sdk, self.engine, self.job_id = sdk_client, engine, int(job_id)
         self.total_cap = total_cap if total_cap is not None else caps.values()["total_usd"][0]
+        self.errors_in_a_row = 0
 
     def _event(self, kind: str, detail: dict) -> None:
         try:
@@ -182,12 +195,21 @@ class RecordedClient:
             with self.sdk.messages.stream(**args) as stream:
                 opened = True
                 message = stream.get_final_message()
-        except Exception as error:  # finish the call as failed (counted at its largest possible cost), then re-raise
-            self._finish(call_id, "failed", code=_finish_code(error, opened),
-                         detail=None if opened else error_detail(error))
-            self._event("request_finished", {"role": role, "status": "failed"})
+        except Exception as error:  # finish the call as failed, then re-raise
+            detail = None if opened else error_detail(error)
+            if detail is not None:            # an error status before any of the answer: not billed, counted at zero
+                self._finish(call_id, "failed", i=0, o=0, c=0, cost=Decimal(0), code=NOT_BILLED, detail=detail)
+                self._event("request_finished", {"role": role, "status": "failed", "cost": "0"})
+                self.errors_in_a_row += 1
+                if self.errors_in_a_row >= PROVIDER_ERRORS_TO_END:
+                    raise ProviderFailing(f"the provider refused {self.errors_in_a_row} requests in a row "
+                                          f"(HTTP {detail['http_status']}, {detail['error_type']})") from None
+            else:                             # it may have been billed: counted at its largest possible cost
+                self._finish(call_id, "failed", code=_finish_code(error, opened))
+                self._event("request_finished", {"role": role, "status": "failed"})
             raise
         seconds = time.monotonic() - started
+        self.errors_in_a_row = 0
         usage = _plain(message.usage)
         cost = L.request_cost(model, usage)
         cache_read = int(usage.get("cache_read_input_tokens") or 0)

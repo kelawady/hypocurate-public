@@ -184,10 +184,9 @@ def test_an_error_status_keeps_its_status_type_and_message_without_anything_the_
     with pytest.raises(type(error)):
         client(w, j, sdk).send(**request())
     (status, role, max_cost, cost, code, detail), = calls(w, j)
-    assert (status, cost, code) == ("failed", None, "provider_unavailable")
+    assert (status, cost, code) == ("failed", 0, "refused_not_billed")         # owner, 2026-12-01: not billed
     assert detail == {"http_status": 529, "error_type": "overloaded_error", "message": "Overloaded while reading '…'"}
     assert PLANTED not in json.dumps(w.rows("SELECT * FROM model_call"), default=str)
-    assert w.val("SELECT sum(coalesce(cost, max_cost)) FROM model_call WHERE reading_job_id = :j", j=j) == M
 
 
 def test_a_message_is_kept_to_200_characters(w):
@@ -195,7 +194,7 @@ def test_a_message_is_kept_to_200_characters(w):
     sdk = RC.FakeSDK(("open", _status_error(400, "invalid_request_error", "x" * 500)))
     with pytest.raises(Exception):
         client(w, j, sdk).send(**request())
-    assert len(calls(w, j)[0][5]["message"]) == 200 and calls(w, j)[0][4] == "provider_rejected"
+    assert len(calls(w, j)[0][5]["message"]) == 200 and calls(w, j)[0][4] == "refused_not_billed"
 
 
 def test_an_error_after_the_answer_began_is_counted_in_full_with_no_detail(w):
@@ -293,3 +292,90 @@ def test_the_web_service_records_its_cap_values_at_its_start_not_when_a_page_is_
     import inspect
     from hypocurate.web import main
     assert "record_caps(app)" in inspect.getsource(main)
+
+
+
+# --- the failed-request rule (owner, 2026-12-01) -------------------------------------------------------------------
+
+def _figures(w, j):
+    with w.e.connect() as conn:
+        return {"per_paper": conn.execute(text("SELECT coalesce(sum(coalesce(cost, max_cost)), 0) FROM model_call "
+                                               "WHERE reading_job_id = :j"), dict(j=j)).scalar(),
+                "total": RCL.total_spent(conn), "month": spend.month_total(conn)}
+
+
+@pytest.mark.parametrize("status,kind", [(401, "authentication_error"), (429, "rate_limit_error"),
+                                         (529, "overloaded_error"), (400, "invalid_request_error")])
+def test_a_request_refused_before_any_answer_leaves_the_per_paper_total_and_month_figures_unchanged(w, status, kind):
+    """Owner, 2026-12-01: the provider does not bill a request it refused; it counts at zero, and its row says so."""
+    j, _ = running_job(w, 3)
+    before = _figures(w, j)
+    sdk = RC.FakeSDK(("open", _status_error(status, kind, "refused")))
+    with pytest.raises(Exception):
+        client(w, j, sdk).send(**request())
+    assert _figures(w, j) == before
+    (row_status, _, max_cost, cost, code, detail), = calls(w, j)
+    assert (row_status, cost, code, detail["http_status"]) == ("failed", 0, "refused_not_billed", status)
+    assert w.rows("SELECT input_tokens, output_tokens, cached_tokens FROM model_call WHERE reading_job_id = :j",
+                  j=j) == [(0, 0, 0)]
+
+
+@pytest.mark.parametrize("outcome", [("read", ConnectionError("dropped")), ("open", ConnectionError("no connection")),
+                                     ("read", "status_after_answer_began")])
+def test_a_request_that_may_have_been_billed_still_counts_at_its_largest_possible_cost(w, outcome):
+    j, _ = running_job(w, 3)
+    if outcome[1] == "status_after_answer_began":
+        outcome = ("read", _status_error(529, "overloaded_error", "overloaded mid-stream"))
+    before = _figures(w, j)
+    with pytest.raises(Exception):
+        client(w, j, RC.FakeSDK(outcome)).send(**request())
+    after = _figures(w, j)
+    assert after["per_paper"] - before["per_paper"] == M and after["total"] - before["total"] == M
+    assert calls(w, j)[0][3:5] == (None, "cost_unknown")
+
+
+def test_two_error_statuses_in_a_row_end_the_reading_and_a_success_resets_the_count(w):
+    j, _ = running_job(w, 3)
+    sdk = RC.FakeSDK(("open", _status_error(529, "overloaded_error", "x")), RC.FakeMessage("{}"),
+                     ("open", _status_error(529, "overloaded_error", "x")),
+                     ("open", _status_error(401, "authentication_error", "x")))
+    c = client(w, j, sdk)
+    with pytest.raises(Exception) as first:
+        c.send(**request())
+    assert not isinstance(first.value, RCL.ProviderFailing)
+    c.send(**request())                                            # a success: the count starts again
+    with pytest.raises(Exception) as third:
+        c.send(**request())
+    assert not isinstance(third.value, RCL.ProviderFailing)
+    with pytest.raises(RCL.ProviderFailing, match=r"refused 2 requests in a row \(HTTP 401, authentication_error\)"):
+        c.send(**request())
+
+
+def test_a_reading_whose_provider_keeps_refusing_ends_failed_with_the_reason_and_sends_nothing_more(w, fixed,
+                                                                                                    monkeypatch):
+    """In the figure stage, where the frozen figure pass swallows each figure's error, the second refusal in a row
+    still ends the reading: the client keeps it, and the runner raises it after the figure."""
+    from hypocurate.reader.figures import locate as LOC
+    from hypocurate.reader.v2 import figure_pass as FP2
+    j, _ = running_job(w, 3)
+    answers = [RC.FakeMessage(json.dumps(TR.ANSWER)), RC.FakeMessage(json.dumps(TR.ANSWER)),
+               RC.FakeMessage(json.dumps({"additions": [], "notes": ""}))]
+    refusals = [("open", _status_error(529, "overloaded_error", "x")) for _ in range(5)]
+    sdk = RC.FakeSDK(*answers, *refusals)
+    monkeypatch.setattr(LOC, "locate_figures", lambda *a: ([dict(f) for f in TR.FIGURES], 0.0))
+
+    def read_figures(pdf, paper_id, profile, client_, located_list, scratch, saved_traces=None, save_to=None):
+        try:                                       # as the frozen pass does: the error is recorded and swallowed
+            client_.send(**request(purpose="figure_reader", model="claude-opus-5-5"))
+        except Exception as e:
+            return [], [{"figure": located_list[0]["name"], "error": f"{type(e).__name__}: {e}"}], 0.0
+        return [], [], 0.0
+
+    monkeypatch.setattr(FP2, "read_figures", read_figures)
+    factory = lambda job, engine: (RCL.RecordedClient(engine, job.id, sdk_client=sdk), False)  # noqa: E731
+    assert CH.do_job(w.e, j, client_factory=factory) == "failed"
+    error = w.val("SELECT error FROM reading_job WHERE id = :j", j=j)
+    assert "refused 2 requests in a row (HTTP 529, overloaded_error)" in error
+    assert len(sdk.sent) == 5                       # 2 text readings, 1 formula turn, 2 refused figures; no more
+    assert w.val("SELECT count(*) FROM model_call WHERE reading_job_id = :j AND error = 'refused_not_billed'",
+                 j=j) == 2

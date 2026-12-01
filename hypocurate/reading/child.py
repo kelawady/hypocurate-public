@@ -180,7 +180,10 @@ def do_job(engine: Engine, job_id: int, client_factory=client_for) -> str:
         jobs.end(engine, job_id, "stopped", "visitor")
         return "stopped"
     except Exception as e:  # noqa: BLE001
-        from hypocurate.reading.client import CapRefused, StopAsked
+        from hypocurate.reading.client import CapRefused, ProviderFailing, StopAsked
+        if isinstance(e, ProviderFailing):                     # failed, with the provider's status and error type
+            jobs.end(engine, job_id, "failed", "error", str(e))
+            return "failed"
         if isinstance(e, CapRefused):
             jobs.end(engine, job_id, "stopped", e.code)        # per_paper_limit, total_cap or month_cap
             return "stopped"

@@ -16778,21 +16778,21 @@
     "key": "reading_spending_path",
     "name": "Each request of a live reading is reserved against the caps before it is sent",
     "state": "in_force",
-    "statement": "Before each request of a live reading, in one transaction (the job's row lock, then the site's month lock, then the totals), code reserves the request's largest possible cost (its counted input tokens and its output limit, priced as Stage A reserved them) and refuses it if it would pass the job's per-paper limit, the total for all live readings, or the site's monthly cap; a refusal sends nothing, is written to the audit log in the same transaction, and ends the reading stopped, keeping the finished stages and the calls already made. Otherwise the call is recorded in model_call as started, with its role (reader or figure_reader) and its job, then sent outside any transaction, then finished once: with its usage and cost (priced as Stage A priced it), or failed and counted at its largest possible cost. The site's client sends exactly the request the frozen client would. A refusal inside the frozen figure pass, which swallows errors inside a figure, is raised again by the site's runner after the figure. A reading's cost is summed from its model_call rows each time it is shown; it is never stored a second time.",
+    "statement": "Before each request of a live reading, in one transaction (the job's row lock, then the site's month lock, then the totals), code reserves the request's largest possible cost (its counted input tokens and its output limit, priced as Stage A reserved them) and refuses it if it would pass the job's per-paper limit, the total for all live readings, or the site's monthly cap; a refusal sends nothing, is written to the audit log in the same transaction, and ends the reading stopped, keeping the finished stages and the calls already made. Otherwise the call is recorded in model_call as started, with its role (reader or figure_reader) and its job, then sent outside any transaction, then finished once: with its usage and cost (priced as Stage A priced it); failed with an error status before any of the answer arrived, counted at zero (the provider did not bill it; zero tokens and cost, the code refused_not_billed, as Stage A's ledger settled such a request); or failed after the answer began or with an unknown outcome, counted at its largest possible cost (a worker restart leaves it interrupted, counted the same way). Two error statuses in a row end the reading failed, with the provider's status and error type as the reason. The analysis runs still count every failed call at its largest possible cost (register request_failure_policy); the month therefore counts a refused request of a run at its largest cost and one of a reading at zero, which only overstates the month. Aligning the runs is Stage B list item 30. The site's client sends exactly the request the frozen client would. A refusal inside the frozen figure pass, which swallows errors inside a figure, is raised again by the site's runner after the figure. A reading's cost is summed from its model_call rows each time it is shown; it is never stored a second time.",
     "value": {
       "text": "reserved before each request",
       "unit": null
     },
     "category": "operational",
     "affects": "Every model request of a live reading, and when a reading stops by itself.",
-    "reason": "Owner, 2026-11-30: merge 2 plan, section 5.2 (safeguard 1); Stage B item 15 (a hard stop at the approved amount).",
+    "reason": "Owner, 2026-11-30: merge 2 plan, section 5.2 (safeguard 1); Stage B item 15 (a hard stop at the approved amount). 2026-12-01 (owner, stop 3): a request the provider refused was not billed, and the readings' total never resets; Stage A's ledger already counted such a request at zero.",
     "evidence": [
       "docs/sprint2/stage_b_merge2_plan.md (section 5.2)",
       "docs/reviews/stage_b_merge2_safeguard1_spending.md"
     ],
     "decided": {
       "by": "owner (Khalid El-Awady)",
-      "date": "2026-11-30"
+      "date": "2026-12-01"
     },
     "expert_review": {
       "status": "not_reviewed",
@@ -16816,11 +16816,26 @@
             "tool_turn": "reader",
             "figure_reader": "figure_reader"
           }
+        },
+        {
+          "ref": "python:hypocurate.reading.client:PROVIDER_ERRORS_TO_END",
+          "equals": 2
+        },
+        {
+          "ref": "python:hypocurate.reading.client:NOT_BILLED",
+          "equals": "refused_not_billed"
         }
       ],
       "note": null
     },
-    "history": [],
+    "history": [
+      {
+        "value": "Before each request of a live reading, in one transaction (the job's row lock, then the site's month lock, then the totals), code reserves the request's largest possible cost (its counted input tokens and its output limit, priced as Stage A reserved them) and refuses it if it would pass the job's per-paper limit, the total for all live readings, or the site's monthly cap; a refusal sends nothing, is written to the audit log in the same transaction, and ends the reading stopped, keeping the finished stages and the calls already made. Otherwise the call is recorded in model_call as started, with its role (reader or figure_reader) and its job, then sent outside any transaction, then finished once: with its usage and cost (priced as Stage A priced it), or failed and counted at its largest possible cost. The site's client sends exactly the request the frozen client would. A refusal inside the frozen figure pass, which swallows errors inside a figure, is raised again by the site's runner after the figure. A reading's cost is summed from its model_call rows each time it is shown; it is never stored a second time.",
+        "from": "2026-11-30",
+        "to": "2026-12-01",
+        "note": "Before the owner's failed-request rule: every failed call counted at its largest possible cost."
+      }
+    ],
     "notes": [],
     "tests": [
       "tests/test_reading_spending.py::test_the_per_paper_limit_lets_a_request_that_fits_exactly_and_refuses_one_cent_more",
@@ -16828,7 +16843,11 @@
       "tests/test_reading_spending.py::test_the_total_for_all_live_readings_refuses_across_jobs",
       "tests/test_reading_spending.py::test_the_month_counts_readings_and_refuses_at_the_site_s_monthly_cap",
       "tests/test_reading_spending.py::test_the_site_sends_exactly_the_request_the_frozen_client_would",
-      "tests/test_reading_spending.py::test_a_reading_that_reaches_its_per_paper_limit_stops_by_itself_and_sends_nothing_more"
+      "tests/test_reading_spending.py::test_a_reading_that_reaches_its_per_paper_limit_stops_by_itself_and_sends_nothing_more",
+      "tests/test_reading_spending.py::test_a_request_refused_before_any_answer_leaves_the_per_paper_total_and_month_figures_unchanged",
+      "tests/test_reading_spending.py::test_a_request_that_may_have_been_billed_still_counts_at_its_largest_possible_cost",
+      "tests/test_reading_spending.py::test_two_error_statuses_in_a_row_end_the_reading_and_a_success_resets_the_count",
+      "tests/test_reading_spending.py::test_a_reading_whose_provider_keeps_refusing_ends_failed_with_the_reason_and_sends_nothing_more"
     ]
   }
 ]

@@ -114,3 +114,8 @@ Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
     version 3 with its own freeze and held-out check. Items 19 and 20 are already inside version 2: two readings
     combined (19), and version 2's own number parser (20). Merge 2 runs version 2 exactly as frozen (owner's decision
     B, 2026-11-30).
+30. **Count an analysis run's refused request as a reading's is counted** (owner, 2026-12-01, at stop 3 of merge 2):
+    a request the provider refused with an error status before any of the answer arrived was not billed. Live
+    readings count it at zero (register `reading_spending_path`); analysis runs still count every failed call at its
+    largest possible cost (register `request_failure_policy`), so the month counts the two ways. That only overstates
+    the month. Align the runs in a later merge, with the owner's approval (a safeguard change).
