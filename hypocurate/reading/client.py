@@ -1,0 +1,199 @@
+"""The site's model client for a live reading: every request recorded in `model_call`, under the caps (Stage B merge 2,
+step 6; safeguard 1, the spending path; merge 2 plan, section 5.2).
+
+It has the frozen client's interface (`send(...)` returning `reader.client.Reply`) and sends exactly the same request
+(`reader/client.py`): the same arguments to the SDK, the SDK's own retries off. In place of the Stage A ledger:
+
+1. count the request's input tokens exactly (`messages.count_tokens`, not billed), plus the output schema's bytes, as
+   the frozen client does;
+2. in one transaction: lock the job's row, then the site's month-wide lock (`spend.MONTH_LOCK_KEY`), then read the
+   totals, and refuse unless the request's largest possible cost (`ledger.reservation_cost`, as Stage A reserved)
+   fits all three of
+   - the job's per-paper limit (stored on the job when it was queued), over its calls so far;
+   - the total for all live readings, ever (`caps`), over every reading's calls;
+   - the site's monthly cap (`spend.MONTH_CAP_USD`), over every call this month;
+   each call counted at its cost, or at its largest possible cost while unfinished. A refusal sends nothing, writes an
+   `audit_log` row in the same transaction, and raises `CapRefused`, which ends the reading. Otherwise the call is
+   recorded as started (`model_call`, role reader or figure_reader, its reading job; migration 0012 refuses it unless
+   the job is running and no stop was asked);
+3. send it (streamed), outside any transaction;
+4. finish the call once: succeeded with its usage and cost (`ledger.request_cost`, as Stage A priced it), or failed
+   with no usage, counted at its largest possible cost, with a fixed code and, for an error status from the
+   provider, its HTTP status, error type and at most 200 characters of its message, quoted text removed (Stage B
+   item 4).
+
+Each step writes a progress event (counts and amounts only). The Stage A ledger and its $150 are never touched.
+"""
+from __future__ import annotations
+
+import json
+import re
+import time
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import Engine, bindparam, text
+from sqlalchemy.dialects.postgresql import JSONB
+
+from hypocurate.db.retry import run_transaction
+from hypocurate.pipeline.agents import spend
+from hypocurate.pipeline.agents.prices import PRICE_TABLE_VERSION
+from hypocurate.reader import ledger as L
+from hypocurate.reader.client import Reply
+from hypocurate.reading import caps, jobs
+
+ROLE_OF = {"read_paper": "reader", "tool_turn": "reader", "figure_reader": "figure_reader"}
+CODES = {"per_paper_limit": "the next request would pass this paper's limit",
+         "total_cap": "the next request would pass the total for all live readings",
+         "month_cap": "the next request would pass the site's monthly cap"}
+ERROR_MESSAGE_MAX = 200
+_AUDIT = text("INSERT INTO audit_log (run_id, role, stage, function, allowed, detail) "
+              "VALUES (NULL, :role, 'reading', 'model_call', false, :d)").bindparams(bindparam("d", type_=JSONB))
+
+
+class CapRefused(Exception):
+    """No request was sent; the refusal is in the audit log. Ends the reading (`ends_reading`)."""
+    ends_reading = True
+
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(f"model call refused: {CODES[code]}")
+
+
+class StopAsked(Exception):
+    """A stop was asked between the check before the request and its reservation. Ends the reading."""
+    ends_reading = True
+
+
+def total_spent(conn) -> Decimal:
+    return conn.execute(text("SELECT coalesce(sum(coalesce(cost, max_cost)), 0) FROM model_call "
+                             "WHERE reading_job_id IS NOT NULL")).scalar_one()
+
+
+def _plain(block) -> dict:
+    return block.model_dump() if hasattr(block, "model_dump") else dict(block)
+
+
+def error_detail(error: Exception) -> dict | None:
+    """Item 4: an error status the provider returned, as three fields; None for anything else. The message keeps at
+    most 200 characters, with quoted text removed, so nothing the request carried is stored."""
+    status = getattr(error, "status_code", None)
+    if status is None:
+        return None
+    body = getattr(error, "body", None) or {}
+    inner = body.get("error") if isinstance(body, dict) else None
+    kind = (inner or {}).get("type") if isinstance(inner, dict) else None
+    message = (inner or {}).get("message") if isinstance(inner, dict) else None
+    message = re.sub(r"'[^']*'|\"[^\"]*\"", "'…'", str(message or type(error).__name__))
+    return {"http_status": int(status), "error_type": str(kind or type(error).__name__)[:80],
+            "message": message[:ERROR_MESSAGE_MAX]}
+
+
+def _finish_code(error: Exception, opened: bool) -> str:
+    status = getattr(error, "status_code", None)
+    if opened or status is None:
+        return "cost_unknown"            # it may have been billed: counted at its largest possible cost
+    if status in (401, 403):
+        return "model_auth"
+    return "provider_unavailable" if status >= 500 or status == 429 else "provider_rejected"
+
+
+class RecordedClient:
+    def __init__(self, engine: Engine, job_id: int, *, sdk_client=None, total_cap: Decimal | None = None):
+        if sdk_client is None:
+            import anthropic
+            sdk_client = anthropic.Anthropic(max_retries=0)
+        self.sdk, self.engine, self.job_id = sdk_client, engine, int(job_id)
+        self.total_cap = total_cap if total_cap is not None else caps.values()["total_usd"][0]
+
+    def _event(self, kind: str, detail: dict) -> None:
+        try:
+            with self.engine.begin() as conn:
+                jobs.event(conn, self.job_id, kind, None, detail)
+        except Exception:  # noqa: BLE001 (a progress record never fails the reading)
+            pass
+
+    def _reserve(self, role: str, model: str, max_cost: Decimal) -> int:
+        def body(conn):
+            job = conn.execute(text("SELECT status, stop_requested_at, per_paper_limit_usd FROM reading_job "
+                                    "WHERE id = :j FOR UPDATE"), dict(j=self.job_id)).one()
+            if job.status != "running" or job.stop_requested_at is not None:
+                return ("stop", None, None)
+            conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), dict(k=spend.MONTH_LOCK_KEY))
+            spent = conn.execute(text("SELECT coalesce(sum(coalesce(cost, max_cost)), 0) FROM model_call "
+                                      "WHERE reading_job_id = :j"), dict(j=self.job_id)).scalar_one()
+            total = total_spent(conn)
+            month = spend.month_total(conn)
+            code = ("per_paper_limit" if spent + max_cost > job.per_paper_limit_usd else
+                    "total_cap" if total + max_cost > self.total_cap else
+                    "month_cap" if month + max_cost > spend.MONTH_CAP_USD else None)
+            totals = {"spent": str(spent), "limit": str(job.per_paper_limit_usd), "total": str(total),
+                      "total_cap": str(self.total_cap), "month": str(month), "max_cost": str(max_cost)}
+            if code:
+                conn.execute(_AUDIT, dict(role=role, d={"result": "rejected", "code": code,
+                                                         "reading_job": self.job_id, **totals}))
+                return ("refused", code, totals)
+            call = conn.execute(text(
+                "INSERT INTO model_call (reading_job_id, role, model, price_table_version, max_cost) "
+                "VALUES (:j, :o, :m, :p, :c) RETURNING id"),
+                dict(j=self.job_id, o=role, m=model, p=PRICE_TABLE_VERSION, c=max_cost)).scalar_one()
+            return ("reserved", call, totals)
+        outcome = run_transaction(self.engine, body)
+        if outcome[0] == "stop":
+            raise StopAsked("a stop was asked")
+        if outcome[0] == "refused":
+            self._event("request_refused", {"code": outcome[1], "max_cost": str(max_cost)})
+            raise CapRefused(outcome[1])
+        return outcome[1]
+
+    def _finish(self, call_id: int, status: str, **cols) -> None:
+        def body(conn):
+            detail = cols.get("detail")
+            conn.execute(text(
+                "UPDATE model_call SET status = :st, input_tokens = :i, output_tokens = :o, cached_tokens = :c, "
+                "cost = :cost, error = :e, error_detail = CAST(:d AS jsonb), finished_at = now() WHERE id = :id"),
+                dict(st=status, i=cols.get("i"), o=cols.get("o"), c=cols.get("c"), cost=cols.get("cost"),
+                     e=cols.get("code"), d=json.dumps(detail) if detail else None, id=call_id))
+        run_transaction(self.engine, body)
+
+    def send(self, *, model: str, system: str, messages: list, max_tokens: int, purpose: str, paper: str,
+             profile: str, tools: list | None = None, output_config: dict | None = None,
+             thinking: dict | None = None, note: str = "") -> Reply:
+        role = ROLE_OF[purpose]                      # an unknown purpose is a programming error: KeyError, nothing sent
+        count_args: dict[str, Any] = {"model": model, "system": system, "messages": messages}
+        if tools:
+            count_args["tools"] = tools
+        counted = self.sdk.messages.count_tokens(**count_args).input_tokens
+        if output_config and "format" in output_config:  # the output schema is input too (as the frozen client)
+            counted += len(json.dumps(output_config["format"]).encode("utf-8"))
+        max_cost = L.reservation_cost(model, counted, max_tokens)
+        call_id = self._reserve(role, model, max_cost)
+        self._event("request_reserved", {"role": role, "max_cost": str(max_cost)})
+        args: dict[str, Any] = {"model": model, "system": system, "messages": messages, "max_tokens": max_tokens}
+        if tools:
+            args["tools"] = tools
+        if output_config:
+            args["output_config"] = output_config
+        if thinking:
+            args["thinking"] = thinking
+        started = time.monotonic()
+        opened = False
+        try:
+            with self.sdk.messages.stream(**args) as stream:
+                opened = True
+                message = stream.get_final_message()
+        except Exception as error:  # finish the call as failed (counted at its largest possible cost), then re-raise
+            self._finish(call_id, "failed", code=_finish_code(error, opened),
+                         detail=None if opened else error_detail(error))
+            self._event("request_finished", {"role": role, "status": "failed"})
+            raise
+        seconds = time.monotonic() - started
+        usage = _plain(message.usage)
+        cost = L.request_cost(model, usage)
+        cache_read = int(usage.get("cache_read_input_tokens") or 0)
+        cache_write = int(usage.get("cache_creation_input_tokens") or 0)
+        self._finish(call_id, "succeeded", i=int(usage["input_tokens"]) + cache_read + cache_write,
+                     o=int(usage["output_tokens"]), c=cache_read + cache_write, cost=cost)
+        self._event("request_finished", {"role": role, "status": "succeeded", "cost": str(cost)})
+        return Reply([_plain(b) for b in message.content], message.stop_reason, message.model, usage, cost, seconds,
+                     f"model_call:{call_id}")

@@ -39,3 +39,27 @@ def values(environ=None) -> dict[str, tuple[Decimal, bool]]:
             raise CapSettingError(f"{var} must be {'a whole number' if name == 'per_visit' else 'a number'} above zero")
         out[name] = (v, False)
     return out
+
+
+def record_seen(engine, service: str, environ=None) -> list[str]:
+    """At a service's start (owner, 2026-11-29, decision 5): each cap value it now holds, recorded when it differs
+    from the last one that service recorded (or whether it is the default). Returns the names recorded."""
+    from sqlalchemy import text
+    vals = values(environ)
+    done = []
+    with engine.begin() as conn:
+        for name, (v, default) in vals.items():
+            last = conn.execute(text("SELECT value, from_default FROM cap_value_seen WHERE name = :n AND service = :s "
+                                     "ORDER BY id DESC LIMIT 1"), dict(n=name, s=service)).one_or_none()
+            if last is None or last.value != v or last.from_default != default:
+                conn.execute(text("INSERT INTO cap_value_seen (name, value, service, from_default) VALUES "
+                                  "(:n, :v, :s, :d)"), dict(n=name, v=v, s=service, d=default))
+                done.append(name)
+    return done
+
+
+def history(engine) -> list[dict]:
+    from sqlalchemy import text
+    with engine.connect() as conn:
+        return [dict(r) for r in conn.execute(text(
+            "SELECT name, value, service, from_default, seen_at FROM cap_value_seen ORDER BY seen_at, id")).mappings()]

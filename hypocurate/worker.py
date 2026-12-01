@@ -181,6 +181,14 @@ def run(once: bool = False, engine: Engine | None = None, max_cycles: int | None
         for sig in (signal.SIGTERM, signal.SIGINT):
             signal.signal(sig, lambda *_: stop.set())
     name = worker_name()
+    # Stage B merge 2 (step 6): an unusable cap setting stops the worker (it enforces the per-paper limit and the
+    # total); the values it holds are recorded when they changed.
+    from hypocurate.reading import caps as reading_caps
+    reading_caps.values()
+    try:
+        reading_caps.record_seen(engine, "worker")
+    except Exception as error:  # noqa: BLE001 (the database is away: recorded at the next start)
+        log.error("cap values not recorded (%s)", type(error).__name__)
     log.info(json.dumps({"worker_started": name, "once": once}))
     cycles = 0
     while not stop.is_set() and (max_cycles is None or cycles < max_cycles):

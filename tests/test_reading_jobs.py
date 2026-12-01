@@ -80,7 +80,7 @@ def events(w, j):
                                                           "ORDER BY id", j=j)]
 
 
-def stand_factory(job):
+def stand_factory(job, engine=None):
     return TR.Stand(), False
 
 
@@ -294,7 +294,7 @@ def test_a_stop_asked_before_a_request_ends_the_reading_stopped_with_no_reading(
     J.claim_next(w.e, "worker-1")
     w.run_sql("UPDATE reading_job SET stop_requested_at = now(), stop_requested_by = 'visitor' WHERE id = :j", j=j)
     client = TR.Stand()
-    assert CH.do_job(w.e, j, client_factory=lambda job: (client, False)) == "stopped"
+    assert CH.do_job(w.e, j, client_factory=lambda job, engine=None: (client, False)) == "stopped"
     assert client.asked == []
     assert (job_row(w, j).status, job_row(w, j).end_reason) == ("stopped", "visitor")
     assert w.val("SELECT count(*) FROM reading WHERE job_id = :j", j=j) == 0
@@ -313,7 +313,7 @@ def test_a_stop_asked_during_the_reading_sends_no_further_request(w, fixed):
             return out
 
     client = StopsAfterFirst()
-    assert CH.do_job(w.e, j, client_factory=lambda job: (client, False)) == "stopped"
+    assert CH.do_job(w.e, j, client_factory=lambda job, engine=None: (client, False)) == "stopped"
     assert client.asked == ["read_paper"]
     assert [s for k, s, _ in events(w, j) if k == "stage_finished"] == [1]
 
@@ -328,17 +328,31 @@ def test_a_reader_that_is_not_as_frozen_is_refused_before_any_request(w, fixed, 
 
     monkeypatch.setattr(FZ, "check", changed)
     client = TR.Stand()
-    assert CH.do_job(w.e, j, client_factory=lambda job: (client, False)) == "failed"
+    assert CH.do_job(w.e, j, client_factory=lambda job, engine=None: (client, False)) == "failed"
     assert client.asked == [] and job_row(w, j).end_reason == "fingerprint_mismatch"
 
 
-def test_with_no_client_the_reading_fails_and_says_why(w, fixed, monkeypatch):
+def test_with_no_sdk_the_reading_fails_and_says_why(w, fixed, monkeypatch):
+    """Step 6: outside practice the recorded client is used; without the provider's SDK there is no client."""
+    import sys
     pid = example(w)
     j = queue_job(w, pid)
     J.claim_next(w.e, "worker-1")
     monkeypatch.delenv("HYPOCURATE_READER_PRACTICE", raising=False)
+    monkeypatch.setitem(sys.modules, "anthropic", None)          # the SDK cannot be imported
     assert CH.do_job(w.e, j) == "failed"
     assert "no model client" in job_row(w, j).error
+
+
+def test_outside_practice_the_recorded_client_is_used(w, monkeypatch):
+    from hypocurate.reading.client import RecordedClient
+    pid = example(w)
+    j = queue_job(w, pid)
+    monkeypatch.delenv("HYPOCURATE_READER_PRACTICE", raising=False)
+    monkeypatch.setattr("hypocurate.reading.client.RecordedClient.__init__",
+                        lambda self, engine, job_id, **kw: setattr(self, "job_id", job_id))
+    client, practice_mode = CH.client_for(job_row(w, j), w.e)
+    assert isinstance(client, RecordedClient) and client.job_id == j and practice_mode is False
 
 
 # --- the practice client ------------------------------------------------------------------------------------------------
@@ -442,7 +456,7 @@ def test_a_stop_asked_during_the_figures_ends_the_reading_stopped(w, fixed, monk
 
     monkeypatch.setattr(FP2, "read_figures", read_figures)
     client = TR.Stand()
-    assert CH.do_job(w.e, j, client_factory=lambda job: (client, False)) == "stopped"
+    assert CH.do_job(w.e, j, client_factory=lambda job, engine=None: (client, False)) == "stopped"
     assert (job_row(w, j).status, job_row(w, j).end_reason) == ("stopped", "visitor")
     assert w.val("SELECT count(*) FROM reading WHERE job_id = :j", j=j) == 0
     assert client.asked.count("figure_reader") == 1      # the locator's request, before the stop; none after it

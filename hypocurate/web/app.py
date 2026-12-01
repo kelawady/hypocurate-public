@@ -19,6 +19,7 @@ to a query sends the version it showed and its fingerprint, which the pipeline c
 from __future__ import annotations
 
 import asyncio
+import logging
 from decimal import Decimal, InvalidOperation
 import re
 from pathlib import Path
@@ -109,6 +110,19 @@ templates.env.globals.update(minutes=_minutes, frozen=_frozen())   # Stage B mer
 templates.env.filters.update(units=textfmt.units, model_text=textfmt.model_text)
 
 
+def record_caps(app: FastAPI) -> bool:
+    """The cap values the web service holds, recorded when they changed (owner, 2026-11-29, decision 5). Called once
+    when the service starts (`web/main.py`), never when a page is built or read: an open page writes nothing. A
+    database that cannot take it (not migrated, or away) does not stop the site; the next start records them."""
+    from hypocurate.reading import caps as reading_caps
+    try:
+        reading_caps.record_seen(app.state.engine, "web")
+        return True
+    except Exception as error:  # noqa: BLE001
+        logging.getLogger("hypocurate.web").warning("cap values not recorded: %s", type(error).__name__)
+        return False
+
+
 def create_app(
     settings: Settings | None = None,
     engine: Engine | None = None,
@@ -124,8 +138,13 @@ def create_app(
     else:
         assumptions.validate(register)
     glossary.entries()  # likewise the glossary
+    # Stage B merge 2 (step 6): an unusable cap setting stops the service starting, rather than running uncapped.
+    from hypocurate.reading import caps as reading_caps
+    reading_caps.values()
+    app_engine = engine
 
     app = FastAPI(title="HypoCurate", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.engine = app_engine
 
     @app.middleware("http")
     async def require_login(request: Request, call_next):
@@ -252,6 +271,8 @@ def create_app(
             job = lv.queue_reread(engine, p, position, by=name, visit=visit)
         except lv.CannotReread as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
+        except lv.CapReached as error:        # step 11 turns the button off and says why; this is the backstop
+            raise HTTPException(status_code=409, detail=str(error)) from None
         return RedirectResponse(f"/projects/{slug}/reading?job={job}", status_code=303)
 
     @app.post("/projects/{slug}/readings/{job_id}/stop")

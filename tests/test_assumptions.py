@@ -63,7 +63,7 @@ def test_every_category_has_entries_and_keys_are_unique():
 # Step 10a: question_as_tested fully applied (the website's Confirm button).
 PARTLY: set = {"pilot_extractor_models",
                # Stage B merge 2, step 1 (2026-11-30): the database's rules in 0012; the code in steps 6, 10 and 12
-               "upload_keeping_and_removal", "reading_call_rule", "call_error_detail"}  # Sprint 2 pilot (2026-10-23): the Opus second method pending; step 10b: constructed_test_runs fully applied (its label on every screen); step 8b: agent_models fully applied (the Planner's, Critic's and Analyst's settings); fix round 1: question_as_tested (its confirmation by a person is step 10)
+               "upload_keeping_and_removal"}  # (step 6: reading_call_rule and call_error_detail fully applied) # Sprint 2 pilot (2026-10-23): the Opus second method pending; step 10b: constructed_test_runs fully applied (its label on every screen); step 8b: agent_models fully applied (the Planner's, Critic's and Analyst's settings); fix round 1: question_as_tested (its confirmation by a person is step 10)
 
 
 def test_the_owners_eight_decisions_are_recorded_as_decided():

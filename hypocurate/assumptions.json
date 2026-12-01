@@ -16422,7 +16422,7 @@
     },
     "sensitivity": null,
     "applied": {
-      "status": "partly",
+      "status": "yes",
       "settings": [
         {
           "ref": "python:hypocurate.db.models:READER_ROLES",
@@ -16438,10 +16438,7 @@
           "ref": "sql:MODEL_CALL_INSERT_0012"
         }
       ],
-      "done": "The database's rule: migration 0012 (merge 2, step 1).",
-      "pending": "The site's client and the caps (merge 2, step 6; a safeguard change).",
-      "step": "stage-b",
-      "note": null
+      "note": "The database's rule (migration 0012) and the site's recorded client (step 6), which records each request before sending it and stops at a stop request."
     },
     "history": [],
     "notes": [],
@@ -16449,14 +16446,16 @@
       "tests/test_migrations_step0012.py::test_a_reading_s_call_needs_a_running_job_and_a_reader_role",
       "tests/test_migrations_step0012.py::test_no_call_while_the_job_is_queued_after_a_stop_is_asked_or_after_it_ended",
       "tests/test_migrations_step0012.py::test_a_reader_role_without_a_reading_job_is_refused",
-      "tests/test_migrations_step0012.py::test_a_reading_s_call_belongs_to_no_run_or_invocation"
+      "tests/test_migrations_step0012.py::test_a_reading_s_call_belongs_to_no_run_or_invocation",
+      "tests/test_reading_spending.py::test_a_request_is_recorded_before_it_is_sent_and_finished_once_with_its_cost",
+      "tests/test_reading_spending.py::test_a_stop_asked_before_the_reservation_sends_nothing"
     ]
   },
   {
     "key": "call_error_detail",
     "name": "A failed provider call keeps its HTTP status, error type and at most 200 characters of its message",
     "state": "in_force",
-    "statement": "When a provider request fails, its model_call row may carry exactly three things: the HTTP status, the provider's error type, and at most 200 characters of the provider's message, as text. Nothing else is stored there, and only on a failed call. A planted prompt string must never appear in it (tested when the site's client fills it).",
+    "statement": "When a provider request fails, its model_call row may carry exactly three things: the HTTP status, the provider's error type, and at most 200 characters of the provider's message, as text. Nothing else is stored there, and only on a failed call. A planted prompt string must never appear in it (tested when the site's client fills it). The message is kept with any quoted text removed, so nothing the request carried is stored.",
     "value": {
       "text": "200",
       "unit": "characters"
@@ -16479,7 +16478,7 @@
     },
     "sensitivity": null,
     "applied": {
-      "status": "partly",
+      "status": "yes",
       "settings": [
         {
           "ref": "python:hypocurate.db.models:ERROR_DETAIL_MAX",
@@ -16487,18 +16486,21 @@
         },
         {
           "ref": "sql:ck_model_call_error_detail"
+        },
+        {
+          "ref": "python:hypocurate.reading.client:ERROR_MESSAGE_MAX",
+          "equals": 200
         }
       ],
-      "done": "The column and its check: migration 0012 (merge 2, step 1).",
-      "pending": "The client fills it on a failed call (merge 2, step 12).",
-      "step": "stage-b",
-      "note": null
+      "note": "The column and its check (migration 0012) and the recorded client (step 6), which fills it for an error status from the provider, with quoted text removed from the message."
     },
     "history": [],
     "notes": [],
     "tests": [
       "tests/test_migrations_step0012.py::test_a_failed_call_may_carry_its_status_type_and_message",
-      "tests/test_migrations_step0012.py::test_an_error_detail_is_three_keys_on_a_failed_call_only"
+      "tests/test_migrations_step0012.py::test_an_error_detail_is_three_keys_on_a_failed_call_only",
+      "tests/test_reading_spending.py::test_an_error_status_keeps_its_status_type_and_message_without_anything_the_request_carried",
+      "tests/test_reading_spending.py::test_a_message_is_kept_to_200_characters"
     ]
   },
   {
@@ -16713,6 +16715,120 @@
       "tests/test_reading_screens.py::test_a_figure_value_s_crop_is_cut_from_the_paper_for_signed_in_visitors_only",
       "tests/test_reading_screens.py::test_a_figure_named_only_in_the_text_has_no_crop",
       "tests/test_reading_screens.py::test_the_figure_positions_file_is_the_pinned_one"
+    ]
+  },
+  {
+    "key": "reading_caps",
+    "name": "Live readings: $3 per paper, 3 per visit, $15 in total, set in Render",
+    "state": "in_force",
+    "statement": "Three caps bound live readings (re-reads and uploads). Per paper: a reading's requests together may not pass the limit stored on its job when it was queued. Per visit: a visit (one sign-in) may queue at most this many readings; a reading lost to a worker restart does not count. In total: every live reading's model calls, ever, counted at cost (or at their largest possible cost while unfinished), may not pass the total; raising the setting makes more available, and nothing resets it. The site's $50 monthly cap also counts readings. The values are Render settings (HYPOCURATE_CAP_PER_PAPER_USD, HYPOCURATE_CAP_PER_VISIT, HYPOCURATE_CAP_TOTAL_USD), not in render.yaml; these are the defaults until they are set. Each service records a value when it first sees it changed (table cap_value_seen); the history is shown on the Papers screen. A setting that is not a number above zero (a whole number per visit) stops the service starting, rather than running uncapped.",
+    "value": {
+      "text": "$3 per paper; 3 per visit; $15 total",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "How much live readings may spend, per reading, per visit and in all.",
+    "reason": "Owner, 2026-11-29 (decisions 4 and 5: the caps as Render settings, the register holding the starting values, the site recording changes) and 2026-11-30 (merge 2 plan: the total counts every live reading ever; the history on the Papers screen, not /assumptions, which is built from the register only).",
+    "evidence": [
+      "docs/sprint2/stage_b_estimate.md (section 4, decisions 4 and 5)",
+      "docs/sprint2/stage_b_merge2_plan.md (sections 2 and 5.2)"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-30"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reading.caps:PER_PAPER_USD",
+          "equals": 3
+        },
+        {
+          "ref": "python:hypocurate.reading.caps:PER_VISIT",
+          "equals": 3
+        },
+        {
+          "ref": "python:hypocurate.reading.caps:TOTAL_USD",
+          "equals": 15
+        },
+        {
+          "ref": "python:hypocurate.reading.caps:record_seen"
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_reading_spending.py::test_the_caps_default_and_an_unusable_setting_is_refused",
+      "tests/test_reading_spending.py::test_each_service_records_a_cap_value_once_and_again_when_it_changes",
+      "tests/test_reading_spending.py::test_an_unusable_cap_setting_stops_the_web_service_starting",
+      "tests/test_reading_spending.py::test_a_visit_s_re_reads_are_capped_when_they_are_queued_and_a_restart_does_not_count",
+      "tests/test_reading_spending.py::test_no_reading_is_queued_once_the_total_is_reached"
+    ]
+  },
+  {
+    "key": "reading_spending_path",
+    "name": "Each request of a live reading is reserved against the caps before it is sent",
+    "state": "in_force",
+    "statement": "Before each request of a live reading, in one transaction (the job's row lock, then the site's month lock, then the totals), code reserves the request's largest possible cost (its counted input tokens and its output limit, priced as Stage A reserved them) and refuses it if it would pass the job's per-paper limit, the total for all live readings, or the site's monthly cap; a refusal sends nothing, is written to the audit log in the same transaction, and ends the reading stopped, keeping the finished stages and the calls already made. Otherwise the call is recorded in model_call as started, with its role (reader or figure_reader) and its job, then sent outside any transaction, then finished once: with its usage and cost (priced as Stage A priced it), or failed and counted at its largest possible cost. The site's client sends exactly the request the frozen client would. A refusal inside the frozen figure pass, which swallows errors inside a figure, is raised again by the site's runner after the figure. A reading's cost is summed from its model_call rows each time it is shown; it is never stored a second time.",
+    "value": {
+      "text": "reserved before each request",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "Every model request of a live reading, and when a reading stops by itself.",
+    "reason": "Owner, 2026-11-30: merge 2 plan, section 5.2 (safeguard 1); Stage B item 15 (a hard stop at the approved amount).",
+    "evidence": [
+      "docs/sprint2/stage_b_merge2_plan.md (section 5.2)",
+      "docs/reviews/stage_b_merge2_safeguard1_spending.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-30"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reading.client:RecordedClient"
+        },
+        {
+          "ref": "python:hypocurate.pipeline.agents.spend:MONTH_LOCK_KEY"
+        },
+        {
+          "ref": "python:hypocurate.reading.client:ROLE_OF",
+          "equals": {
+            "read_paper": "reader",
+            "tool_turn": "reader",
+            "figure_reader": "figure_reader"
+          }
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_reading_spending.py::test_the_per_paper_limit_lets_a_request_that_fits_exactly_and_refuses_one_cent_more",
+      "tests/test_reading_spending.py::test_an_unfinished_call_counts_at_its_largest_possible_cost",
+      "tests/test_reading_spending.py::test_the_total_for_all_live_readings_refuses_across_jobs",
+      "tests/test_reading_spending.py::test_the_month_counts_readings_and_refuses_at_the_site_s_monthly_cap",
+      "tests/test_reading_spending.py::test_the_site_sends_exactly_the_request_the_frozen_client_would",
+      "tests/test_reading_spending.py::test_a_reading_that_reaches_its_per_paper_limit_stops_by_itself_and_sends_nothing_more"
     ]
   }
 ]

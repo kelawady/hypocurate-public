@@ -69,13 +69,18 @@ class Stopping:
             raise
 
 
-def client_for(job) -> tuple[object, bool]:
-    """(client, practice). Step 3: only the practice client exists, and only outside production when asked for
-    (HYPOCURATE_READER_PRACTICE=1). Step 6 adds the recorded client (model_call rows, the caps)."""
+def client_for(job, engine: Engine) -> tuple[object, bool]:
+    """(client, practice). The practice client only outside production when asked for (HYPOCURATE_READER_PRACTICE=1);
+    otherwise the recorded client (step 6): every request in model_call, under the per-paper limit, the total and the
+    month."""
     from hypocurate.reading import practice
     if practice.allowed():
         return practice.PracticeClient(), True
-    raise NoClient("no model client is available to the reading process")
+    from hypocurate.reading.client import RecordedClient
+    try:
+        return RecordedClient(engine, job.id), False
+    except ImportError as error:                 # the SDK is not installed
+        raise NoClient("no model client is available to the reading process") from error
 
 
 def _paper(conn, job, work: Path) -> tuple[Path, str]:
@@ -157,7 +162,7 @@ def do_job(engine: Engine, job_id: int, client_factory=client_for) -> str:
         return "failed"
     work = Path(tempfile.mkdtemp(prefix=f"hc-reading-{job_id}-"))
     try:
-        client, practice = client_factory(job)
+        client, practice = client_factory(job, engine)
         with engine.connect() as conn:
             pdf, paper_id = _paper(conn, job, work)
 
@@ -174,7 +179,14 @@ def do_job(engine: Engine, job_id: int, client_factory=client_for) -> str:
     except ReadingStopped:
         jobs.end(engine, job_id, "stopped", "visitor")
         return "stopped"
-    except Exception as e:  # noqa: BLE001 (recorded on the job; the worker goes on)
+    except Exception as e:  # noqa: BLE001
+        from hypocurate.reading.client import CapRefused, StopAsked
+        if isinstance(e, CapRefused):
+            jobs.end(engine, job_id, "stopped", e.code)        # per_paper_limit, total_cap or month_cap
+            return "stopped"
+        if isinstance(e, StopAsked):
+            jobs.end(engine, job_id, "stopped", "visitor")
+            return "stopped"
         jobs.end(engine, job_id, "failed", "error", f"{type(e).__name__}: {e}"[:2000])
         return "failed"
     finally:

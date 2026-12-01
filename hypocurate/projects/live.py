@@ -50,6 +50,17 @@ class CannotReread(Exception):
     """This paper of this project cannot be re-read here."""
 
 
+class CapReached(Exception):
+    """A cap stops a new reading from being queued (step 6): the visit's, the total, or the month's."""
+    WORDS = {"per_visit": "This visit has used its {n} re-reads. Signing in again starts a new visit.",
+             "total_cap": "The total for all live readings is reached, so no new reading can start.",
+             "month_cap": "The site's monthly spending cap is reached, so no new reading can start."}
+
+    def __init__(self, code: str, n=None):
+        self.code = code
+        super().__init__(self.WORDS[code].format(n=n))
+
+
 def can_reread(p: dict) -> bool:
     """The spall example only: an example tested under a plan with reader version 2's profile."""
     return p["kind"] == "example" and p["run_id"] is None and p["profile"] == FZ.PROFILE
@@ -62,9 +73,22 @@ def visit_sha256(visit: str) -> str:
 def queue_reread(engine: Engine, p: dict, position: int, by: str, visit: str) -> int:
     if not can_reread(p):
         raise CannotReread("only the spall example's papers can be re-read")
-    limit = caps.values()["per_paper_usd"][0]
+    held = caps.values()
+    limit, per_visit, total_cap = held["per_paper_usd"][0], int(held["per_visit"][0]), held["total_usd"][0]
 
     def body(conn):
+        from hypocurate.pipeline.agents import spend
+        from hypocurate.reading.client import total_spent
+        conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), dict(k=spend.MONTH_LOCK_KEY))
+        used = conn.execute(text("SELECT count(*) FROM reading_job WHERE visit_sha256 = :v "
+                                 "AND end_reason IS DISTINCT FROM 'worker_restarted'"),
+                            dict(v=visit_sha256(visit))).scalar_one()
+        if used >= per_visit:                     # a reading lost to a restart does not count (plan, section 6)
+            raise CapReached("per_visit", per_visit)
+        if total_spent(conn) >= total_cap:
+            raise CapReached("total_cap")
+        if spend.month_total(conn) >= spend.MONTH_CAP_USD:
+            raise CapReached("month_cap")
         paper = conn.execute(text("SELECT pdf_sha256 FROM project_paper WHERE project_id = :p AND position = :pos"),
                              dict(p=p["id"], pos=position)).scalar()
         if paper is None:
