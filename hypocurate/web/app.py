@@ -221,7 +221,12 @@ def create_app(
     def home(request: Request):
         # Stage B merge 1 (owner, 2026-11-29): the two finished examples first.
         from hypocurate.projects import view as pv
-        return page(request, "home.html", {"examples": project_cards(request, examples_only=True), "steps": pv.STEPS},
+        from hypocurate.projects import live as lv
+        examples = project_cards(request, examples_only=True)
+        # Step 11 (the estimate's Home): one card saying what a signed-in visitor can do, read a paper of their own,
+        # pointing to the upload card on the example that takes uploads.
+        upload_to = next((x["p"]["slug"] for x in examples if lv.can_reread(x["p"])), None)
+        return page(request, "home.html", {"examples": examples, "steps": pv.STEPS, "upload_to": upload_to},
                     spending=False)
 
     @app.get("/projects", response_class=HTMLResponse)
@@ -516,6 +521,7 @@ def create_app(
         from hypocurate.projects import live as lv_
         if step == "papers" and open_kinds(request) is None and lv_.can_reread(p):
             from hypocurate.projects import uploads
+            extra["caps"] = lv_.cap_state(engine, request.session.get("visit"))
             extra["uploads"] = {"listed": uploads.listed(engine), "disk": uploads.disk(engine),
                                 "refused": request.session.pop("upload_refused", None),
                                 "limit_words": uploads.size_words(uploads.M.UPLOAD_MAX_BYTES)}

@@ -104,6 +104,48 @@ def check_caps(conn, visit: str):
     return limit
 
 
+CAP_NAME_WORDS = {"per_paper_usd": "per paper", "per_visit": "readings per visit", "total_usd": "total"}
+CAP_HISTORY_SHOWN = 30
+
+
+def cap_state(engine: Engine, visit: str | None) -> dict:
+    """The caps card (step 11): the web service's cap values, what this visit and every reading have used, the month,
+    what finished readings cost here, the services' record of the values, and the first cap reached, if any (in
+    check_caps' order, with the words an upload's refusal uses)."""
+    from hypocurate.pipeline.agents import spend
+    from hypocurate.reading.client import total_spent
+    held = caps.values()
+    per_paper, per_visit, total_cap = held["per_paper_usd"][0], int(held["per_visit"][0]), held["total_usd"][0]
+    with engine.connect() as c:
+        used = c.execute(text("SELECT count(*) FROM reading_job WHERE visit_sha256 = :v "
+                              "AND end_reason IS DISTINCT FROM 'worker_restarted'"),
+                         dict(v=visit_sha256(visit))).scalar_one() if visit else 0
+        total = Decimal(total_spent(c))
+        month = Decimal(spend.month_total(c))
+        costs = [Decimal(x) for x in c.execute(text(
+            "SELECT coalesce(sum(coalesce(m.cost, m.max_cost)), 0) FROM reading_job j LEFT JOIN model_call m "
+            "ON m.reading_job_id = j.id WHERE j.status = 'finished' GROUP BY j.id ORDER BY 1")).scalars()]
+        history = c.execute(text("SELECT name, value, service, from_default, seen_at FROM cap_value_seen "
+                                 "ORDER BY id DESC LIMIT :n"), dict(n=CAP_HISTORY_SHOWN)).mappings().all()
+    blocked = None
+    if used >= per_visit:
+        blocked = CapReached("per_visit", per_visit)
+    elif total >= total_cap:
+        blocked = CapReached("total_cap")
+    elif month >= spend.MONTH_CAP_USD:
+        blocked = CapReached("month_cap")
+    from hypocurate.projects.uploads import cap_words
+    return {"per_paper": per_paper, "per_visit": per_visit, "total": total_cap, "visit_left": max(per_visit - used, 0),
+            "total_left": max(total_cap - total, Decimal(0)), "month_cap": spend.MONTH_CAP_USD,
+            "month_left": max(spend.MONTH_CAP_USD - month, Decimal(0)),
+            "costs": {"n": len(costs), "low": costs[0], "high": costs[-1], "middle": costs[(len(costs) - 1) // 2]}
+            if costs else None,
+            "history": [{**dict(h), "words": CAP_NAME_WORDS[h["name"]],
+                         "shown": (f"{int(h['value'])}" if h["name"] == "per_visit" else f"${h['value']:.2f}")}
+                        for h in history],
+            "blocked": cap_words(blocked) if blocked else None}
+
+
 def insert_job(conn, project_id: int, position: int, pdf_sha256: str, kind: str, limit, visit: str, by: str) -> int:
     """A queued reading job with the frozen reader's profile and fingerprint, its 'queued' event, and the worker woken
     when the caller's transaction commits."""

@@ -375,3 +375,20 @@ def test_the_papers_screen_says_how_much_disk_uploads_use(own):
     assert "2 uploaded papers take 1.9 MB of the database's 1 GB disk (information only)." in s
     assert (U.size_words(0), U.size_words(900), U.size_words(50 * 1024 ** 2), U.size_words(1024 ** 3)) == \
         ("0 KB", "1 KB", "50 MB", "1 GB")
+
+
+# --- step 11 (owner, 2026-12-02): Home's card for reading a paper of one's own ----------------------------------------
+
+def test_home_has_one_card_for_reading_a_paper_of_your_own(own):
+    engine, url = own
+    load(engine, stored())
+    page = signed_in(engine, url).get("/").text
+    card = re.search(r'<article class="card upload-home".*?</article>', page, re.S).group(0)
+    s = plain(card)
+    assert "Read a paper of your own" in s and "Upload one PDF and get its labelled records" in s
+    assert "spall strength, the only property with a reader profile today" in s
+    assert f'href="/projects/{SLUG}/papers#upload"' in card and "Upload a paper" in s
+    out = make_client(engine, url).get("/").text
+    card = re.search(r'<article class="card upload-home".*?</article>', out, re.S).group(0)
+    assert "Sign in to upload a paper." in plain(card) and "papers#upload" not in card
+    assert len(re.findall(r'class="card upload-home"', page)) == 1

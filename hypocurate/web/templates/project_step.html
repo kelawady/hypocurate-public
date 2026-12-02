@@ -81,6 +81,7 @@
     {% if not r %}<td>{{ x.material or "—" }}</td>{% endif %}<td>{{ x.pages or "—" }}</td>
     {% if step == "papers" %}<td>{{ "{:,}".format(x.values_found) if x.read_at else "—" }}</td><td>{{ "Read" if x.read_at else ("Read by the pilot" if r else "Not read") }}</td>
     {% if live %}<td>{% if live.busy.get(x.position) %}<a href="/projects/{{ p.slug }}/reading?job={{ live.busy[x.position] }}">Re-reading now: watch</a>
+      {% elif caps is defined and caps.blocked %}<button type="button" class="secondary" disabled title="{{ caps.blocked }}">Re-read</button>
       {% else %}<form method="post" action="/projects/{{ p.slug }}/papers/{{ x.position }}/reread" class="reread-form"><input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
       <button type="submit" class="secondary">Re-read</button></form>{% endif %}</td>{% endif %}
     {% else %}<td>{{ x.read_at.strftime('%-d %b %Y') if x.read_at else ("October 2026, by the pilot" if r else "—") }}</td><td>{{ "$%.2f"|format(x.cost_usd) if x.cost_usd is not none else "—" }}</td>{% endif %}</tr>{% endfor %}
@@ -88,13 +89,31 @@
   <p class="muted small">Titles, authors, years and journals are from Crossref, found by each paper's DOI.
     {% if step == "papers" %}{% if live %}A re-read sends one paper through the agent again, with reader version 2 as frozen, and shows the new values beside the stored ones. It never changes the stored records.
     {% elif not r and not signed_in %}<a href="/login">Sign in</a> to re-read a paper.{% else %}Here the papers are shown as they were read.{% endif %}{% endif %}</p></section>
+  {% if caps is defined and caps %}<section class="card caps-card" id="caps"><h2>Live readings</h2>
+    <p>A re-read sends one paper through the agent again and compares the new values with the stored ones; an uploaded
+      paper is read once.</p>
+    <p>{% if caps.costs %}{{ caps.costs.n }} finished reading{{ "s" if caps.costs.n != 1 }} here cost ${{ "%.2f"|format(caps.costs.low) }} to ${{ "%.2f"|format(caps.costs.high) }}; the middle one ${{ "%.2f"|format(caps.costs.middle) }}.
+      {% else %}No reading has finished here yet.{% endif %} Each reading stops by itself at the per-paper limit of ${{ "%.2f"|format(caps.per_paper) }}.</p>
+    <ul class="caps-left">
+      <li>{{ caps.visit_left }} of {{ caps.per_visit }} readings left on this visit (re-reads and uploads count together).</li>
+      <li>${{ "%.2f"|format(caps.total_left) }} of ${{ "%.2f"|format(caps.total) }} left for all live readings.</li>
+      <li>${{ "%.2f"|format(caps.month_left) }} of the ${{ caps.month_cap|int }} monthly cap left this month.</li></ul>
+    {% if caps.blocked %}<p class="caution">No new reading can start: {{ caps.blocked }}</p>{% endif %}
+    <details class="small"><summary>The caps' history</summary>
+      {% if caps.history %}<table class="list caps-history"><thead><tr><th>Seen</th><th>Service</th><th>Cap</th><th>Value</th><th></th></tr></thead><tbody>
+      {% for h in caps.history %}<tr><td>{{ h.seen_at.strftime('%-d %B %Y, %H:%M UTC') }}</td><td>{{ h.service }}</td><td>{{ h.words }}</td><td>{{ h.shown }}</td><td>{{ "the default" if h.from_default else "set" }}</td></tr>{% endfor %}
+      </tbody></table>{% else %}<p>No value recorded yet.</p>{% endif %}
+      <p class="muted">The caps are Render settings. Each service records a value when it first sees it change. The values above are the web service's.</p></details>
+  </section>{% endif %}
   {% if uploads is defined and uploads %}<section class="card upload-card" id="upload"><h2>Add your own paper</h2>
     {% if uploads.refused %}<p class="caution">Not uploaded: {{ uploads.refused }}</p>{% endif %}
-    <form method="post" action="/projects/{{ p.slug }}/upload" enctype="multipart/form-data" class="upload-form">
+    {% if caps is defined and caps and caps.blocked %}<p class="caution">{{ caps.blocked }}</p>
+    <p><button type="button" disabled>Read this paper</button></p>
+    {% else %}<form method="post" action="/projects/{{ p.slug }}/upload" enctype="multipart/form-data" class="upload-form">
       <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
       <label>A PDF of one paper <input type="file" name="file" accept=".pdf,application/pdf" required></label>
       <p>Property: Spall strength, the only property with a reader profile today.</p>
-      <button type="submit">Read this paper</button></form>
+      <button type="submit">Read this paper</button></form>{% endif %}
     <p class="muted small">PDF only, up to {{ uploads.limit_words }}. It becomes a small project of its own and is read once by
       reader version 2 as frozen; the reading counts against the same caps as a re-read. An uploaded paper is visible to
       everyone who signs in with the site's password, until someone deletes it.</p>
