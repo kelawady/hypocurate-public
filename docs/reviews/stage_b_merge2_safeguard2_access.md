@@ -1,9 +1,10 @@
 # Stage B merge 2, safeguard 2: what the reader and the Figure Reader may see (stop 4)
 
-Version 2026-12-01 v3 (v1 went to the second model's first round; v2 answered it, section 5, and went to round 2;
-v3 answers round 2, section 6). Branch `stage-b-merge2`. For the owner, and for the second model's review. The code goes to the
-reviewer as text pasted into the message, not as attached files: `~/hc-work/stage-b/review_safeguard2_paste.md` holds
-this description followed by the code. No model was called; nothing was spent.
+Version 2026-12-01 v4 (v1 went to the second model's first round; v2 answered it, section 5, and went to round 2;
+v3 answered round 2, section 6, and went to round 3; v4 records the approval at round 3, section 7). Branch
+`stage-b-merge2`. For the owner, and for the second model's review. The code goes to the reviewer as text pasted into
+the message, not as attached files: `~/hc-work/stage-b/review_safeguard2_paste.md` holds this description followed by
+the code. No model was called; nothing was spent.
 
 ## 1. What it does, in plain words
 
@@ -244,7 +245,8 @@ any code changed.
 
 ## 6. Round 2: the reviewer's remaining findings, and what changed (owner's items 1 to 5, 2026-12-01)
 
-The reviewer confirmed items A to M. Nothing below changes what the model receives.
+The reviewer accepted the reservation behavior and requested a correction to item J's wording; the other items were
+confirmed. Nothing below changes what the model receives.
 
 | Item | Finding | What changed |
 |---|---|---|
@@ -282,3 +284,9 @@ takes none. Every call, verbatim:
 
 A search of `hypocurate/` for `caption=` finds only `caption=caption` in `traces.py` line 371.
 
+## 7. Round 3: approved (owner, 2026-12-01)
+
+The second model approved safeguard 2 at round 3, on commit 3586f05, confirming items 1 to 5 of section 6. It asked for
+one editorial correction, made here with no further review round: section 6 opened by saying the reviewer had confirmed
+items A to M; it now says the reviewer accepted the reservation behavior and requested a correction to item J's wording,
+and confirmed the other items. No code or test changed.

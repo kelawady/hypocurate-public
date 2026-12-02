@@ -12,8 +12,9 @@ It has the frozen client's interface (`send(...)` returning `reader.client.Reply
    - the job's per-paper limit (stored on the job when it was queued), over its calls so far;
    - the total for all live readings, ever (`caps`), over every reading's calls;
    - the site's monthly cap (`spend.MONTH_CAP_USD`), over every call this month;
-   each call counted at its cost, or at its reserved amount while unfinished. A refusal sends nothing, writes an
-   `audit_log` row in the same transaction, and raises `CapRefused`, which ends the reading. Otherwise the call is
+   each call counted at its cost, or at its reserved amount while unfinished. A refusal reserves and streams nothing;
+   the authorized token-count request may already have reached the provider (the token count is not billed). It
+   writes an `audit_log` row in the same transaction, and raises `CapRefused`, which ends the reading. Otherwise the call is
    recorded as started (`model_call`, role reader or figure_reader, its reading job; migration 0012 refuses it unless
    the job is running and no stop was asked);
 3. send it (streamed), outside any transaction;

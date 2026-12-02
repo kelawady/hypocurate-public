@@ -1,12 +1,14 @@
 # Stage B merge 2, safeguard 1: the spending path of a live reading (stop 3)
 
-Version 2026-12-01 v5. Version 4 went to the third round of the second model's review.
+Version 2026-12-02 v6. Version 4 went to the third round of the second model's review.
 - **Version 2:** the owner's failed-request rule.
 - **Version 3:** the reviewer's first-round findings, each answered (section 5), with the changes they led to.
 - **Version 4:** the reviewer's second-round findings (section 6): the zero-cost test narrowed, the promise about the
   provider's message removed, and two wording changes.
 - **Version 5:** approved by the second model at round 3 on commit 2deb9f1, with two follow-ups (section 7), folded
   into the next commit with no further review round.
+- **Version 6 (2026-12-02):** the owner's cap-refusal wording (option A, section 7): a refusal reserves and streams
+  nothing, the token count for it having possibly reached the provider, unbilled. Wording only.
 
 Branch `stage-b-merge2`. For the owner, and for the second model's review. The code goes to the reviewer as text pasted
 into the message, not as attached files: `~/hc-work/stage-b/review_safeguard1_paste.md` holds this description
@@ -47,8 +49,9 @@ own client (`hypocurate/reading/client.py`). The steps, for each request:
      - the site's monthly cap ($50), which now counts readings too.
 
      Each call counts at its cost, or at its reserved amount while unfinished.
-   - **A refused request:** nothing is sent. The refusal is written to `audit_log` in the same transaction, and the
-     reading ends "stopped" with the cap's name.
+   - **A refused request:** a refusal reserves and streams nothing; the authorized token-count request may already
+     have reached the provider (the token count is not billed). The refusal is written to `audit_log` in the same
+     transaction, and the reading ends "stopped" with the cap's name.
    - **An accepted request:** the call is recorded in `model_call` as started, with its role (`reader` or
      `figure_reader`) and its job. Migration 0012 refuses that row unless the job is running and no stop was asked.
 3. **Send it**, streamed, outside any transaction, with the SDK's own retries off.
@@ -265,13 +268,16 @@ Stage B joins the two. The site's caps and spending code are unchanged." The add
 sentence was settled in round 1 and reworded by the owner on 2026-12-01 after round 3 (option A): it now names the
 one kind of refusal that counts at zero, and says "reserved amount". The earlier sentence read: "A request the
 provider refused with a confirmed error status before the stream opened counts at zero; one that failed after the
-stream opened, or whose outcome is unknown, counts at its largest possible cost."
+stream opened, or whose outcome is unknown, counts at its largest possible cost." Its refusal sentence was reworded by
+the owner on 2026-12-02 (option A), because the token count for a refused request has already been made; the earlier
+words were: "a refusal sends nothing and ends the reading."
 
 > **Stage B, live readings (owner, 2026-11-30):** a live reading's requests (re-reads and uploads, made by the site's
 > client in `hypocurate/reading/`) are recorded in `model_call`, one row per request, written before it is sent with
 > its largest possible cost, with the role reader or figure_reader and its reading job. Before each request code
 > refuses it if it would pass the reading's per-paper limit, the total for all live readings, or the site's $50 monthly
-> cap; a refusal sends nothing and ends the reading. The three caps on readings (per paper, per visit, total; $3, 3,
+> cap; a refusal reserves and streams nothing; the authorized token-count request may already have reached the
+> provider (the token count is not billed). A refusal ends the reading. The three caps on readings (per paper, per visit, total; $3, 3,
 > $15 to start) are Render settings, recorded by the site when they change. A request the provider refused
 > before the stream opened, which means only the Anthropic SDK's own HTTP status error with a status of 400 or above,
 > counts at zero; any other failed request, including one whose outcome is unknown, counts at its reserved amount. The
@@ -309,3 +315,4 @@ The second model approved safeguard 1 for the frozen reader at round 3, on commi
 | 1. Test | The unquoted-marker test pinned the kept message only by a prefix check, which an empty message also passes. It now asserts that the kept message equals the first 200 characters of the provider's message. Mutation check: a client that keeps an empty message now fails it (the old check passed it) |
 | 2. Wording | Point 2 now says: "When final usage is available, the site records actual cost and subsequent reservations include it. When usage is unavailable, the site continues to count the reservation. Any actual charge above that amount remains unobserved." The "at most one overshoot per running reading" sentence is limited to overruns that settle with usage. Where "largest possible cost" described a call whose outcome is unknown, it now says "reserved amount", here, in the register (`reading_spending_path`, `reading_caps`) and in the code's comments. The rule 12 amendment's failed-request sentence in section 4 was reworded by the owner (option A, 2026-12-01) |
 | Owner, after round 3 | Item 4 of `docs/sprint2/post_pilot_list.md` (2026-10-23) promised a test that a planted prompt string never appears in a failed call's row. The October sentence is kept, with a dated note: the test covers a string inside quotes; an unquoted echo can remain, kept within 200 characters with only the three fields stored (option A, 2026-12-01) |
+| Owner, 2026-12-02 | A cap refusal was said to send nothing, but the request's token count has already been made by then (the same point the reviewer raised for a stop in safeguard 2, item J). Section 2, the rule 12 amendment in section 4 (the earlier words kept beside it), the register (`reading_spending_path`, with its history) and the client's comment now say: "a refusal reserves and streams nothing; the authorized token-count request may already have reached the provider (the token count is not billed)" (option A). Wording only |
