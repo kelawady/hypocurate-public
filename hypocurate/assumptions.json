@@ -16668,23 +16668,24 @@
   },
   {
     "key": "reread_comparison",
-    "name": "A re-read is compared with the stored reading value by value, within 2%",
+    "name": "A re-read is compared with the stored reading record by record, then value by value within 2%",
     "state": "in_force",
-    "statement": "When a re-read finishes, code compares, for every record (matched by its label, ignoring case and spacing) and every field, the value each reading uses; possible duplicates are left out, as on the Records screen. Two numbers agree when they differ by at most 2% of the larger; two texts agree when they are the same once case and spacing are set aside. The screen shows how many values each reading has, how many both have, how many agree, how many differ (side by side) and how many only one reading has. The comparison never changes either reading.",
+    "statement": "When a re-read finishes, code pairs its records with the stored reading's, one to one and never two to one: first by label with case and spacing set aside, where that label is on exactly one record on each side; then, among the records left, by label with one or more leading words from a fixed list (Experiment, Expt., Exp., Shot, Test, Run, Sample, Specimen, Serial number, Number, No., #) and every character that is not a letter or a digit set aside, where the result is not empty and is on exactly one record on each side. Records that cannot be paired this way are listed by name, never guessed. Possible duplicates are left out, as on the Records screen. For every pair and every field both records have, the values each reading uses are compared: two numbers agree when they differ by at most 2% of the larger; two texts agree when they are the same once case and spacing are set aside. The screen says first how many stored records were matched and how many could not be, and only then, when there are values to compare, how many agree; when no record could be matched, or the matched records have no field in common, it says so and gives no count of agreement. It also shows the values that differ, side by side, and how many only one reading has. The comparison never changes either reading.",
     "value": {
       "text": "2%",
       "unit": "of the larger value"
     },
     "category": "operational",
     "affects": "What a re-read's Reading screen says about agreement with the stored reading.",
-    "reason": "Owner, 2026-11-29 (the estimate: 'how many values agree within 2%') and Stage A's A11 tolerance; merge 2 plan, step 5.",
+    "reason": "Owner, 2026-11-29 (the estimate: 'how many values agree within 2%') and Stage A's A11 tolerance; merge 2 plan, step 5. Step 10a (owner, 2026-12-02, option A): the reader names the same shot differently between readings ('1' and 'Expt. 1' on Paper 13, whose re-read showed '0 of 0 agree' when 404 of 471 values agree), so records are also paired without a leading word and punctuation, one to one; the screen never reads '0 agree' when it means 'could not be matched'.",
     "evidence": [
       "docs/sprint2/stage_b_estimate.md (item h)",
-      "docs/sprint2/stage_b_merge2_plan.md (section 1, step 5)"
+      "docs/sprint2/stage_b_merge2_plan.md (section 1, step 5)",
+      "docs/reviews/stage_b_merge2_step10a_pairing.md"
     ],
     "decided": {
       "by": "owner (Khalid El-Awady)",
-      "date": "2026-12-01"
+      "date": "2026-12-02"
     },
     "expert_review": {
       "status": "not_reviewed",
@@ -16698,15 +16699,44 @@
         {
           "ref": "python:hypocurate.projects.compare:COMPARE_TOLERANCE",
           "equals": 0.02
+        },
+        {
+          "ref": "python:hypocurate.projects.compare:COMPARE_LABEL_PREFIXES",
+          "equals": [
+            "experiment",
+            "expt",
+            "exp",
+            "shot",
+            "test",
+            "run",
+            "sample",
+            "specimen",
+            "serial number",
+            "number",
+            "no",
+            "#"
+          ]
         }
       ],
       "note": null
     },
-    "history": [],
+    "history": [
+      {
+        "value": "When a re-read finishes, code compares, for every record (matched by its label, ignoring case and spacing) and every field, the value each reading uses; possible duplicates are left out, as on the Records screen. Two numbers agree when they differ by at most 2% of the larger; two texts agree when they are the same once case and spacing are set aside. The screen shows how many values each reading has, how many both have, how many agree, how many differ (side by side) and how many only one reading has. The comparison never changes either reading.",
+        "from": "2026-12-01",
+        "to": "2026-12-02",
+        "note": "Before step 10a: records matched only by their label with case and spacing set aside; the screen led with the count of values that agree."
+      }
+    ],
     "notes": [],
     "tests": [
       "tests/test_reading_screens.py::test_the_comparison_counts_agreement_within_2_percent_record_by_record",
-      "tests/test_reading_screens.py::test_a_finished_re_read_says_what_it_produced_and_shows_the_comparison"
+      "tests/test_reading_screens.py::test_a_finished_re_read_says_what_it_produced_and_shows_the_comparison",
+      "tests/test_reading_screens.py::test_records_pair_exactly_first_then_without_a_leading_word_and_punctuation_and_never_two_to_one",
+      "tests/test_reading_screens.py::test_paper_13_s_stored_reading_and_its_re_read_pair_all_29_records",
+      "tests/test_reading_screens.py::test_a_re_read_whose_records_cannot_be_matched_never_says_0_of_0_agree",
+      "tests/test_reading_screens.py::test_a_record_named_with_a_leading_word_is_matched_and_its_values_compared",
+      "tests/test_reading_screens.py::test_matched_records_with_no_field_in_common_say_so_rather_than_0_of_0"
     ]
   },
   {

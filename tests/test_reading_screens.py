@@ -247,15 +247,16 @@ def test_a_stored_re_read_never_changes_what_the_example_shows(own):
 
 # --- step 5: the comparison, a re-read's records, the crop, and the owner's four points from Preview 1 ----------------
 
-def _finished_reread(engine, c, values):
-    """A re-read of Paper 1 stored with records {label: spall strength}; returns its job id."""
+def _finished_reread(engine, c, values, field="spall_strength"):
+    """A re-read of Paper 1 stored with records {label: value of the field (spall strength unless named)}; returns its
+    job id."""
     j = job_id(reread(c))
     J.claim_next(engine, "worker-1")
     with engine.connect() as conn:
         job = conn.execute(text("SELECT * FROM reading_job WHERE id = :j"), dict(j=j)).one()
     records = [{"index": i, "label": label, "possible_duplicate": False, "seen_only_in_figures": [],
-                "used": {"spall_strength": 0},
-                "values": [{"field": "spall_strength", "text": f"{v}", "unit": "GPa", "value": v, "tag": "stated",
+                "used": {field: 0},
+                "values": [{"field": field, "text": f"{v}", "unit": "GPa", "value": v, "tag": "stated",
                             "labels": [], "status": "usable"}]} for i, (label, v) in enumerate(values.items())]
     CH.store(engine, job, {"paper": {}, "records": records}, "read", FZ.V2_FROZEN, "b" * 64)
     return j
@@ -284,10 +285,94 @@ def test_a_finished_re_read_says_what_it_produced_and_shows_the_comparison(own):
     s = plain(page)
     assert re.search(r"Re-reading Paper 1: finished in \d+ s", s)
     assert re.search(r"Read: 2 records, 2 values, in \d+ s", s)
-    assert "Compare with the stored reading : 0 of the 1 values both readings have agree within 2%" in s  # (a link)
+    assert ("Compare with the stored reading : 1 of the 1 stored records were matched with a record in the new "
+            "reading; 0 could not be matched. Of the values both matched records have, 0 of 1 agree within 2%.") in s
+    # (a link; step 10a, owner 2026-12-02: records first, then values; before, "0 of the 1 values both readings have
+    # agree within 2%")
     assert f'href="/projects/{SLUG}/records?job={j}"' in page and 'id="compare"' in page
     assert "AGA1 spall strength 0.97 GPa 1.5 GPa" in s
     assert "Finished." not in s            # the owner's point 2: the card says what happened, not "Finished."
+
+
+# --- step 10a (owner, 2026-12-02): records paired exactly, then without a leading word and punctuation; never "0 of 0" --
+
+PAPER_13_STORED = [str(i) for i in range(1, 30)]                   # the stored reading's labels for Paper 13
+PAPER_13_REREAD = [f"Expt. {i}" for i in range(1, 30)]             # the step 9 re-read's labels (job 7, 2026-12-02)
+
+
+@pytest.mark.parametrize("stored_labels, new_labels, expected", [
+    (["AGA1"], ["aga1"], [(0, 0, "exact")]),                                         # case and spacing set aside
+    (["1"], ["Expt. 1"], [(0, 0, "loose")]),                                         # a leading word set aside
+    (["1 (379 m/s)"], ["Serial number 1 (379 m/s)"], [(0, 0, "loose")]),
+    (["No. 4", "Shot 7", "Sample A"], ["#4", "Shot no. 7", "A"], [(0, 0, "loose"), (1, 1, "loose"), (2, 2, "loose")]),
+    (["Al-t-19"], ["Al t 19"], [(0, 0, "loose")]),                                   # punctuation set aside
+    (["1", "Expt. 1"], ["1"], [(0, 0, "exact")]),                                    # exact first; the other is left
+    (["Shot 1", "Run 1"], ["1"], []),                                                # two alike on one side: neither
+    (["1"], ["Shot 1", "Run 1"], []),
+    (["A", "A"], ["A"], []),                                                         # the same label twice: neither
+    (["Shot"], ["Test"], []),                                                        # nothing left to compare
+    (["Notch 5"], ["5"], []),                                                        # not a listed word
+    (["391 m/s spall shot"], ["391 m/s"], []),                                       # Paper 7: not paired by guess
+])
+def test_records_pair_exactly_first_then_without_a_leading_word_and_punctuation_and_never_two_to_one(
+        stored_labels, new_labels, expected):
+    from hypocurate.projects import compare as cmp
+    pairs = cmp.pair_labels(stored_labels, new_labels)
+    assert pairs == expected
+    assert len({p[0] for p in pairs}) == len(pairs) == len({p[1] for p in pairs})
+
+
+def test_paper_13_s_stored_reading_and_its_re_read_pair_all_29_records():
+    from hypocurate.projects import compare as cmp
+    pairs = cmp.pair_labels(PAPER_13_STORED, PAPER_13_REREAD)
+    assert [(i, j) for i, j, _ in pairs] == [(i, i) for i in range(29)] and {how for *_, how in pairs} == {"loose"}
+    twice = cmp.pair_labels(PAPER_13_STORED, PAPER_13_REREAD[:28] + ["Expt. 1"])     # "1" twice in the new reading
+    assert [(i, j) for i, j, _ in twice] == [(i, i) for i in range(1, 28)]           # neither "1"; "29" has no pair
+
+
+def test_a_re_read_whose_records_cannot_be_matched_never_says_0_of_0_agree(own):
+    from hypocurate.projects import compare as cmp
+    engine, url = own
+    load(engine, stored())
+    c = signed_in(engine, url)
+    j = _finished_reread(engine, c, {"Q9": 0.97})
+    got = cmp.compare(engine, j)
+    assert (got["records_in_both"], got["both"], got["not_matched_stored"], got["not_matched_new"]) == \
+        (0, 0, ["AGA1"], ["Q9"])
+    s = plain(c.get(f"/projects/{SLUG}/reading?job={j}").text)
+    part = s[s.index("Compare with the stored reading"):s.index("Asked for by")]      # the comparison, both places
+    assert "0 of the" not in part and "0 of 0" not in part and "Agree within" not in part
+    assert not re.search(r"\d+ of (the )?\d+ (values )?(both readings have )?agree", part)
+    assert ("Compare with the stored reading : the two readings name their records differently, and none could be "
+            "matched, so their values could not be compared record by record. Both readings' records are listed "
+            "below.") in s
+    assert "Records matched none of the 1 stored records" in s
+    assert "Not matched in the stored reading AGA1" in s and "Not matched in the new reading Q9" in s
+
+
+def test_a_record_named_with_a_leading_word_is_matched_and_its_values_compared(own):
+    engine, url = own
+    load(engine, stored())
+    c = signed_in(engine, url)
+    j = _finished_reread(engine, c, {"Expt. AGA1": 1.5, "NEW2": 2.0})
+    s = plain(c.get(f"/projects/{SLUG}/reading?job={j}").text)
+    assert ("Compare with the stored reading : 1 of the 1 stored records were matched with a record in the new "
+            "reading; 0 could not be matched. Of the values both matched records have, 0 of 1 agree within 2%.") in s
+    assert "Records matched 1 of the 1 stored records (1 of them once a leading word such as" in s
+    assert "AGA1 (new: Expt. AGA1) spall strength 0.97 GPa 1.5 GPa" in s
+    assert "Not matched in the stored reading none" in s and "Not matched in the new reading NEW2" in s
+
+
+def test_matched_records_with_no_field_in_common_say_so_rather_than_0_of_0(own):
+    engine, url = own
+    load(engine, stored())
+    c = signed_in(engine, url)
+    j = _finished_reread(engine, c, {"AGA1": 500.0}, field="impact_velocity")
+    s = plain(c.get(f"/projects/{SLUG}/reading?job={j}").text)
+    part = s[s.index("Compare with the stored reading"):s.index("Asked for by")]
+    assert "1 of the 1 stored records were matched" in part and "0 of 0" not in part and "0 of the 0" not in part
+    assert "Agree within" not in part
+    assert "The matched records have no field in common, so no values could be compared." in s
 
 
 def test_while_a_reading_is_shown_the_headline_is_that_reading(own):

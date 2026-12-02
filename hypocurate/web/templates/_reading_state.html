@@ -35,7 +35,7 @@
     {% else %}
     {% if job.status == "finished" and job.reading_id and job.records %}
     <section><h3>Read: {{ job.records }} record{{ "s" if job.records != 1 }}, {{ "{:,}".format(job.values_count) }} values, in {{ minutes(job.seconds) }}</h3>
-      {% if job.comparison %}<p><a href="#compare">Compare with the stored reading</a>: {{ job.comparison.agree }} of the {{ job.comparison.both }} values both readings have agree within {{ (job.comparison.tolerance * 100)|round|int }}%.</p>{% endif %}
+      {% if job.comparison %}{% set c = job.comparison %}<p><a href="#compare">Compare with the stored reading</a>: {% if c.records_in_both %}{{ c.records_in_both }} of the {{ c.stored_records }} stored records were matched with a record in the new reading; {{ c.stored_records - c.records_in_both }} could not be matched. {% if c.both %}Of the values both matched records have, {{ c.agree }} of {{ c.both }} agree within {{ (c.tolerance * 100)|round|int }}%.{% else %}The matched records have no field in common, so no values could be compared.{% endif %}{% else %}the two readings name their records differently, and none could be matched, so their values could not be compared record by record. Both readings' records are listed below.{% endif %}</p>{% endif %}
       <p><a href="/projects/{{ p.slug }}/records?job={{ job.id }}">See the new reading's records</a>, with where each value came from.</p></section>
     {% elif job.status == "finished" %}
     <section><h3>Read, with no records</h3><p>Neither text reading was usable, so the reading ended after the second stage. Nothing was stored for the paper's values.</p></section>
@@ -51,15 +51,21 @@
     <table class="list compare-counts"><tbody>
       <tr><th>New reading</th><td>{{ c.new_values }} values used, in {{ c.new_records }} records</td></tr>
       <tr><th>Stored reading</th><td>{{ c.stored_values }} values used, in {{ c.stored_records }} records</td></tr>
-      <tr><th>In both</th><td>{{ c.both }} values ({{ c.records_in_both }} records with the same label)</td></tr>
+      <tr><th>Records matched</th><td>{{ c.records_in_both or "none" }} of the {{ c.stored_records }} stored records{% if c.records_by_loose_label %} ({{ c.records_by_loose_label }} of them once a leading word such as "Expt." or "Shot" and the punctuation were set aside){% endif %}</td></tr>
+      {% if c.both %}<tr><th>In both</th><td>{{ c.both }} values</td></tr>
       <tr><th>Agree within {{ (c.tolerance * 100)|round|int }}%</th><td>{{ c.agree }}</td></tr>
       <tr><th>Differ</th><td>{{ c.differ|length }}{% if c.differ %} (shown side by side below){% endif %}</td></tr>
-      <tr><th>Only in one reading</th><td>{{ c.only_new }} only in the new one; {{ c.only_stored }} only in the stored one</td></tr>
+      {% else %}<tr><th>Values compared</th><td>none: {% if c.records_in_both %}the matched records have no field in common{% else %}no record could be matched{% endif %}</td></tr>
+      {% endif %}<tr><th>Only in one reading</th><td>{{ c.only_new }} values only in the new one; {{ c.only_stored }} only in the stored one</td></tr>
     </tbody></table>
-    {% if c.differ %}<table class="list compare-differ"><thead><tr><th>Record</th><th>Field</th><th>Stored</th><th>New</th></tr></thead><tbody>
-      {% for d in c.differ %}<tr><td>{{ d.record }}</td><td>{{ d.field|replace("_", " ") }}</td><td>{{ d.stored.text|units }} {{ (d.stored.unit or "")|units }}</td><td>{{ d.new.text|units }} {{ (d.new.unit or "")|units }}</td></tr>{% endfor %}
+    {% if c.not_matched_stored or c.not_matched_new %}<table class="list compare-unmatched"><tbody>
+      <tr><th>Not matched in the stored reading</th><td>{{ c.not_matched_stored|join("; ") if c.not_matched_stored else "none" }}</td></tr>
+      <tr><th>Not matched in the new reading</th><td>{{ c.not_matched_new|join("; ") if c.not_matched_new else "none" }}</td></tr>
     </tbody></table>{% endif %}
-    <p class="muted small">Compared by code, record by record (matched by label) and field by field, on the value each reading uses; possible duplicates are left out. Two numbers agree when they differ by at most {{ (c.tolerance * 100)|round|int }}% of the larger. Neither reading is changed.</p>
+    {% if c.differ %}<table class="list compare-differ"><thead><tr><th>Record</th><th>Field</th><th>Stored</th><th>New</th></tr></thead><tbody>
+      {% for d in c.differ %}<tr><td>{{ d.record }}{% if d.new_record != d.record %} (new: {{ d.new_record }}){% endif %}</td><td>{{ d.field|replace("_", " ") }}</td><td>{{ d.stored.text|units }} {{ (d.stored.unit or "")|units }}</td><td>{{ d.new.text|units }} {{ (d.new.unit or "")|units }}</td></tr>{% endfor %}
+    </tbody></table>{% endif %}
+    <p class="muted small">Compared by code. Records are matched one to one: first by label, with case and spacing set aside; then, among those left, by label with a leading word such as "Expt.", "Shot" or "No." and all punctuation set aside, only where that leaves exactly one record on each side. Records that cannot be matched this way are listed, never guessed. Values are compared field by field, on the value each reading uses; possible duplicates are left out. Two numbers agree when they differ by at most {{ (c.tolerance * 100)|round|int }}% of the larger. Neither reading is changed.</p>
   </section>{% endif %}
   <p class="muted small">Asked for by {{ job.requested_by }} at {{ job.requested_at.strftime('%H:%M UTC, %-d %b %Y') }}. Reader version 2, <span class="mono">{{ frozen[:12] }}…</span></p>
 </div>
