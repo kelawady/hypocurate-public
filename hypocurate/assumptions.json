@@ -16356,22 +16356,23 @@
     "key": "upload_keeping_and_removal",
     "name": "An uploaded paper is kept until a signed-in visitor deletes it; its rows are the one exception to append-only",
     "state": "in_force",
-    "statement": "An upload is a project of kind uploaded_paper holding one PDF of at most 50 MB (the document table's limit, kept for uploads), stored in the database. It is kept until a signed-in visitor deletes it, with no clean-up job. Deleting it writes a removal record (when, and by whom) and then deletes the PDF, its paper, its readings, records and values: the database allows those deletes only for an uploaded paper with a removal record, never an update or a truncate, never an example's rows, and never while the upload is being read. The project row stays as the stub; the reading's model calls and events stay.",
+    "statement": "An upload is a project of kind uploaded_paper holding one PDF of at most 50 MB (the document table's limit, kept for uploads), stored in the database. It is kept until a signed-in visitor deletes it, with no clean-up job. Deleting it writes a removal record (when, and by whom) and then deletes the PDF, its paper, its readings, records and values: the database allows those deletes only for an uploaded paper with a removal record, never an update or a truncate, never an example's rows, and never while the upload is being read. The project row stays as the stub; the reading's model calls and events stay. A signed-in visitor uploads one PDF from the spall example's Papers screen, with nothing to tick: it becomes a project of its own titled 'Paper: <file name>' with four steps (Papers, Reading, Records, Export), and its one reading (kind first_read) is queued under the same three caps as a re-read, the visit's cap counting re-reads and uploads together. The web service checks only the size, the first bytes (%PDF-) and a file name ending in .pdf; it never opens the PDF. Every signed-in visitor sees every upload and may delete it after one confirmation; no visitor who has not signed in sees any. Its Records screen carries one fixed line, chosen by code because the project is an upload, about what the reader does not check; its CSV is built from its own reading when asked for. The spall example's Papers screen says how much disk the uploads' PDFs take of the database's 1 GB disk, as information only.",
     "value": {
-      "text": "kept until deleted; 50 MB per PDF",
+      "text": "kept until deleted; 50 MB per PDF; the disk line against 1 GB, information only",
       "unit": null
     },
     "category": "data_handling",
     "affects": "What an upload keeps and what deleting it removes.",
-    "reason": "Owner, 2026-11-29 (decision 3, option C: kept until deleted, the document table's 50 MB, no clean-up job) and 2026-11-30 (merge 2 plan, migration 0012's narrow exception approved).",
+    "reason": "Owner, 2026-11-29 (decision 3, option C: kept until deleted, the document table's 50 MB, no clean-up job) and 2026-11-30 (merge 2 plan, migration 0012's narrow exception approved). Step 10 (owner, 2026-12-02: go): the upload card, the upload's project and screens, its CSV, the delete with its stub and the disk line, as decided on 2026-11-29 (decision 2b's fixed line; decision 3's keeping and space line).",
     "evidence": [
       "docs/sprint2/stage_b_estimate.md (section 4, decision 3)",
       "docs/sprint2/stage_b_merge2_plan.md (section 5.3, appendix A)",
-      "hypocurate/db/migrations/versions/0012_live_readings.py"
+      "hypocurate/db/migrations/versions/0012_live_readings.py",
+      "docs/reviews/stage_b_merge2_step10_upload.md"
     ],
     "decided": {
       "by": "owner (Khalid El-Awady)",
-      "date": "2026-11-30"
+      "date": "2026-12-02"
     },
     "expert_review": {
       "status": "not_reviewed",
@@ -16380,7 +16381,7 @@
     },
     "sensitivity": null,
     "applied": {
-      "status": "partly",
+      "status": "yes",
       "settings": [
         {
           "ref": "python:hypocurate.db.models:UPLOAD_MAX_BYTES",
@@ -16394,14 +16395,39 @@
         },
         {
           "ref": "sql:hc_upload_removal_insert"
+        },
+        {
+          "ref": "python:hypocurate.projects.uploads:DATABASE_DISK_BYTES",
+          "equals": 1073741824
+        },
+        {
+          "ref": "python:hypocurate.projects.uploads:FIXED_LINE",
+          "equals": "This reader does not check whether a strain rate is tensile, compressive or a model rate, and does not check that a figure point belongs to the right panel or inset."
+        },
+        {
+          "ref": "python:hypocurate.projects.uploads:FILE_NAME_MAX",
+          "equals": 200
+        },
+        {
+          "ref": "python:hypocurate.projects.uploads:queue"
+        },
+        {
+          "ref": "python:hypocurate.projects.uploads:remove"
+        },
+        {
+          "ref": "python:hypocurate.projects.live:check_caps"
         }
       ],
-      "done": "The database's rules: migration 0012 (merge 2, step 1).",
-      "pending": "The upload page and the delete action (merge 2, step 10).",
-      "step": "stage-b",
       "note": null
     },
-    "history": [],
+    "history": [
+      {
+        "value": "An upload is a project of kind uploaded_paper holding one PDF of at most 50 MB (the document table's limit, kept for uploads), stored in the database. It is kept until a signed-in visitor deletes it, with no clean-up job. Deleting it writes a removal record (when, and by whom) and then deletes the PDF, its paper, its readings, records and values: the database allows those deletes only for an uploaded paper with a removal record, never an update or a truncate, never an example's rows, and never while the upload is being read. The project row stays as the stub; the reading's model calls and events stay.",
+        "from": "2026-11-30",
+        "to": "2026-12-02",
+        "note": "Before step 10: the database's rules only (applied partly); no upload page or delete action yet."
+      }
+    ],
     "notes": [],
     "tests": [
       "tests/test_migrations_step0012.py::test_an_uploaded_pdf_is_at_most_50_mb",
@@ -16409,7 +16435,21 @@
       "tests/test_migrations_step0012.py::test_without_a_removal_no_upload_row_is_deleted",
       "tests/test_migrations_step0012.py::test_an_upload_row_is_never_updated_or_truncated_even_after_its_removal",
       "tests/test_migrations_step0012.py::test_an_example_s_rows_stay_undeletable_even_with_another_project_s_removal",
-      "tests/test_migrations_step0012.py::test_an_upload_is_not_removed_while_it_is_being_read"
+      "tests/test_migrations_step0012.py::test_an_upload_is_not_removed_while_it_is_being_read",
+      "tests/test_uploads.py::test_the_upload_card_is_on_the_spall_example_s_papers_screen_for_signed_in_visitors_only",
+      "tests/test_uploads.py::test_an_upload_makes_a_project_with_its_pdf_and_queues_its_first_reading",
+      "tests/test_uploads.py::test_an_upload_is_refused_with_its_reason_and_nothing_is_stored",
+      "tests/test_uploads.py::test_a_file_over_the_size_limit_is_refused_before_it_is_stored",
+      "tests/test_uploads.py::test_a_file_name_keeps_only_its_last_part_and_fits_the_database_s_limit",
+      "tests/test_uploads.py::test_uploads_count_against_the_visit_s_cap_like_re_reads",
+      "tests/test_uploads.py::test_upload_needs_sign_in_and_the_form_token",
+      "tests/test_uploads.py::test_a_finished_upload_s_records_carry_the_fixed_line_and_the_examples_do_not",
+      "tests/test_uploads.py::test_an_upload_s_csv_is_built_from_its_own_reading",
+      "tests/test_uploads.py::test_signed_out_an_upload_is_closed_and_never_listed",
+      "tests/test_uploads.py::test_deleting_an_upload_asks_once_then_leaves_a_stub_and_keeps_the_spending",
+      "tests/test_uploads.py::test_deleting_keeps_the_upload_s_model_calls",
+      "tests/test_uploads.py::test_an_upload_being_read_is_not_deleted",
+      "tests/test_uploads.py::test_the_papers_screen_says_how_much_disk_uploads_use"
     ]
   },
   {

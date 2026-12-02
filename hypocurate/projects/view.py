@@ -12,6 +12,8 @@ from sqlalchemy import Engine, text
 STEPS = (("claim", "Claim"), ("plan", "Plan"), ("papers", "Papers"), ("reading", "Reading"), ("records", "Records"),
          ("dataset", "Dataset"), ("result", "Result"), ("export", "Export"))
 STEP_KEYS = tuple(k for k, _ in STEPS)
+# An uploaded paper (merge 2, step 10) has no claim, plan, dataset or result: four steps.
+UPLOAD_STEPS = (("papers", "Papers"), ("reading", "Reading"), ("records", "Records"), ("export", "Export"))
 # Home lists the examples in this order (owner, 2026-11-29): grain size first, spall second.
 EXAMPLE_ORDER = ("grain-size-fcc-run-11", "spall-strength-30-papers")
 
@@ -89,18 +91,27 @@ def project(engine: Engine, slug: str, version: int | None = None, open_kinds: f
             "(SELECT count(*) FROM reader_value v JOIN reader_record rr ON rr.id = v.record_id "
             " WHERE rr.reading_id = r.id) AS values_found, "
             "(SELECT count(*) FROM reader_record rr WHERE rr.reading_id = r.id) AS records "
-            "FROM project_paper pp LEFT JOIN reading r ON r.project_paper_id = pp.id AND r.kind = 'imported' "
+            "FROM project_paper pp LEFT JOIN reading r ON r.project_paper_id = pp.id "
+            "AND r.kind IN ('imported', 'first_read') "
             "WHERE pp.project_id = :p ORDER BY pp.position"), dict(p=p["id"])).mappings().all()]
     p["run"] = None
     if p["run_id"] is not None:
         from hypocurate.pipeline import run_view
         p["run"] = run_view.run_page(engine, p["run_id"])
     p["result"] = result_summary(p)
+    p["upload"] = None
+    if p["kind"] == "uploaded_paper":
+        from hypocurate.projects import uploads
+        p["upload"] = uploads.facts(engine, p["id"])
     p["counts"] = None
     if p["run"] is None and any(x["read_at"] for x in p["papers"]):
         from hypocurate.projects.records import spall_counts
-        p["counts"] = spall_counts(engine, p["id"])
+        p["counts"] = spall_counts(engine, p["id"], p["upload"]["reading_id"] if p["upload"] else None)
     return p
+
+
+def steps_for(p: Mapping) -> tuple:
+    return UPLOAD_STEPS if p.get("kind") == "uploaded_paper" else STEPS
 
 
 def result_summary(p: Mapping) -> dict:
@@ -128,6 +139,8 @@ def headline(p: Mapping, step: str) -> str:
     r, papers = p["result"], p["papers"]
     read = sum(1 for x in papers if x["read_at"] is not None)
     values = sum(x["values_found"] or 0 for x in papers)
+    if p.get("upload"):
+        return _upload_headline(p, step)
     if step == "claim":
         return f"The claim tested: {p['claim'].rstrip('.')}."
     if step == "plan":
@@ -164,7 +177,29 @@ def headline(p: Mapping, step: str) -> str:
     raise ValueError(step)
 
 
-def neighbours(step: str) -> tuple:
+def _upload_headline(p: Mapping, step: str) -> str:
+    u = p["upload"]
+    if u["removed"]:
+        return "This uploaded paper was deleted."
+    name = u["file"]["file_name"]
+    if step == "papers":
+        state = {"queued": "waiting to be read", "running": "being read", "finished": "read by reader version 2",
+                 "stopped": "stopped before its reading finished", "failed": "not read: its reading ended"}
+        return f"{name}, uploaded by {u['file']['uploaded_by']}: {state.get(u['job_status'], 'not read')}."
+    if step == "reading":
+        return f"{name} has no reading."
+    if step == "records":
+        if not u["reading_id"]:
+            return f"{name}: no records yet."
+        n = p.get("counts") or {}
+        return f"{name}: {n.get('shown', 0):,} records shown; {n.get('to_look', 0):,} values need a look."
+    if step == "export":
+        return "Take the records away as a file."
+    raise ValueError(step)
+
+
+def neighbours(step: str, steps: tuple = STEPS) -> tuple:
     """(back, next) as (key, name), or None at either end."""
-    i = STEP_KEYS.index(step)
-    return (STEPS[i - 1] if i > 0 else None, STEPS[i + 1] if i + 1 < len(STEPS) else None)
+    keys = [k for k, _ in steps]
+    i = keys.index(step)
+    return (steps[i - 1] if i > 0 else None, steps[i + 1] if i + 1 < len(steps) else None)

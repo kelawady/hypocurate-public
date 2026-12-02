@@ -4,7 +4,7 @@
 <div id="run-state" class="reading-state"
   {%- if job.open %} data-poll="/projects/{{ p.slug }}/readings/{{ job.id }}/state"{% else %} data-ended="true"{% endif %}>
   <h1 class="headline reading-head">{{ job.headline }}</h1>
-  <p class="muted">The stored records are not changed by a re-read.{% if job.stop_asked and job.open %} A stop was asked: no further request is sent.{% endif %}</p>
+  <p class="muted">{% if job.kind == "first_read" %}The paper is read once, by reader version 2 as frozen.{% else %}The stored records are not changed by a re-read.{% endif %}{% if job.stop_asked and job.open %} A stop was asked: no further request is sent.{% endif %}</p>
   {% if job.practice_words %}<p class="caution practice">{{ job.practice_words }}</p>{% endif %}
   <div class="reading-grid">
   <section class="reading-stages" aria-label="What the agent is doing">
@@ -28,7 +28,7 @@
       <p class="muted small">{{ job.calls }} model request{{ "s" if job.calls != 1 }} so far, each recorded before it was sent. The reading stops by itself if the next request would pass the limit.</p>
     </section>
     {% if job.open %}
-    <section><h3>When it finishes</h3><p>You will see the new values beside the stored ones, with a count of how many agree.</p></section>
+    <section><h3>When it finishes</h3><p>{% if job.kind == "first_read" %}You will see its labelled records, with where each value came from.{% else %}You will see the new values beside the stored ones, with a count of how many agree.{% endif %}</p></section>
     {% if not job.stop_asked %}<form method="post" action="/projects/{{ p.slug }}/readings/{{ job.id }}/stop" class="stop-form">
       <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
       <button type="submit" class="secondary">Stop this reading</button></form>{% endif %}
@@ -36,7 +36,7 @@
     {% if job.status == "finished" and job.reading_id and job.records %}
     <section><h3>Read: {{ job.records }} record{{ "s" if job.records != 1 }}, {{ "{:,}".format(job.values_count) }} values, in {{ minutes(job.seconds) }}</h3>
       {% if job.comparison %}{% set c = job.comparison %}<p><a href="#compare">Compare with the stored reading</a>: {% if c.records_in_both %}{{ c.records_in_both }} of the {{ c.stored_records }} stored records were matched with a record in the new reading; {{ c.stored_records - c.records_in_both }} could not be matched. {% if c.both %}Of the values both matched records have, {{ c.agree }} of {{ c.both }} agree within {{ (c.tolerance * 100)|round|int }}%.{% else %}The matched records have no field in common, so no values could be compared.{% endif %}{% else %}the two readings name their records differently, and none could be matched, so their values could not be compared record by record. Both readings' records are listed below.{% endif %}</p>{% endif %}
-      <p><a href="/projects/{{ p.slug }}/records?job={{ job.id }}">See the new reading's records</a>, with where each value came from.</p></section>
+      <p>{% if job.kind == "first_read" %}<a href="/projects/{{ p.slug }}/records">See its records</a>{% else %}<a href="/projects/{{ p.slug }}/records?job={{ job.id }}">See the new reading's records</a>{% endif %}, with where each value came from.</p></section>
     {% elif job.status == "finished" %}
     <section><h3>Read, with no records</h3><p>Neither text reading was usable, so the reading ended after the second stage. Nothing was stored for the paper's values.</p></section>
     {% else %}

@@ -223,13 +223,14 @@ def grain_records(engine: Engine, run_id: int) -> list[dict]:
     return out
 
 
-def spall_counts(engine: Engine, project_id: int) -> dict:
+def spall_counts(engine: Engine, project_id: int, reading_id: int | None = None) -> dict:
     """The Records headline's counts: papers, records shown (possible duplicates aside), values needing a look, and,
-    for the folded detail, every value stored with what it includes."""
-    papers = spall_papers(engine, project_id)
+    for the folded detail, every value stored with what it includes. The stored (imported) readings, or one reading
+    (an upload's, merge 2)."""
+    papers = spall_papers(engine, project_id, reading_id)
     with engine.connect() as c:
         total = c.execute(text("SELECT count(*), count(*) FILTER (WHERE NOT v.used) FROM reader_value v JOIN reader_record rr "
-                               "ON rr.id = v.record_id JOIN reading r ON r.id = rr.reading_id AND r.kind = 'imported' "
-                               "JOIN project_paper pp ON pp.id = r.project_paper_id WHERE pp.project_id = :p"), dict(p=project_id)).one()
+                               "ON rr.id = v.record_id JOIN reading r ON r.id = rr.reading_id AND (r.id = CAST(:rid AS bigint) OR (CAST(:rid AS bigint) IS NULL AND r.kind = 'imported')) "
+                               "JOIN project_paper pp ON pp.id = r.project_paper_id WHERE pp.project_id = :p"), dict(p=project_id, rid=reading_id)).one()
     return {"papers": len(papers), "shown": sum(x["shown"] for x in papers), "in_tables": sum(x["in_tables"] for x in papers), "hidden": sum(x["hidden"] for x in papers),
             "to_look": sum(x["to_look"] for x in papers), "values": total[0], "not_used": total[1]}

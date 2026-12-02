@@ -57,7 +57,7 @@ class CapReached(Exception):
              "month_cap": "The site's monthly spending cap is reached, so no new reading can start."}
 
     def __init__(self, code: str, n=None):
-        self.code = code
+        self.code, self.n = code, n
         super().__init__(self.WORDS[code].format(n=n))
 
 
@@ -73,36 +73,49 @@ def visit_sha256(visit: str) -> str:
 def queue_reread(engine: Engine, p: dict, position: int, by: str, visit: str) -> int:
     if not can_reread(p):
         raise CannotReread("only the spall example's papers can be re-read")
-    held = caps.values()
-    limit, per_visit, total_cap = held["per_paper_usd"][0], int(held["per_visit"][0]), held["total_usd"][0]
 
     def body(conn):
-        from hypocurate.pipeline.agents import spend
-        from hypocurate.reading.client import total_spent
-        conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), dict(k=spend.MONTH_LOCK_KEY))
-        used = conn.execute(text("SELECT count(*) FROM reading_job WHERE visit_sha256 = :v "
-                                 "AND end_reason IS DISTINCT FROM 'worker_restarted'"),
-                            dict(v=visit_sha256(visit))).scalar_one()
-        if used >= per_visit:                     # a reading lost to a restart does not count (plan, section 6)
-            raise CapReached("per_visit", per_visit)
-        if total_spent(conn) >= total_cap:
-            raise CapReached("total_cap")
-        if spend.month_total(conn) >= spend.MONTH_CAP_USD:
-            raise CapReached("month_cap")
+        limit = check_caps(conn, visit)
         paper = conn.execute(text("SELECT pdf_sha256 FROM project_paper WHERE project_id = :p AND position = :pos"),
                              dict(p=p["id"], pos=position)).scalar()
         if paper is None:
             raise CannotReread(f"no paper {position}")
-        job = conn.execute(text(
-            "INSERT INTO reading_job (project_id, paper_position, pdf_sha256, kind, profile, reader_fingerprint, "
-            "per_paper_limit_usd, visit_sha256, requested_by) VALUES (:p, :pos, :h, 're_read', :prof, :fp, :lim, :v, "
-            ":by) RETURNING id"),
-            dict(p=p["id"], pos=position, h=paper, prof=FZ.PROFILE, fp=FZ.V2_FROZEN, lim=limit,
-                 v=visit_sha256(visit), by=by)).scalar_one()
-        jobs.event(conn, job, "queued", None, {})
-        jobs.notify(conn, job)                  # wakes an idle worker when this transaction commits
-        return job
+        return insert_job(conn, p["id"], position, paper, "re_read", limit, visit, by)
     return run_transaction(engine, body)
+
+
+def check_caps(conn, visit: str):
+    """The caps a new reading must pass, re-read or upload alike (step 6; step 10), under the site's month lock in the
+    caller's transaction: the visit's readings, the total for live readings, the month. Returns the per-paper limit."""
+    from hypocurate.pipeline.agents import spend
+    from hypocurate.reading.client import total_spent
+    held = caps.values()
+    limit, per_visit, total_cap = held["per_paper_usd"][0], int(held["per_visit"][0]), held["total_usd"][0]
+    conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), dict(k=spend.MONTH_LOCK_KEY))
+    used = conn.execute(text("SELECT count(*) FROM reading_job WHERE visit_sha256 = :v "
+                             "AND end_reason IS DISTINCT FROM 'worker_restarted'"),
+                        dict(v=visit_sha256(visit))).scalar_one()
+    if used >= per_visit:                     # a reading lost to a restart does not count (plan, section 6)
+        raise CapReached("per_visit", per_visit)
+    if total_spent(conn) >= total_cap:
+        raise CapReached("total_cap")
+    if spend.month_total(conn) >= spend.MONTH_CAP_USD:
+        raise CapReached("month_cap")
+    return limit
+
+
+def insert_job(conn, project_id: int, position: int, pdf_sha256: str, kind: str, limit, visit: str, by: str) -> int:
+    """A queued reading job with the frozen reader's profile and fingerprint, its 'queued' event, and the worker woken
+    when the caller's transaction commits."""
+    job = conn.execute(text(
+        "INSERT INTO reading_job (project_id, paper_position, pdf_sha256, kind, profile, reader_fingerprint, "
+        "per_paper_limit_usd, visit_sha256, requested_by) VALUES (:p, :pos, :h, :k, :prof, :fp, :lim, :v, "
+        ":by) RETURNING id"),
+        dict(p=project_id, pos=position, h=pdf_sha256, k=kind, prof=FZ.PROFILE, fp=FZ.V2_FROZEN, lim=limit,
+             v=visit_sha256(visit), by=by)).scalar_one()
+    jobs.event(conn, job, "queued", None, {})
+    jobs.notify(conn, job)                  # wakes an idle worker when this transaction commits
+    return job
 
 
 def stop(engine: Engine, project_id: int, job_id: int, by: str) -> str:
@@ -200,7 +213,9 @@ def screen(engine: Engine, project_id: int, job_id: int) -> dict | None:
     else:
         state = "stopped" if job.status == "stopped" else "ended"
     from hypocurate.projects import compare as cmp
-    return {"headline": f"Re-reading {job.paper}: {state}", "records": produced[0], "values_count": produced[1],
+    verb = "Reading" if job.kind == "first_read" else "Re-reading"
+    return {"headline": f"{verb} {job.paper}: {state}", "kind": job.kind, "records": produced[0],
+            "values_count": produced[1],
             "comparison": cmp.compare(engine, job_id) if job.status == "finished" else None,
             "id": job.id, "paper": job.paper, "position": job.paper_position, "status": job.status,
             "open": job.status not in jobs.ENDED, "end_reason": job.end_reason,

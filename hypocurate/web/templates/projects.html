@@ -11,6 +11,10 @@
     {% if x.p.result.label %}<p class="result-label {{ 'yes' if x.p.result.label == 'Supported' else 'no' }}">Result: claim {{ x.p.result.label|lower }}</p>{% endif %}</div>
 </article>
 {% endfor %}
+{% if others %}<section><h2>Uploaded papers</h2>
+<ul class="uploads">{% for x in others %}<li><a href="/projects/{{ x.p.slug }}">{{ x.p.title }}</a>
+  <span class="muted small">uploaded by {{ x.p.created_by }}, {{ x.p.created_at.strftime('%-d %b %Y') }}{% if x.p.upload and x.p.upload.removed %}; deleted {{ x.p.upload.removed.removed_at.strftime('%-d %b %Y') }}{% endif %}</span></li>{% endfor %}</ul>
+<p class="muted small">Visible to everyone who signs in with the site's password, until someone deletes them.</p></section>{% endif %}
 <p class="muted small">The earlier lists stay at their addresses: <a href="/queries">queries</a>, <a href="/runs">runs</a>,
   <a href="/review">review and dispatch</a>, <a href="/agents">agents</a>, <a href="/sources">data sources</a>.</p>
 {% endblock %}

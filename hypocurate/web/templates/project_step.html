@@ -15,8 +15,28 @@
 {% endif %}
 {% if not (live is defined and live and live.job) %}<h1 class="headline">{{ headline|units }}</h1>{% endif %}
 {% set r = p.run %}
+{% set u = p.upload %}
 
-{% if step == "claim" %}
+{% if u and u.removed %}
+  <section class="stub"><p>{{ p.title }} was deleted on {{ u.removed.removed_at.strftime('%-d %B %Y at %H:%M UTC') }} by {{ u.removed.removed_by }}.</p>
+  <p class="muted">Its PDF and its records are gone; the cost of its reading stays in the spending records.</p></section>
+
+{% elif u and step == "papers" %}
+  <section><h2>The uploaded paper</h2>
+  <table class="list papers"><thead><tr><th>File</th><th>Size</th><th>Uploaded</th><th>Reading</th><th></th></tr></thead><tbody>
+  <tr><td><strong>{{ u.file.file_name }}</strong></td><td>{{ u.file.size_words }}</td>
+    <td>{{ u.file.uploaded_by }}, {{ u.file.uploaded_at.strftime('%H:%M UTC, %-d %b %Y') }}</td>
+    <td>{{ {"queued": "Waiting to be read", "running": "Being read", "finished": "Read", "stopped": "Stopped", "failed": "Ended"}.get(u.job_status, "Not read") }}</td>
+    <td>{% if u.job_id %}<a href="/projects/{{ p.slug }}/reading?job={{ u.job_id }}">The reading</a>{% endif %}{% if u.reading_id %} · <a href="/projects/{{ p.slug }}/records">Its records</a>{% endif %}</td></tr>
+  </tbody></table>
+  <p class="muted small">Read once by reader version 2 as frozen, with the spall strength profile. Visible to everyone who signs in with the site's password, until someone deletes it.</p>
+  <p>{% if u.being_read %}It can be deleted once its reading has ended.{% else %}<a href="/projects/{{ p.slug }}/remove">Delete this upload</a>{% endif %}</p>
+  </section>
+
+{% elif u and step == "reading" %}
+  {% if live and live.job %}{% with job = live.job %}{% include "_reading_state.html" %}{% endwith %}{% else %}<p>This upload has no reading.</p>{% endif %}
+
+{% elif step == "claim" %}
   <section><h2>The claim</h2><p class="claim-text">{{ p.claim }}</p>
   <h3>The question as tested</h3><p>{{ (r.question_as_tested.text if r.question_as_tested is mapping else r.question_as_tested) if r else plan.rows[0].setting }}</p>
   <p class="muted">{% if r %}Property: yield strength against grain size, in FCC high-entropy alloys.{% else %}Property: spall
@@ -68,11 +88,30 @@
   <p class="muted small">Titles, authors, years and journals are from Crossref, found by each paper's DOI.
     {% if step == "papers" %}{% if live %}A re-read sends one paper through the agent again, with reader version 2 as frozen, and shows the new values beside the stored ones. It never changes the stored records.
     {% elif not r and not signed_in %}<a href="/login">Sign in</a> to re-read a paper.{% else %}Here the papers are shown as they were read.{% endif %}{% endif %}</p></section>
+  {% if uploads is defined and uploads %}<section class="card upload-card" id="upload"><h2>Add your own paper</h2>
+    {% if uploads.refused %}<p class="caution">Not uploaded: {{ uploads.refused }}</p>{% endif %}
+    <form method="post" action="/projects/{{ p.slug }}/upload" enctype="multipart/form-data" class="upload-form">
+      <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+      <label>A PDF of one paper <input type="file" name="file" accept=".pdf,application/pdf" required></label>
+      <p>Property: Spall strength, the only property with a reader profile today.</p>
+      <button type="submit">Read this paper</button></form>
+    <p class="muted small">PDF only, up to {{ uploads.limit_words }}. It becomes a small project of its own and is read once by
+      reader version 2 as frozen; the reading counts against the same caps as a re-read. An uploaded paper is visible to
+      everyone who signs in with the site's password, until someone deletes it.</p>
+    <h3>Uploaded papers</h3>
+    {% if uploads.listed %}<ul class="uploads">{% for x in uploads.listed %}<li><a href="/projects/{{ x.slug }}">{{ x.file_name }}</a>
+      <span class="muted small">{{ x.size_words }}, {{ x.uploaded_by }}, {{ x.uploaded_at.strftime('%-d %b %Y') }}; {{ {"queued": "Waiting to be read", "running": "Being read", "finished": "Read", "stopped": "Stopped", "failed": "Ended"}.get(x.status, "not read")|lower }}</span></li>{% endfor %}</ul>
+    <p class="muted small">{{ uploads.disk.uploads }} uploaded paper{{ "s take" if uploads.disk.uploads != 1 else " takes" }} {{ uploads.disk.used_words }} of the database's {{ uploads.disk.disk_words }} disk (information only).</p>
+    {% else %}<p class="muted small">No papers are uploaded.</p>{% endif %}
+  </section>{% endif %}
 
 {% elif step == "records" %}
+  {% if u %}<p class="notice fixed-line">{{ fixed_line }}</p>{% endif %}
   {% if rec.live %}<p class="notice">These are the records of the re-read of {{ rec.live.paper }}, {{ rec.live.requested_at.strftime('%-d %b %Y, %H:%M UTC') }}, by {{ rec.live.requested_by }}: not the stored records.
     <a href="/projects/{{ p.slug }}/reading?job={{ rec.live.id }}">Back to the reading</a> · <a href="/projects/{{ p.slug }}/records">The stored records</a></p>{% endif %}
-  {% if rec.grain is defined %}
+  {% if rec.unread is defined %}
+  <p>Not read yet: its records show here once its reading has finished.</p>
+  {% elif rec.grain is defined %}
   <section><h2>The {{ rec.grain|length }} records the test used, with their sources</h2>
   <table class="list records"><thead><tr><th>Alloy</th><th>Grain size (µm)</th><th>Yield strength (MPa)</th><th>Test</th><th>Temp. (°C)</th><th>Source</th></tr></thead><tbody>
   {% for x in rec.grain %}<tr><td>{{ x.alloy }}</td><td>{{ x.grain_size }}</td><td>{{ x.yield_strength }}</td><td>{{ x.test_type }}</td><td>{{ x.temperature or "—" }}</td>
@@ -242,6 +281,7 @@
   {% if r %}<li><a href="/projects/{{ p.slug }}/export/records.csv">The records (CSV)</a>: every record the run kept, with its source and whether it entered the test.</li>
     <li>{% if signed_in %}<a href="/runs/{{ r.run }}/workbook">The workbook (Excel)</a>{% else %}The workbook (Excel){% endif %}: the records, the plan, the result and the checks, one sheet each.{% if not signed_in %}
       <span class="muted"><a href="/login">Sign in</a> to download the workbook.</span>{% endif %}</li>
+  {% elif u and not u.reading_id %}<li>Not read yet: the records file is ready once its reading has finished.</li>
   {% else %}<li><a href="/projects/{{ p.slug }}/export/records.csv">The records (CSV)</a>: every record the reader kept, one row each, with the
       value used for each main field, its unit, its tags and labels, and where in the paper it came from. Possible duplicates are included and marked.</li>{% endif %}
   </ul>

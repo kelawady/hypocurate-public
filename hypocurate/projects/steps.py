@@ -139,11 +139,12 @@ def dataset_counts(p: Mapping) -> dict | None:
 CSV_FIELDS = ("spall_strength", "strain_rate", "initial_temperature", "material", "experiment_type")
 
 
-def spall_records_csv(engine: Engine, project_id: int) -> str:
+def spall_records_csv(engine: Engine, project_id: int, reading_id: int | None = None) -> str:
     """Every record kept for a read project, one row each, with the value used for each main field, its unit, its
-    tags and labels and where it came from. Possible duplicates are included and marked."""
+    tags and labels and where it came from. Possible duplicates are included and marked. The stored (imported)
+    readings, or one reading (an upload's, merge 2: built when asked for, signed in only)."""
     with engine.connect() as c:
-        return spall_records_csv_in(c, project_id)
+        return spall_records_csv_in(c, project_id, reading_id)
 
 
 def records_csv(conn: Connection, project_id: int, run_id: int | None) -> str | None:
@@ -155,14 +156,15 @@ def records_csv(conn: Connection, project_id: int, run_id: int | None) -> str | 
     return spall_records_csv_in(conn, project_id)
 
 
-def spall_records_csv_in(c: Connection, project_id: int) -> str:
+def spall_records_csv_in(c: Connection, project_id: int, reading_id: int | None = None) -> str:
     from hypocurate.pipeline.workbook import csv_cell
     from hypocurate.projects.records import tags
     rows = c.execute(text(
         "SELECT pp.label AS paper, pp.doi, rr.id AS rid, rr.label AS shot, rr.possible_duplicate, v.field, v.raw "
-        "FROM project_paper pp JOIN reading r ON r.project_paper_id = pp.id AND r.kind = 'imported' JOIN reader_record rr "
+        "FROM project_paper pp JOIN reading r ON r.project_paper_id = pp.id AND (r.id = CAST(:rid AS bigint) OR "
+        "(CAST(:rid AS bigint) IS NULL AND r.kind = 'imported')) JOIN reader_record rr "
         "ON rr.reading_id = r.id LEFT JOIN reader_value v ON v.record_id = rr.id AND v.used "
-        "WHERE pp.project_id = :p ORDER BY pp.position, rr.position, v.field"), dict(p=project_id)).all()
+        "WHERE pp.project_id = :p ORDER BY pp.position, rr.position, v.field"), dict(p=project_id, rid=reading_id)).all()
     records: dict[int, dict] = {}
     for x in rows:
         rec = records.setdefault(x.rid, {"paper": x.paper, "doi": x.doi or "", "shot": x.shot,
