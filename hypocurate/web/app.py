@@ -69,6 +69,9 @@ STATIC_PREFIX = "/static/"
 # What the run page says after an action: fixed words, chosen by a fixed key (never text from the address).
 DONE = {"confirmed": "Confirmed under your name. The run waits for a worker to take it up; this page updates by itself.",
         "cancelled": "Cancelled under your name."}
+# Stage B list item 28: what Home and the projects list say on a database without the project table (status 503).
+NOT_READY = "The database is not ready: it has not been brought up to this version of the site."
+UNDEFINED_TABLE = "42P01"        # PostgreSQL's code for a relation that does not exist
 ALREADY_SIGNED_IN = "You are signed in as {name}. To act under another name, sign out first, then sign in again."
 
 templates = Jinja2Templates(directory=HERE / "templates")
@@ -192,6 +195,14 @@ def create_app(
         """The kinds a visitor may read: every kind signed in (None), OPEN_PROJECT_KINDS otherwise."""
         return None if request.session.get("signed_in") else OPEN_PROJECT_KINDS
 
+    def not_ready(request: Request, error: Exception) -> Response:
+        """Stage B list item 28 (owner, 2026-11-30): a database that was never migrated, or is below 0011, has no
+        `project` table; Home and the projects list say so with 503 instead of failing with 500. Any other error is
+        raised as before."""
+        if getattr(getattr(error, "orig", None), "sqlstate", None) != UNDEFINED_TABLE:
+            raise error
+        return templates.TemplateResponse(request, "not_ready.html", {"words": NOT_READY}, status_code=503)
+
     def closed() -> RedirectResponse:
         """The answer to a visitor who has not signed in, for a project that is not open: the middleware's own."""
         return RedirectResponse("/login", status_code=303)
@@ -221,8 +232,12 @@ def create_app(
     def home(request: Request):
         # Stage B merge 1 (owner, 2026-11-29): the two finished examples first.
         from hypocurate.projects import view as pv
+        from sqlalchemy.exc import ProgrammingError
         from hypocurate.projects import live as lv
-        examples = project_cards(request, examples_only=True)
+        try:
+            examples = project_cards(request, examples_only=True)
+        except ProgrammingError as error:
+            return not_ready(request, error)
         # Step 11 (the estimate's Home): one card saying what a signed-in visitor can do, read a paper of their own,
         # pointing to the upload card on the example that takes uploads.
         upload_to = next((x["p"]["slug"] for x in examples if lv.can_reread(x["p"])), None)
@@ -231,7 +246,11 @@ def create_app(
 
     @app.get("/projects", response_class=HTMLResponse)
     def projects_page(request: Request):
-        cards = project_cards(request)
+        from sqlalchemy.exc import ProgrammingError
+        try:
+            cards = project_cards(request)
+        except ProgrammingError as error:
+            return not_ready(request, error)
         return page(request, "projects.html", {"projects": [x for x in cards if x["p"]["kind"] == "example"],
                                                "others": [x for x in cards if x["p"]["kind"] != "example"]})
 

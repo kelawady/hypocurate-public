@@ -375,6 +375,21 @@ def test_matched_records_with_no_field_in_common_say_so_rather_than_0_of_0(own):
     assert "The matched records have no field in common, so no values could be compared." in s
 
 
+
+def test_a_reading_the_provider_ended_says_why_on_its_screen(own):
+    """Stage B list item 4 (step 12): a reading that fails on the provider shows the reason the job kept (the HTTP
+    status, the error type and the kept message, as the recorded client builds it), on the Reading screen."""
+    engine, url = own
+    load(engine, stored())
+    c = signed_in(engine, url)
+    j = job_id(reread(c))
+    J.claim_next(engine, "worker-1")
+    reason = "The provider answered HTTP 529 (overloaded_error): Overloaded"
+    J.end(engine, j, "failed", "error", reason)
+    s = plain(c.get(f"/projects/{SLUG}/reading?job={j}").text)
+    assert "How it ended The reading failed." in s and reason in s
+    assert reason in plain(c.get(f"/projects/{SLUG}/readings/{j}/state").text)
+
 def test_while_a_reading_is_shown_the_headline_is_that_reading(own):
     engine, url = own
     load(engine, stored())

@@ -74,7 +74,7 @@
   </tbody></table><p class="muted small">Visible to signed-in visitors only. A re-read never changes the stored records below.</p></section>{% endif %}
   <section><h2>{{ "Papers in this project" if step == "papers" else "Readings" }}</h2>
   <table class="list papers"><thead><tr><th>Paper</th>{% if not r %}<th>Material</th>{% endif %}<th>Pages</th>
-    {% if step == "papers" %}<th>Values found</th><th>Status</th>{% if live %}<th></th>{% endif %}{% else %}<th>Read</th><th>Cost</th>{% endif %}</tr></thead><tbody>
+    {% if step == "papers" %}<th>Values found</th><th>Status</th>{% if live %}<th>{{ info("reread") }}</th>{% endif %}{% else %}<th>Read</th><th>Cost</th>{% endif %}</tr></thead><tbody>
   {% for x in p.papers %}<tr><td>{% if not r %}<strong>{{ x.label }}</strong><br>{% endif %}{% if x.title %}<span class="paper-title">{{ x.title }}</span>
       <br><span class="muted small">{% if x.first_author %}First author {{ x.first_author }}{% endif %}{% if x.journal %}; {{ x.journal }}{% endif %}{% if x.year %}, {{ x.year }}{% endif %}{% if x.doi %}.
       <a href="https://doi.org/{{ x.doi }}" rel="noopener noreferrer">doi:{{ x.doi }}</a>{% endif %}</span>{% else %}{{ x.label }}{% endif %}</td>
@@ -89,7 +89,7 @@
   <p class="muted small">Titles, authors, years and journals are from Crossref, found by each paper's DOI.
     {% if step == "papers" %}{% if live %}A re-read sends one paper through the agent again, with reader version 2 as frozen, and shows the new values beside the stored ones. It never changes the stored records.
     {% elif not r and not signed_in %}<a href="/login">Sign in</a> to re-read a paper.{% else %}Here the papers are shown as they were read.{% endif %}{% endif %}</p></section>
-  {% if caps is defined and caps %}<section class="card caps-card" id="caps"><h2>Live readings</h2>
+  {% if caps is defined and caps %}<section class="card caps-card" id="caps"><h2>Live readings {{ info("livecaps") }}</h2>
     <p>A re-read sends one paper through the agent again and compares the new values with the stored ones; an uploaded
       paper is read once.</p>
     <p>{% if caps.costs %}{{ caps.costs.n }} finished reading{{ "s" if caps.costs.n != 1 }} here cost ${{ "%.2f"|format(caps.costs.low) }} to ${{ "%.2f"|format(caps.costs.high) }}; the middle one ${{ "%.2f"|format(caps.costs.middle) }}.
@@ -105,7 +105,7 @@
       </tbody></table>{% else %}<p>No value recorded yet.</p>{% endif %}
       <p class="muted">The caps are Render settings. Each service records a value when it first sees it change. The values above are the web service's.</p></details>
   </section>{% endif %}
-  {% if uploads is defined and uploads %}<section class="card upload-card" id="upload"><h2>Add your own paper</h2>
+  {% if uploads is defined and uploads %}<section class="card upload-card" id="upload"><h2>Add your own paper {{ info("upload") }}</h2>
     {% if uploads.refused %}<p class="caution">Not uploaded: {{ uploads.refused }}</p>{% endif %}
     {% if caps is defined and caps and caps.blocked %}<p class="caution">{{ caps.blocked }}</p>
     <p><button type="button" disabled>Read this paper</button></p>

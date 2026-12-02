@@ -22,6 +22,8 @@ This guide is for trying the system on the hosted site. Nothing needs to be inst
 - Each run calls language models and costs a few cents (re-running the main result costs about $0.08). The site
   enforces spending caps of **$2 per run** and **$50 per month**. They are shown in the Spending panel on most pages.
   When the monthly cap is reached, new runs are refused until the next month.
+- Live readings of papers (below) have caps of their own, shown on the spall example's Papers screen, and count
+  toward the $50 a month too.
 - Everything you do is stored in the live database and is visible to the next visitor.
 
 ## Reproduce the main result
@@ -94,9 +96,27 @@ confirm the question as tested** and then **Confirm the question as tested** on 
 as sources, not the extracted source, which only the fixed reference plan can use.
 
 In this version a claim is tested only against the records already loaded, with the one supported model (yield
-strength against grain size). There is no literature search and no live paper reading. A claim outside that scope
+strength against grain size). There is no literature search, and a paper read live (below) is not used by any
+claim's test. A claim outside that scope
 ends as insufficient, is narrowed to a smaller question linked to the original, or is stopped before testing, and the
 page says why.
+
+## Live readings: re-read a paper, or read your own
+
+Signed in, open the example **Spall strength and strain rate in metals** at its **Papers** step:
+
+- **Re-read** one of its 30 papers. The paper reader (reader version 2, exactly as frozen; spall strength only) reads
+  it again while the **Reading** screen shows each of its five stages. When it finishes, its values are shown beside
+  the stored ones, record by record, with how many agree within 2%. A re-read never changes the stored records or the
+  result.
+- **Read your own paper.** Upload one PDF (up to 50 MB) on the same screen. It becomes a small project of its own
+  (Papers, Reading, Records, Export) with its labelled records, where in the paper each value came from, and a CSV.
+  There is no claim and no test. Everyone who signs in can see an upload and delete it.
+
+In our tests on a copy of the site, a reading cost $0.59 to $2.87 and took 4 to 17 minutes. Before each request the
+site reserves its largest possible cost; a reading stops by itself at its per-paper limit, each sign-in may start a set
+number of readings, and all live readings together have a total. The worker does one thing at a time, so a run started
+during a reading waits for it.
 
 ## Extraction results
 
@@ -127,7 +147,8 @@ because the other strengths appeared only in graphs. Details are in
 ## Limits of this version
 
 - One model only: yield strength against grain size.
-- No live paper reading. New runs reuse the sources already loaded.
+- Live paper reading covers one property (spall strength) with one frozen reader, and a paper read live is not used by
+  any claim's test. New runs reuse the sources already loaded.
 - No literature search.
 - Strengths shown only in graphs are flagged but not read.
 
