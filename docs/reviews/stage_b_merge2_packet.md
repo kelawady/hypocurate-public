@@ -1,8 +1,8 @@
 # Review packet: Stage B, merge 2 (live readings: the re-read and the light upload) to main
 
 2026-12-03, for the owner and the second model. Branch `stage-b-merge2`: the pause switch `1a95d73`; the second
-model's paste 2 and 3 items `72120d6`; then the final commit, which adds this packet with the second model's last
-corrections (section 9, items 6 to 8). The branches are on the private repository as a backup; nothing is on main or the public copy.
+model's paste 2 and 3 items `72120d6`; `e8c3244`, which adds this packet with the second model's next corrections
+(section 9, items 6 to 8); then the final commit, which changes only this packet (section 9, items 9 and 10). The branches are on the private repository as a backup; nothing is on main or the public copy.
 Nothing in this draft has touched the live site or the live database.
 
 Sources: the plan (`docs/sprint2/stage_b_merge2_plan.md`, v1.1, approved 2026-11-30), the per-step reviews
@@ -44,8 +44,8 @@ only (plan, stop 1). A paper read live is not used by any claim's test.
 
 - **The whole suite on `a0344b4`:** 3,663 passed, in 54:06 (step 12 review, section 7). **The whole suite on `72120d6`,
   the second model's paste 2 and 3 items:** 3,690 passed, 0 failed, in 54:08 (log
-  `~/hc-work/stage-b/step14/suite_batch3.log`). **The final commit,** which adds this packet with the second model's
-  last corrections (the card's sentence, the pause record's wording, the owner's steps): its whole suite is given in
+  `~/hc-work/stage-b/step14/suite_batch3.log`). **On `e8c3244`:** 3,690 passed, 0 failed, in 58:21. **The final
+  commit,** which changes only this packet after the second model's review of `e8c3244`: its whole suite is given in
   its commit message and in the pull request's description, since it runs on the tree that holds this file.
 - **The GitHub suite step on this branch:** 46:13 on `a0344b4` (four branch runs at once, 2026-12-03), 39:22 on
   `693d77f`; both passed. `3575986`, `10c6c79`, `1a95d73` and `72120d6` passed too.
@@ -273,7 +273,7 @@ checks the new comparison headline (step 10a; its other checks unchanged).
     floor. On the owner's decision (2026-12-03, 5:51 AM PST) this image, the rehearsal's image of `a0344b4` and the
     plain rollback's image of `3cfd4c2` were removed; their IDs above are kept in
     `~/hc-work/stage-b/step14/disk_cleanup_2026-12-03.log`.
-- **The image of the final commit `72120d6`** (built 2026-12-03, 5:51 to 5:55 AM PST, from `git archive 72120d6`,
+- **The image of `72120d6`** (built 2026-12-03, 5:51 to 5:55 AM PST, from `git archive 72120d6`,
   so only the commit's files reached the build; free disk checked first: 5.9 GB; the build cache pruned after: 3.5 GB
   free): `hypocurate:m2-72120d6`, `sha256:f29c2817381b51cc2d93c22e9c1d496d9b35e3d01ebf315b5fa5c7713403a781`, 1.71 GB.
   - **Content:** every file under `hypocurate/`, `data/` and `requirements.lock` equal to the commit by git blob hash
@@ -282,6 +282,10 @@ checks the new comparison headline (step 10a; its other checks unchanged).
     `scripts/check_runtime_image.py` on the exported `/app`: "runtime image OK"; no `.env` file.
   - **`/app` holds only** `data`, `hypocurate` and `requirements.lock` (103 MB).
   - Render builds its own image from the merge commit; this one shows what that commit's code and data produce.
+  - **After it, `e8c3244` changed two files the image holds:** the upload card's sentence
+    (`hypocurate/web/templates/project_step.html`) and a docstring in `hypocurate/reading/caps.py`. So this image is
+    not file for file the final commit's. **The image of the final commit: TO FILL** (not built: free disk 2.8 GB, below
+    the 3 GB floor; the owner's decision).
 - **What a digest cannot show:** a rebuild writes new timestamps, so a digest is never reproduced by rebuilding; the
   content check covers the code and data, not the installed packages beyond the lock file (step 13 review, section 2).
 
@@ -548,23 +552,119 @@ here are in section 7.3b.
 **(a) Something private may be showing (disclosure suspected).** First close the site, and keep it closed until a
 signed-out check, made while it is still closed, shows that nothing private is reachable. Pausing readings alone is
 not enough: existing pages and downloads stay reachable. Under maintenance mode nobody can open the site, you
-included: no sign-in, no caps card and no Stop until step 8. Suspending the worker takes the place of Stop while the
-site is closed. None of this has been rehearsed on Render.
+included: no sign-in, no caps card and no Stop until step 7. While the site is closed, the suspended worker and two
+lines run from the web service's shell take the place of Stop and the caps card. None of this has been rehearsed on
+Render; the two lines were tested in the images (below).
+
+**The checks used in steps 6 and 7** (the same before and after reopening; the second model's reviews of `e8c3244`
+and of the drain paste). Each expectation is what the final image and the rollback image returned, signed out, in the
+table below:
+- **an upload's direct addresses,** kept or deleted (`/projects/upload-…` and its `/papers`, `/reading`, `/records`,
+  `/export`, `/export/records.csv` and `/remove`): **303 to `/login`**, showing nothing of the upload;
+- **`/projects`:** signed out, `/projects` returns 200, lists only the two examples, and shows no upload name, slug,
+  or private content;
+- **Home (`/`), `/health`, `/login`, each example's step pages and its CSV, and the re-read's `?job=` address:**
+  **200**, showing no upload name, slug or private content. The `?job=` address shows exactly the page without
+  `?job=`;
+- **an example's own address** (`/projects/grain-size-fcc-run-11`, `/projects/spall-strength-30-papers`): **303 to its
+  Result page** (`/projects/<example>/result`), which is public.
+**Any other response, or a check you cannot complete, means: stay closed** (before reopening) **or close again**
+(after: step 1).
+
+**What both images returned** (2026-12-03, before the merge). The owner's check line of step 6, run as pasted inside
+each image's web service (`sh -c`, readings paused, production settings), against the scratch database `hc_m2_drain`
+(both examples; a kept upload, `upload-1aa12bfe833b`, file `Paper28.pdf`; a deleted upload, `upload-198b8c94e205`;
+re-read job 1). Every address was run five times, with the words: each upload's slug, the kept upload's file name, and
+each example's slug. No upload's slug or file name appeared on any page, under either code; `/projects` showed both
+examples' slugs under both. The rollback image is `rollback-m2-d66bdf2` (the patched rollback as rehearsed). Records:
+`~/hc-work/stage-b/step14/routes/` (`merge2.tsv`, `rollback.tsv`, the scripts).
+
+| Address (signed out) | Merge 2 (`m2-72120d6`) | Rollback (`rollback-m2-d66bdf2`) | Upload slug or file name on the page |
+|---|---|---|---|
+| `/` | 200 | 200 | none |
+| `/projects` | 200 | 200 | none |
+| `/health` | 200 | 200 | none |
+| `/login` | 200 | 200 | none |
+| `/projects/grain-size-fcc-run-11` | 303 /projects/grain-size-fcc-run-11/result | 303 /projects/grain-size-fcc-run-11/result | none |
+| `/projects/grain-size-fcc-run-11/claim` | 200 | 200 | none |
+| `/projects/grain-size-fcc-run-11/plan` | 200 | 200 | none |
+| `/projects/grain-size-fcc-run-11/papers` | 200 | 200 | none |
+| `/projects/grain-size-fcc-run-11/reading` | 200 | 200 | none |
+| `/projects/grain-size-fcc-run-11/records` | 200 | 200 | none |
+| `/projects/grain-size-fcc-run-11/dataset` | 200 | 200 | none |
+| `/projects/grain-size-fcc-run-11/result` | 200 | 200 | none |
+| `/projects/grain-size-fcc-run-11/export` | 200 | 200 | none |
+| `/projects/grain-size-fcc-run-11/export/records.csv` | 200 | 200 | none |
+| `/projects/spall-strength-30-papers` | 303 /projects/spall-strength-30-papers/result | 303 /projects/spall-strength-30-papers/result | none |
+| `/projects/spall-strength-30-papers/claim` | 200 | 200 | none |
+| `/projects/spall-strength-30-papers/plan` | 200 | 200 | none |
+| `/projects/spall-strength-30-papers/papers` | 200 | 200 | none |
+| `/projects/spall-strength-30-papers/reading` | 200 | 200 | none |
+| `/projects/spall-strength-30-papers/records` | 200 | 200 | none |
+| `/projects/spall-strength-30-papers/dataset` | 200 | 200 | none |
+| `/projects/spall-strength-30-papers/result` | 200 | 200 | none |
+| `/projects/spall-strength-30-papers/export` | 200 | 200 | none |
+| `/projects/spall-strength-30-papers/export/records.csv` | 200 | 200 | none |
+| `/projects/spall-strength-30-papers/reading?job=1` | 200 | 200 | none |
+| `/projects/upload-1aa12bfe833b` | 303 /login | 303 /login | none |
+| `/projects/upload-1aa12bfe833b/papers` | 303 /login | 303 /login | none |
+| `/projects/upload-1aa12bfe833b/reading` | 303 /login | 303 /login | none |
+| `/projects/upload-1aa12bfe833b/records` | 303 /login | 303 /login | none |
+| `/projects/upload-1aa12bfe833b/export` | 303 /login | 303 /login | none |
+| `/projects/upload-1aa12bfe833b/export/records.csv` | 303 /login | 303 /login | none |
+| `/projects/upload-1aa12bfe833b/remove` | 303 /login | 303 /login | none |
+| `/projects/upload-198b8c94e205` | 303 /login | 303 /login | none |
+| `/projects/upload-198b8c94e205/papers` | 303 /login | 303 /login | none |
+| `/projects/upload-198b8c94e205/reading` | 303 /login | 303 /login | none |
+| `/projects/upload-198b8c94e205/records` | 303 /login | 303 /login | none |
+| `/projects/upload-198b8c94e205/export` | 303 /login | 303 /login | none |
+| `/projects/upload-198b8c94e205/export/records.csv` | 303 /login | 303 /login | none |
+| `/projects/upload-198b8c94e205/remove` | 303 /login | 303 /login | none |
+
+- **The `?job=` address,** compared byte for byte with the page without `?job=`, signed out, for `?job=1` (a finished
+  re-read), `?job=6` (a stopped one), `?job=99` (none) and `?job=abc`: identical, under both codes.
+- **Signed in** (a throwaway password made for the local container): under the rollback, each upload's address
+  answers 404 "no project …" and `/projects` lists no upload; under merge 2, uploads are visible signed in, as
+  designed.
+- No error or traceback in either web service's log.
+
+**The two shell lines** (open **hypocurate-web**, then **Shell**; paste a line as it is and press Enter). They use the
+service's own `DATABASE_URL`; neither prints it.
+- **Line (a), read only: every reading queued or running** (job, kind, state, who asked, when, project), then the
+  counts. It reads the tables directly, so it works under merge 2's code and under the rollback's, which keeps
+  migration 0012:
+  ```
+  cd /app && python -c 'import os,psycopg; c=psycopg.connect(os.environ["DATABASE_URL"]); c.read_only=True; rows=c.execute("SELECT j.id, j.kind, j.status, j.stop_requested_at IS NOT NULL, j.requested_by, j.requested_at, p.slug FROM reading_job j JOIN project p ON p.id = j.project_id WHERE j.status IN (%s, %s) ORDER BY j.requested_at", ("queued", "running")).fetchall(); [print(r[0], r[1], r[2] + (", stop asked" if r[3] else ""), "|", r[4], "|", r[5].isoformat(timespec="seconds"), "|", r[6]) for r in rows]; print(len(rows), "queued or running;", sum(r[2] == "queued" for r in rows), "queued")'
+  ```
+- **Line (b): Stop, for every reading queued or running,** through the same function the Stop button uses
+  (`live.stop`), so it writes what a Stop writes (the job's stop and its events; a Stop writes no audit row). A queued
+  reading ends at once ("stopped", nothing spent). A running one is marked "stop asked"; the next merge 2 worker
+  ends it once its heartbeat is more than 120 seconds old ("failed: the worker restarted"; its open call at its
+  reserved maximum), and merge 1's worker
+  ignores it. **It works only while the web service runs merge 2:** the rollback has no `live.stop`. That is why it is
+  run at step 3, before the rollback is deployed (owner, 2026-12-03).
+  ```
+  cd /app && python -c 'import os; from sqlalchemy import text; from hypocurate.db.engine import make_engine; from hypocurate.projects import live; e=make_engine(os.environ["DATABASE_URL"]); jobs=e.connect().execute(text("SELECT id, project_id, status FROM reading_job WHERE status IN (:q, :r) ORDER BY id"), {"q": "queued", "r": "running"}).all(); [print(j, s, "->", live.stop(e, p, j, by="the owner, from the web service shell")) for j, p, s in jobs]; print(len(jobs), "readings: each queued one ended, each running one asked to stop")'
+  ```
 
 1. **Close the site.** In Render, open **hypocurate-web**, then **Settings**; scroll to the **Maintenance Mode**
    section; turn the switch on and confirm in the dialog. In a private window, open
    https://hypocurate-web.onrender.com/ : it must show Render's maintenance page (status 503), not the site. Every
    visitor, signed in or not, now gets that page.
 2. **Stop the worker.** In Render's list of services, tick **hypocurate-worker** and choose **Suspend** in the action
-   menu that appears. While it is suspended no reading is claimed and no request is sent:
-   - a reading that was running ends when the worker stops: "failed: the worker restarted", its open call counted at
-     its reserved maximum. If the worker is killed before it can end the job, the job stays "running" until a merge
-     2 worker starts and ends it (section 7.3a). The documentation I read does not say which signal a suspension
-     sends;
-   - a reading that was queued stays queued: nothing claims it. What happens to it next is in step 9.
-3. **Pause readings.** Open **hypocurate-web**, then **Environment**; set `HYPOCURATE_READINGS_PAUSED=1` and Save.
-   The web service restarts behind maintenance mode. This is so that, when the site reopens, nobody can queue a
-   reading.
+   menu that appears. While it is suspended no reading is claimed and no request is sent. A reading that was running
+   ends when the worker stops ("failed: the worker restarted", its open call counted at its reserved maximum); if the
+   worker is killed before it can end the job, the job stays "running" until a merge 2 worker starts and ends it. A
+   reading that was queued stays queued until step 3 ends it. Render's documentation does not describe suspending or
+   resuming (section 7.3b).
+3. **Pause readings, then end every reading from the shell, while the web service still runs merge 2.**
+   - Open **hypocurate-web**, then **Environment**; set `HYPOCURATE_READINGS_PAUSED=1` and Save. The web service
+     restarts behind maintenance mode; wait for its **Events** page to show the deploy live.
+   - Open **hypocurate-web**, then **Shell**. Run line (a): it lists every reading queued or running. Run line (b): it
+     stops each one. Run line (a) again: it must end `0 queued`; any reading still listed must say `running, stop
+     asked`.
+   - From here on nothing can be queued: the site is closed to everyone, and readings are paused.
+   - If a line fails, or line (a) still shows a queued reading, keep the worker suspended and tell me.
 4. **Tell me** the address and what is showing. We decide together: **(i)** the rollback, or **(ii)** merge 2 stays,
    with a fix deployed the same way, behind maintenance mode.
 5. **Deploy, still closed.** For (i), the rollback, as in (b) step 3 below: the rollback commit made again if main has
@@ -577,41 +677,114 @@ site is closed. None of this has been rehearsed on Render.
    (Render's documentation: a service in maintenance mode "is still reachable over your private network and via
    SSH"). The image has no `curl`, so the check is one line of Python. It asks the running site for one address, with
    no sign-in, as a visitor would, and prints the status, where it redirects, and whether some words appear. Paste
-   it, with `/projects/ADDRESS` replaced by the affected address (the part after `onrender.com`) and `WORDS THAT MUST
-   NOT SHOW` replaced by a few words of the private content, both kept in single quotes:
+   it, with `/projects/ADDRESS` replaced by the address (the part after `onrender.com`) and `WORDS THAT MUST NOT SHOW`
+   replaced by a few words of the private content, both kept in single quotes:
    ```
    python -c 'import http.client as h,os,sys; a,t=sys.argv[1],sys.argv[2]; c=h.HTTPConnection("localhost",int(os.environ.get("PORT") or 8000),timeout=20); c.request("GET",a); r=c.getresponse(); b=r.read().decode("utf-8","replace"); print(r.status, r.getheader("Location") or "-", "TEXT FOUND" if t and t in b else "text not found")' '/projects/ADDRESS' 'WORDS THAT MUST NOT SHOW'
    ```
-   - A page that needs a sign-in must print `303 /login text not found`.
-   - A public page (Home is `/`) must print `200 - text not found`.
-   - Run it once for the affected address and once for each other address that showed the private content (its
-     Records, Export and CSV addresses, Home, `/projects`).
-   - **If any line prints `TEXT FOUND`, or `200` for an address that needs a sign-in, do not reopen.** Stay closed
-     and tell me.
+   - Each result must be the table's, for that address: an upload's address `303 /login text not found`; `/projects`,
+     Home, `/health`, `/login`, an example's step page or CSV, and the `?job=` address `200 - text not found`; an
+     example's own address `303 /projects/<example>/result text not found`.
+   - For `/projects`, run it once more with each example's slug (`grain-size-fcc-run-11`, then
+     `spall-strength-30-papers`) as the words: each must print `200 - TEXT FOUND` (both examples listed).
+   - Run it for the affected address, for every other address that showed the private content, and always for the
+     upload's Reading, Records, Export and CSV addresses, Home and `/projects`.
+   - **Anything else, or a check you cannot complete: stay closed** and tell me.
    - The command was tested in the final image `hypocurate:m2-72120d6` against a stand-in server: it printed
      `303 /login text not found` for a redirect and `TEXT FOUND` for a page holding the words. It has not been run
      in Render's shell.
-7. **Reopen.** **hypocurate-web**, then **Settings**, **Maintenance Mode**: turn the switch off and confirm. At once,
-   in a private window, open the affected address: it must show the sign-in page. Signed in, for the rollback, a known
-   upload's direct address (`/projects/upload-…`) must answer "no project"; its absence from the list alone is not
-   enough. If anything private shows, close the site again (step 1) and tell me.
-8. **The worker, after (i), the rollback.** In the services list, tick **hypocurate-worker** and choose **Resume**.
-   On its **Events** page the latest deploy must say it is live and name the rollback commit. If it names an older
-   commit, open **Manual Deploy** and choose **Deploy latest commit**. Merge 1's worker never claims a reading job:
-   **a reading left queued stays queued** for as long as merge 1 runs (section 7.3a). Before merge 2 is ever deployed
-   again: suspend the worker first (step 2), keep readings paused, and after that deploy follow step 9 before
-   resuming it. Otherwise the returning merge 2 worker would claim and read it with nobody watching.
-9. **The worker, after (ii), or when merge 2 returns after (i): before resuming the worker.** With the site open and
-   readings still paused, sign in and open the spall example's Papers screen:
-   - stop every reading the caps card lists. **A queued reading ends at once, from the web service, with nothing
-     spent;** this needs no worker. A reading listed "running" says "running, stop asked"; the worker ends it when it
-     starts: before claiming anything, it ends every running job whose heartbeat is more than 120 seconds old
-     ("failed: the worker restarted");
-   - reload until the card says "None: no reading is queued or running.", then reload twice more, a minute apart.
-     Each must say "None" (or list only readings "running, stop asked");
-   - **only then resume the worker:** in the services list, tick **hypocurate-worker** and choose **Resume**. Its
-     Events page must name the same commit as the web service's.
-   - Unpause only after that deploy's checks (for merge 2, L3 to L5), as in section 7.3a, step 6.
+7. **Reopen, and check the same addresses the same way.** **hypocurate-web**, then **Settings**, **Maintenance
+   Mode**: turn the switch off and confirm. At once, in a private window (not signed in), open each address from step
+   6, with the same expectations: an upload's address must show the sign-in page; `/projects` must list only the two
+   examples and no upload; Home and the other public pages must open and must not show the private content. Then, signed in, for the rollback, a known upload's direct address (`/projects/upload-…`) must
+   answer "no project"; its absence from the list alone is not enough. **Anything else, or a check you cannot
+   complete: close again** (step 1) and tell me.
+8. **The worker, after (i), the rollback: resume only when nothing is queued.** The worker is still suspended.
+   - Open **hypocurate-web**, then **Shell**, and run line (a). It runs under the rollback's code. It must end
+     `0 queued`. A reading listed `running, stop asked` may stay: merge 1's worker ignores it.
+   - **Only then** resume: in the services list, tick **hypocurate-worker** and choose **Resume**. Render's
+     documentation does not say whether a resumed service runs its last deployed commit or the latest one (section
+     7.3b). With nothing queued, either is safe: merge 1's worker never claims a reading job, and a merge 2 worker
+     would find nothing to claim and would end any `running, stop asked` job once its heartbeat is more than 120
+     seconds old.
+   - On the worker's **Events** page the latest deploy must say it is live and name the rollback commit. If it names
+     an older commit, open **Manual Deploy** and choose **Deploy latest commit**.
+   - **If line (a) fails or shows a queued reading, the worker stays suspended** and you tell me. Line (b) cannot run
+     under the rollback's code.
+   - Before merge 2 is ever deployed again: suspend the worker first (step 2), keep readings paused, and after that
+     deploy follow step 9 before resuming it.
+9. **The worker, after (ii), or when merge 2 returns after (i): resume only when the queue is drained.** The worker
+   is still suspended, the site is open, and readings are paused. **Drained means: zero queued readings, and every
+   reading still listed as running marked "stop asked".**
+   - Signed in, open the spall example's Papers screen and stop every reading the caps card lists (a queued one ends
+     at once, from the web service, with nothing spent; this needs no worker); or, from **hypocurate-web**'s
+     **Shell**, run line (b). Then check that the queue is drained: line (a) ends `0 queued`, and every reading it
+     lists says `running, stop asked`.
+   - Only when it is drained: resume the worker (services list, tick **hypocurate-worker**, **Resume**). Its Events
+     page must name the same commit as the web service's. If line (a) fails or shows a queued reading, the worker
+     stays suspended and you tell me.
+   - **After the worker has recovered** (its Events page shows it live), reload the caps card until it says "None: no
+     reading is queued or running." The worker ends every running job marked "stop asked" once its heartbeat is more than 120 seconds old. **Only then**,
+     and only after that deploy's checks (for merge 2, L3 to L5), unpause, as in section 7.3a, step 6. If it does not
+     reach "None" within about five minutes, keep readings paused and tell me.
+
+**The two lines, tested** (2026-12-03, before the merge; the record, as printed, in
+`~/hc-work/stage-b/step14/drain/test_log.txt`). On a scratch copy of the rollback rehearsal's database (`hc_m2_drain`,
+from `hc_m2_rb`) holding a queued re-read (job 6), a queued upload's reading (job 7) and a running re-read (job 8);
+each line run with `sh -c` in the image, as pasted in the shell. The rollback image is `rollback-m2-d66bdf2` (the
+patched rollback as rehearsed; `d7988c1`'s round 2 changes do not touch these tables or psycopg). `reclaim_stale` is
+the merge 2 worker's first call at its start.
+```
+# drain test, 2026-12-03 07:44 PST; database hc_m2_drain (copy of hc_m2_rb + jobs 6 queued re-read, 7 queued upload reading, 8 running re-read)
+## fingerprint before (reading_job md5; reading_event count, md5)
+9c7f5c73f9bc3db3cbfc79b15239a473
+129|e2d76a054bafb50c129c1e0e5c859b14
+## line (a), merge 2 final image hypocurate:m2-72120d6
+6 re_read queued | Test visitor A | 2026-12-03T15:44:05+00:00 | spall-strength-30-papers
+7 first_read queued | Test visitor B | 2026-12-03T15:44:05+00:00 | upload-1aa12bfe833b
+8 re_read running | Test visitor C | 2026-12-03T15:44:05+00:00 | spall-strength-30-papers
+3 queued or running; 2 queued
+## line (a), rollback image hypocurate:rollback-m2-d66bdf2
+6 re_read queued | Test visitor A | 2026-12-03T15:44:05+00:00 | spall-strength-30-papers
+7 first_read queued | Test visitor B | 2026-12-03T15:44:05+00:00 | upload-1aa12bfe833b
+8 re_read running | Test visitor C | 2026-12-03T15:44:05+00:00 | spall-strength-30-papers
+3 queued or running; 2 queued
+## fingerprint after both line (a) runs (must equal before)
+9c7f5c73f9bc3db3cbfc79b15239a473
+129|e2d76a054bafb50c129c1e0e5c859b14
+## line (b), merge 2 final image hypocurate:m2-72120d6
+6 queued -> ended
+7 queued -> ended
+8 running -> asked
+3 readings: each queued one ended, each running one asked to stop
+## line (a) again, merge 2 final image
+8 re_read running, stop asked | Test visitor C | 2026-12-03T15:44:05+00:00 | spall-strength-30-papers
+1 queued or running; 0 queued
+## line (a) again, rollback image
+8 re_read running, stop asked | Test visitor C | 2026-12-03T15:44:05+00:00 | spall-strength-30-papers
+1 queued or running; 0 queued
+## the jobs after line (b) (id, status, stop asked by, end reason)
+6|stopped|the owner, from the web service shell|visitor
+7|stopped|the owner, from the web service shell|visitor
+8|running|the owner, from the web service shell|-
+## the events line (b) wrote (job, kind, detail)
+6|stop_requested|{}
+6|ended|{"reason": "visitor", "status": "stopped"}
+7|stop_requested|{}
+7|ended|{"reason": "visitor", "status": "stopped"}
+8|stop_requested|{}
+## audit_log rows written since the copy (a Stop writes none)
+ERROR:  column "created_at" does not exist
+LINE 1: SELECT count(*) FROM audit_log WHERE created_at > now() - in...
+                                             ^
+## audit_log rows: hc_m2_drain 969, hc_m2_rb (its source) 969 (a Stop writes no audit row)
+## what the next merge 2 worker does first (its start-up call, reading.jobs.reclaim_stale), final image
+reclaim_stale ended: [8]
+{"reading_ended_stale": 8}
+8|failed|worker_restarted|the worker restarted during the reading; it is not resumed
+## line (a) after it, final image
+0 queued or running; 0 queued
+```
 
 **(b) Any other reason to undo merge 2.** The site stays open, and you stay signed in.
 1. **Pause readings first,** and wait for the old web instance to be gone (section 7.3a, step 1).
@@ -655,7 +828,8 @@ reading caught by the rollback:
 **What a visitor sees meanwhile: nothing of it.**
 - Merge 1 has no reading screens. The Reading screen's status box asks an address merge 1 does not have.
 - A re-read's example shows its imported reading only (section 7.3).
-- An upload's addresses answer "no project".
+- An upload's addresses answer "no project" signed in (404), and send a visitor who is not signed in to the sign-in
+  page (303 to `/login`): checked in the rollback image (section 7.3(a), the table).
 - The visitor is not told what happened to their reading.
 
 **How its open call counts in the month meanwhile.**
@@ -753,6 +927,14 @@ events", "Graceful shutdown"):
 - **What it does not say:** which entry on the Events page marks the switch, or whether the old instance has stopped
   when the deploy shows as live. Hence section 7.3a's 10-minute wait, counted from "live".
 
+**Suspending and resuming a service:** none of the pages read describes them: https://render.com/docs/deploys and
+https://render.com/docs/background-workers do not mention suspending or resuming, https://render.com/docs/service-actions
+does not exist (404), the documentation's index (https://render.com/llms.txt) lists no such page under "Service
+actions", and its search for "suspend resume service" returned one unrelated page. So it is not documented there
+whether a resumed service runs its last deployed commit or the latest one, whether a push deploys to a suspended
+service, or which signal a suspension sends. Hence section 7.3(a), steps 8 and 9: the worker is resumed only when
+nothing is queued, so that either commit is safe.
+
 **Restricting a web service by address**, https://render.com/docs/inbound-ip-rules: "Setting IP rules for any
 resource besides a managed datastore requires a Scale or Enterprise plan." Not used (owner, 2026-12-03).
 
@@ -800,7 +982,8 @@ The two safeguards were approved at round 3 and are not sent again unless someth
    website does for a visitor not signed in (the second model's item 8 on the rollback patch, applied to merge 2
    by the owner). Test: the mixed-version case in `tests/test_web_open_pages.py`. Commit `3575986`.
 
-**Decided by the owner after the second model's review of the answer paste (2026-12-03), in the final commit:**
+**Decided by the owner after the second model's review of the answer paste (2026-12-03), in `e8c3244`; item 9 in
+the final commit:**
 6. **The owner's steps:** L1 only looks at the worker's key, and any change to the worker is one save in L2, straight
    after its Runs check (section 6); the reading check waits 10 minutes after the pause's deploy is live before its
    final "None" (section 7.3a); undoing merge 2 has two cases, (a) something private may be showing, with
@@ -815,6 +998,19 @@ The two safeguards were approved at round 3 and are not sent again unless someth
 8. **The pause's audit record:** two instances starting at once could record the same change twice; that affects the
    audit history only, not admission. Said in `caps.record_paused` and the register entry `readings_paused` (with a
    history line); not serialized.
+
+9. **Resuming the worker safely** (the second model's review of `e8c3244`; the owner's choice, 2026-12-03: drain
+   before the rollback, no new code). Section 7.3(a): two lines from the web service's shell, line (a) read only and
+   working under both codes, line (b) through `live.stop` and run at step 3 while merge 2 still runs; the worker is
+   resumed only when line (a) shows nothing queued; the checks before and after reopening are the same, by kind of
+   address; the drain condition is stated once. Both lines tested in the final image and the rollback image on a
+   scratch database (section 7.3(a)). Rejected: a raw-SQL copy of `live.stop` for the rollback, and a new command in
+   merge 2 and the rollback (new code, and a new rollback review).
+10. **The checks before and after reopening are the table of what both images return** (the second model's review
+   of the drain paste): `/projects` is public (200, only the two examples, no upload); an upload's addresses redirect
+   to `/login`; an example's own address redirects to its Result page; the `?job=` address equals the page without
+   it. Every address the checklist names was run under both images. The worker ends a running job marked "stop
+   asked" once its heartbeat is more than 120 seconds old.
 
 **Known and left as they are:**
 - **CI's smoke step** still checks `/queries`; pointing it back at `/` is a workflow change for your review (step 12).
