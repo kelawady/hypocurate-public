@@ -16,6 +16,10 @@ TOTAL_USD = Decimal("15")
 SETTINGS = {"per_paper_usd": "HYPOCURATE_CAP_PER_PAPER_USD", "per_visit": "HYPOCURATE_CAP_PER_VISIT",
             "total_usd": "HYPOCURATE_CAP_TOTAL_USD"}
 DEFAULTS = {"per_paper_usd": PER_PAPER_USD, "per_visit": Decimal(PER_VISIT), "total_usd": TOTAL_USD}
+# The pause switch (owner, 2026-12-03, after the second model's review of the merge 2 packet): on the web service only.
+# "1" pauses live readings: none can be queued; "0" or unset does not. Any other value stops the service starting.
+PAUSED_SETTING = "HYPOCURATE_READINGS_PAUSED"
+PAUSED_VALUES = {"0": False, "1": True}
 
 
 class CapSettingError(Exception):
@@ -39,6 +43,35 @@ def values(environ=None) -> dict[str, tuple[Decimal, bool]]:
             raise CapSettingError(f"{var} must be {'a whole number' if name == 'per_visit' else 'a number'} above zero")
         out[name] = (v, False)
     return out
+
+
+def paused(environ=None) -> tuple[bool, bool]:
+    """(paused, from_default) for the pause switch: unset or empty is not paused; "0" or "1" as set; anything else is
+    refused, as a bad cap is."""
+    env = os.environ if environ is None else environ
+    raw = env.get(PAUSED_SETTING)
+    if raw is None or raw.strip() == "":
+        return False, True
+    if raw.strip() not in PAUSED_VALUES:
+        raise CapSettingError(f"{PAUSED_SETTING} must be 0 or 1")
+    return PAUSED_VALUES[raw.strip()], False
+
+
+def record_paused(engine, service: str = "web", environ=None) -> bool:
+    """At the web service's start: the pause switch's value, recorded in the audit log when it differs from the last
+    one recorded (owner, 2026-12-03). Never when a page is built or read. True if a row was written."""
+    import json
+    from sqlalchemy import text
+    now, default = paused(environ)
+    with engine.begin() as conn:
+        last = conn.execute(text("SELECT detail FROM audit_log WHERE stage = 'settings' AND function = 'readings_paused' "
+                                 "AND role = :s ORDER BY id DESC LIMIT 1"), dict(s=service)).scalar()
+        if last is not None and last.get("paused") == now and last.get("from_default") == default:
+            return False
+        conn.execute(text("INSERT INTO audit_log (run_id, role, stage, function, allowed, detail) VALUES "
+                          "(NULL, :s, 'settings', 'readings_paused', true, CAST(:d AS jsonb))"),
+                     dict(s=service, d=json.dumps({"paused": now, "from_default": default})))
+    return True
 
 
 def record_seen(engine, service: str, environ=None) -> list[str]:

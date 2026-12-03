@@ -113,7 +113,7 @@ Signed in, open the example **Spall strength and strain rate in metals** at its 
   (Papers, Reading, Records, Export) with its labelled records, where in the paper each value came from, and a CSV.
   There is no claim and no test. Everyone who signs in can see an upload and delete it.
 
-In our tests on a copy of the site, a reading cost $0.59 to $2.87 and took 4 to 17 minutes. Before each request the
+In the step 9 measurements, on a copy of the site, a reading cost $0.59 to $2.87 and took 4 to 17 minutes. Before each request the
 site reserves its largest possible cost; a reading stops by itself at its per-paper limit, each sign-in may start a set
 number of readings, and all live readings together have a total. The worker does one thing at a time, so a run started
 during a reading waits for it.

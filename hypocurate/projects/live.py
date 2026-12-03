@@ -54,7 +54,8 @@ class CapReached(Exception):
     """A cap stops a new reading from being queued (step 6): the visit's, the total, or the month's."""
     WORDS = {"per_visit": "This visit has used its {n} re-reads. Signing in again starts a new visit.",
              "total_cap": "The total for all live readings is reached, so no new reading can start.",
-             "month_cap": "The site's monthly spending cap is reached, so no new reading can start."}
+             "month_cap": "The site's monthly spending cap is reached, so no new reading can start.",
+             "paused": "Readings are paused by the site's owner."}
 
     def __init__(self, code: str, n=None):
         self.code, self.n = code, n
@@ -70,6 +71,17 @@ def visit_sha256(visit: str) -> str:
     return hashlib.sha256(visit.encode()).hexdigest()
 
 
+def audit_paused(engine: Engine, kind: str, visit: str) -> None:
+    """The audit row of a reading refused because readings are paused (owner, 2026-12-03), in a transaction of its own:
+    the refused transaction is rolled back with everything it would have queued."""
+    import json
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO audit_log (run_id, role, stage, function, allowed, detail) VALUES "
+                          "(NULL, 'web', 'reading', 'queue', false, CAST(:d AS jsonb))"),
+                     dict(d=json.dumps({"result": "rejected", "code": "readings_paused", "kind": kind,
+                                        "visit_sha256": visit_sha256(visit)})))
+
+
 def queue_reread(engine: Engine, p: dict, position: int, by: str, visit: str) -> int:
     if not can_reread(p):
         raise CannotReread("only the spall example's papers can be re-read")
@@ -81,7 +93,12 @@ def queue_reread(engine: Engine, p: dict, position: int, by: str, visit: str) ->
         if paper is None:
             raise CannotReread(f"no paper {position}")
         return insert_job(conn, p["id"], position, paper, "re_read", limit, visit, by)
-    return run_transaction(engine, body)
+    try:
+        return run_transaction(engine, body)
+    except CapReached as refused:
+        if refused.code == "paused":
+            audit_paused(engine, "re_read", visit)
+        raise
 
 
 def check_caps(conn, visit: str):
@@ -89,6 +106,8 @@ def check_caps(conn, visit: str):
     caller's transaction: the visit's readings, the total for live readings, the month. Returns the per-paper limit."""
     from hypocurate.pipeline.agents import spend
     from hypocurate.reading.client import total_spent
+    if caps.paused()[0]:                      # the pause switch first (owner, 2026-12-03): nothing is queued
+        raise CapReached("paused")
     held = caps.values()
     limit, per_visit, total_cap = held["per_paper_usd"][0], int(held["per_visit"][0]), held["total_usd"][0]
     conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), dict(k=spend.MONTH_LOCK_KEY))
@@ -128,7 +147,10 @@ def cap_state(engine: Engine, visit: str | None) -> dict:
         history = c.execute(text("SELECT name, value, service, from_default, seen_at FROM cap_value_seen "
                                  "ORDER BY id DESC LIMIT :n"), dict(n=CAP_HISTORY_SHOWN)).mappings().all()
     blocked = None
-    if used >= per_visit:
+    is_paused = caps.paused()[0]
+    if is_paused:
+        blocked = CapReached("paused")
+    elif used >= per_visit:
         blocked = CapReached("per_visit", per_visit)
     elif total >= total_cap:
         blocked = CapReached("total_cap")
@@ -143,7 +165,7 @@ def cap_state(engine: Engine, visit: str | None) -> dict:
             "history": [{**dict(h), "words": CAP_NAME_WORDS[h["name"]],
                          "shown": (f"{int(h['value'])}" if h["name"] == "per_visit" else f"${h['value']:.2f}")}
                         for h in history],
-            "blocked": cap_words(blocked) if blocked else None, "open": in_progress(engine)}
+            "blocked": cap_words(blocked) if blocked else None, "open": in_progress(engine), "paused": is_paused}
 
 
 def in_progress(engine: Engine) -> list[dict]:

@@ -120,6 +120,7 @@ def record_caps(app: FastAPI) -> bool:
     from hypocurate.reading import caps as reading_caps
     try:
         reading_caps.record_seen(app.state.engine, "web")
+        reading_caps.record_paused(app.state.engine, "web")     # the pause switch (owner, 2026-12-03)
         return True
     except reading_caps.CapSettingError:       # review point 9: a bad setting is never swallowed
         raise
@@ -146,6 +147,7 @@ def create_app(
     # Stage B merge 2 (step 6): an unusable cap setting stops the service starting, rather than running uncapped.
     from hypocurate.reading import caps as reading_caps
     reading_caps.values()
+    reading_caps.paused()                 # likewise the pause switch (owner, 2026-12-03)
     app_engine = engine
 
     app = FastAPI(title="HypoCurate", docs_url=None, redoc_url=None, openapi_url=None)

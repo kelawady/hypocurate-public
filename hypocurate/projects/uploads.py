@@ -97,7 +97,12 @@ def queue(engine: Engine, data: bytes, file_name: str, by: str, visit: str) -> t
                           "VALUES (:p, 1, :l, :f, :h)"), dict(p=pid, l=name, f=fid, h=sha))
         job = live.insert_job(conn, pid, 1, sha, "first_read", limit, visit, by)
         return slug, job
-    return run_transaction(engine, body)
+    try:
+        return run_transaction(engine, body)
+    except live.CapReached as refused:
+        if refused.code == "paused":
+            live.audit_paused(engine, "first_read", visit)
+        raise
 
 
 def remove(engine: Engine, project_id: int, by: str) -> bool:
