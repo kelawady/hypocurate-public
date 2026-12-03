@@ -143,7 +143,21 @@ def cap_state(engine: Engine, visit: str | None) -> dict:
             "history": [{**dict(h), "words": CAP_NAME_WORDS[h["name"]],
                          "shown": (f"{int(h['value'])}" if h["name"] == "per_visit" else f"${h['value']:.2f}")}
                         for h in history],
-            "blocked": cap_words(blocked) if blocked else None}
+            "blocked": cap_words(blocked) if blocked else None, "open": in_progress(engine)}
+
+
+def in_progress(engine: Engine) -> list[dict]:
+    """Every reading queued or running, across projects, oldest first (owner, 2026-12-03): the caps card lists them,
+    so that before a deploy, a change of settings or a rollback each can be stopped from its Reading screen (the
+    reading check, merge 2 packet section 7.3a). Signed in only, as the card is."""
+    with engine.connect() as c:
+        rows = c.execute(text(
+            "SELECT j.id, j.kind, j.status, j.paper_position, j.requested_by, j.requested_at, "
+            "j.stop_requested_at IS NOT NULL AS stop_asked, p.slug, p.title FROM reading_job j "
+            "JOIN project p ON p.id = j.project_id WHERE j.status IN ('queued', 'running') "
+            "ORDER BY j.requested_at, j.id")).mappings().all()
+    return [{**dict(r), "what": (f"re-read of paper {r['paper_position']}" if r["kind"] == "re_read" else "upload"),
+             "state": r["status"] + (", stop asked" if r["stop_asked"] else "")} for r in rows]
 
 
 def insert_job(conn, project_id: int, position: int, pdf_sha256: str, kind: str, limit, visit: str, by: str) -> int:

@@ -119,3 +119,9 @@ Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
     readings count it at zero (register `reading_spending_path`); analysis runs still count every failed call at its
     largest possible cost (register `request_failure_policy`), so the month counts the two ways. That only overstates
     the month. Align the runs in a later merge, with the owner's approval (a safeguard change).
+31. **End a reading left queued too long** (owner, 2026-12-03, at step 14 of merge 2): a reading that has waited in
+    the queue longer than a set time is ended "stopped: expired" instead of being read later with nobody watching.
+    It matters after a rollback of merge 2: merge 1's worker never claims a reading, so one left queued would be read
+    when merge 2 is deployed again (merge 2 packet, section 7.3a). Until this is built, the owner's reading check
+    before a deploy, a change of settings or a rollback (the caps card lists every reading queued or running; each is
+    stopped until the card says "None") is what prevents it. Not in merge 2.

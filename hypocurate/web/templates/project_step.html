@@ -99,6 +99,11 @@
       <li>${{ "%.2f"|format(caps.total_left) }} of ${{ "%.2f"|format(caps.total) }} left for all live readings.</li>
       <li>${{ "%.2f"|format(caps.month_left) }} of the ${{ caps.month_cap|int }} monthly cap left this month.</li></ul>
     {% if caps.blocked %}<p class="caution">No new reading can start: {{ caps.blocked }}</p>{% endif %}
+    <div class="readings-open"><h3>Readings queued or running</h3>
+      {% if caps.open %}<table class="list"><thead><tr><th>Reading</th><th>Project</th><th>What</th><th>Asked by</th><th>Asked at</th><th>State</th><th></th></tr></thead><tbody>
+      {% for r in caps.open %}<tr class="open-reading"><td>#{{ r.id }}</td><td>{{ r.title }}</td><td>{{ r.what }}</td><td>{{ r.requested_by }}</td><td>{{ r.requested_at.strftime('%-d %B %Y, %H:%M UTC') }}</td><td>{{ r.state }}</td><td><a href="/projects/{{ r.slug }}/reading?job={{ r.id }}">Its Reading screen</a> (Stop is there)</td></tr>{% endfor %}
+      </tbody></table>
+      {% else %}<p>None: no reading is queued or running.</p>{% endif %}</div>
     <details class="small"><summary>The caps' history</summary>
       {% if caps.history %}<table class="list caps-history"><thead><tr><th>Seen</th><th>Service</th><th>Cap</th><th>Value</th><th></th></tr></thead><tbody>
       {% for h in caps.history %}<tr><td>{{ h.seen_at.strftime('%-d %B %Y, %H:%M UTC') }}</td><td>{{ h.service }}</td><td>{{ h.words }}</td><td>{{ h.shown }}</td><td>{{ "the default" if h.from_default else "set" }}</td></tr>{% endfor %}

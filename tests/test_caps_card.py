@@ -151,3 +151,58 @@ def test_the_card_uses_the_set_values(own, monkeypatch):
     monkeypatch.setenv("HYPOCURATE_CAP_TOTAL_USD", "20")
     s = plain(card(signed_in(engine, url)))
     assert "per-paper limit of $4.00" in s and "5 of 5 readings left" in s and "$20.00 of $20.00 left" in s
+
+
+# --- readings queued or running, across projects (owner, 2026-12-03, option a: the reading check before a deploy, a
+# change of settings or a rollback; packet section 7.3a) ---------------------------------------------------------------
+
+def open_rows(c) -> list[str]:
+    section = re.search(r'<div class="readings-open".*?</div>', card(c), re.S)
+    assert section, "the card has no list of readings queued or running"
+    return [plain(r) for r in re.findall(r'<tr class="open-reading".*?</tr>', section.group(0), re.S)]
+
+
+def stop(c, slug, j):
+    assert c.post(f"/projects/{slug}/readings/{j}/stop", data={"csrf_token": token(c)},
+                  follow_redirects=False).status_code == 303
+
+
+def test_the_card_lists_every_reading_queued_or_running_and_says_none_when_there_are_none(own):
+    from test_uploads import made, upload
+    from test_web_runs import NAME
+    engine, url = own
+    load(engine, stored())
+    c = signed_in(engine, url)
+    assert open_rows(c) == []
+    assert "None: no reading is queued or running." in plain(card(c))
+
+    running = reread(c, 1)
+    J.claim_next(engine, "worker-1")                        # paper 1's re-read is now running
+    queued = reread(c, 1)                                   # a second re-read of the example's one paper waits
+    up_slug, up_job = made(upload(c))                       # an upload's first reading, another project, waits
+    other = signed_in(engine, url)                          # another visit; its reading is stopped while queued
+    gone = reread(other, 1)
+    stop(other, SLUG, gone)
+
+    page = card(c)
+    rows = open_rows(c)
+    assert len(rows) == 3, rows                             # the stopped one is not listed
+    assert "None: no reading is queued or running." not in plain(page)
+    for j, slug, state in ((running, SLUG, "running"), (queued, SLUG, "queued"), (up_job, up_slug, "queued")):
+        assert f'href="/projects/{slug}/reading?job={j}"' in page, (j, slug)
+        row = next(r for r in rows if r.startswith(f"#{j} "))
+        assert NAME in row and state in row, row
+    assert [r.startswith(f"#{j} ") for r, j in zip(rows, (running, queued, up_job))] == [True] * 3   # oldest first
+    assert "re-read of paper 1" in rows[0] and "re-read of paper 1" in rows[1] and "upload" in rows[2]
+    assert f"job={gone}" not in page
+
+    # a running reading whose stop was asked stays listed, and says so, until it ends
+    stop(c, SLUG, running)
+    assert "running, stop asked" in open_rows(c)[0]
+    J.end(engine, running, "stopped", "visitor")
+    stop(c, SLUG, queued)
+    stop(c, up_slug, up_job)
+    assert open_rows(c) == []
+    assert "None: no reading is queued or running." in plain(card(c))
+    # signed out there is no card, and so no list
+    assert "readings-open" not in make_client(engine, url).get(f"/projects/{SLUG}/papers").text

@@ -438,3 +438,57 @@ def test_the_examples_status_and_file_check_list_the_examples_only(own):
     assert B.status(engine) == before["status"] and [r["slug"] for r in before["status"]] == [SLUG]
     files = B.check_stored_files(engine)
     assert files == before["files"] and [(r["slug"], r["equal"]) for r in files] == [(SLUG, True)]
+
+
+def table_rows(engine) -> dict:
+    with engine.connect() as c:
+        tables = [r[0] for r in c.execute(text(
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' "
+            "ORDER BY 1"))]
+        return {t: c.execute(text(f"SELECT count(*), md5(coalesce(string_agg(x::text, '|' ORDER BY x::text), '')) "
+                                  f"FROM {t} x")).one() for t in tables}
+
+
+@pytest.mark.parametrize("version", [1, 2])
+def test_a_bundle_never_loads_onto_an_upload_s_slug(own, version):
+    """The loader refuses a bundle whose slug belongs to a project of another kind, whatever version it names, and
+    writes nothing (the second model's round 1 on the rollback patch, item 3, applied to merge 2 by the owner,
+    2026-12-03). Before, a version-2 bundle naming an upload's slug loaded an example version on top of the upload."""
+    from hypocurate.projects import bundle as B
+    from test_web_projects import HEAD
+    engine, url = own
+    load(engine, stored())
+    slug, j = made(upload(signed_in(engine, url)))
+    finish(engine, j)
+    rows = table_rows(engine)
+    bad = B.make([dict(stored(), slug=slug, version=version, replace_reason="a corrected load")], HEAD)
+    with pytest.raises(B.BundleRefused, match=rf"{slug}: the slug belongs to a project of another kind \(uploaded_paper\)"):
+        B.load(engine, bad, B.sha256(bad), by="loader test")
+    assert table_rows(engine) == rows
+
+
+def test_every_address_of_a_deleted_upload_answers_and_changes_nothing(own):
+    """A deleted upload's addresses, /remove included (the second model's round 1 on the rollback patch, item 9,
+    applied to merge 2 by the owner, 2026-12-03): signed out, every one is closed; signed in, /remove says it was
+    already deleted and offers no form, and a second delete changes no row."""
+    engine, url = own
+    load(engine, stored())
+    c = signed_in(engine, url)
+    slug, j = made(upload(c))
+    finish(engine, j)
+    assert c.post(f"/projects/{slug}/remove", data={"csrf_token": token(c)}, follow_redirects=False).status_code == 303
+    rows = table_rows(engine)
+    out = make_client(engine, url)
+    for path in (f"/projects/{slug}", f"/projects/{slug}/papers", f"/projects/{slug}/reading",
+                 f"/projects/{slug}/records", f"/projects/{slug}/export", f"/projects/{slug}/export/records.csv",
+                 f"/projects/{slug}/remove"):
+        resp = out.get(path, follow_redirects=False)
+        assert resp.status_code == 303 and resp.headers["location"] == "/login", path
+    resp = out.post(f"/projects/{slug}/remove", data={"csrf_token": "x"}, follow_redirects=False)
+    assert resp.status_code == 303 and resp.headers["location"] == "/login"
+    page = c.get(f"/projects/{slug}/remove", follow_redirects=False)
+    assert page.status_code == 200 and "was already deleted." in plain(page.text)
+    assert f'action="/projects/{slug}/remove"' not in page.text
+    again = c.post(f"/projects/{slug}/remove", data={"csrf_token": token(c)}, follow_redirects=False)
+    assert again.status_code == 303 and again.headers["location"] == f"/projects/{slug}"
+    assert table_rows(engine) == rows

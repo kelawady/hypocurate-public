@@ -31,6 +31,12 @@ from sqlalchemy import Connection, Engine, text
 
 from hypocurate.db.retry import run_transaction
 
+# `examples status` and `check-files` list examples only (owner, stop 7, 2026-12-03), and hide a slug whole when any
+# of its versions is of another kind, as the website does for a visitor not signed in (the second model's round 1 on
+# the rollback, finding 8, applied to merge 2 by the owner, 2026-12-03).
+EXAMPLE_KIND = "example"
+HIDDEN_SLUGS = f"SELECT slug FROM project WHERE kind <> '{EXAMPLE_KIND}'"
+
 FORMAT = "hypocurate-example-bundle-1"
 REPO = Path(__file__).resolve().parents[2]
 PAPER_MANIFEST = REPO / "data/papers/manifest.json"
@@ -189,9 +195,9 @@ def status(engine: Engine) -> list[dict]:
             " WHERE pp.project_id = p.id) AS \"values\", "
             "(SELECT count(*) FROM project_result x WHERE x.project_id = p.id AND x.kind = 'stored') AS stored_results, "
             "(SELECT count(*) FROM project_result x WHERE x.project_id = p.id AND x.kind = 're_run') AS re_runs "
-            "FROM project p WHERE p.kind = 'example' ORDER BY p.slug, p.version")).mappings().all()
+            f"FROM project p WHERE p.slug NOT IN ({HIDDEN_SLUGS}) ORDER BY p.slug, p.version")).mappings().all()
         files = c.execute(text("SELECT f.project_id, f.name, octet_length(f.content) AS bytes, f.sha256 FROM project_file f "
-                               "JOIN project p ON p.id = f.project_id WHERE p.kind = 'example' "
+                               f"JOIN project p ON p.id = f.project_id WHERE p.slug NOT IN ({HIDDEN_SLUGS}) "
                                "ORDER BY f.project_id, f.name")).mappings().all()
     out = []
     for r in rows:
@@ -210,7 +216,13 @@ def _load_example(conn: Connection, e: Mapping, bundle_sha: str, by: str, papers
     from hypocurate.offline import plan as PL
 
     slug, version = e["slug"], e["version"]
-    latest = conn.execute(text("SELECT max(version) FROM project WHERE slug = :s"), dict(s=slug)).scalar()
+    latest, kinds = conn.execute(text("SELECT max(version), array_agg(DISTINCT kind) FROM project WHERE slug = :s"),
+                                 dict(s=slug)).one()
+    # A bundle never adds an example version to a slug that holds a project of another kind, an upload's (the second
+    # model's round 1 on the rollback patch, item 3, applied to merge 2 by the owner, 2026-12-03)
+    other = sorted(set(kinds or []) - {EXAMPLE_KIND})
+    if other:
+        raise BundleRefused(f"{slug}: the slug belongs to a project of another kind ({', '.join(other)})")
     if version != (latest or 0) + 1:
         raise BundleRefused(f"{slug}: version {version} does not follow the latest loaded ({latest or 'none'})")
     if version > 1 and not (e.get("replace_reason") or "").strip():
@@ -269,7 +281,7 @@ def check_stored_files(engine: Engine) -> list[dict]:
     with engine.connect() as c:
         versions = c.execute(text("SELECT p.id, p.slug, p.version, p.run_id, f.content, f.code_version FROM project p "
                                   "LEFT JOIN project_file f ON f.project_id = p.id AND f.name = 'records.csv' "
-                                  "WHERE p.kind = 'example' ORDER BY p.slug, p.version")).all()
+                                  f"WHERE p.slug NOT IN ({HIDDEN_SLUGS}) ORDER BY p.slug, p.version")).all()
         for v in versions:
             fresh = (steps.records_csv(c, v.id, v.run_id) or "").encode("utf-8")
             stored = bytes(v.content) if v.content is not None else None

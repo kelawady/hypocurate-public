@@ -201,6 +201,13 @@ def test_a_project_with_any_version_that_is_not_an_example_is_closed(own):
         assert c.get(path).headers.get("location") == "/login", path
     assert "mixed-test" not in c.get("/projects").text and "mixed-test" not in c.get("/").text
     assert "mixed-test" in signed_in(engine, url).get("/projects").text
+    # `examples status` and `check-files` list examples only (owner, stop 7, 2026-12-03), and a slug with any version
+    # of another kind is hidden whole, its example version too, as on the website signed out (the second model's
+    # round 1 on the rollback, finding 8, applied to merge 2 by the owner); the example beside it is listed
+    from hypocurate.projects import bundle as B
+    for listing in (B.status(engine), B.check_stored_files(engine)):
+        slugs = {r["slug"] for r in listing}
+        assert SLUG in slugs and "mixed-test" not in slugs, slugs
 
 
 # --- the grain-size example's records CSV, at the project's own address (owner, 2026-11-29, question 3) -------------
