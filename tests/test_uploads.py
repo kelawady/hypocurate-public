@@ -372,7 +372,7 @@ def test_the_papers_screen_says_how_much_disk_uploads_use(own):
     made(upload(c))
     made(upload(c, PDF + b" " * 2_000_000, "big.pdf"))
     s = plain(c.get(f"/projects/{SLUG}/papers").text)
-    assert "2 uploaded papers take 1.9 MB of the database's 1 GB disk (information only)." in s
+    assert "2 stored PDFs total 1.9 MB." in s and "of the database's" not in s
     assert (U.size_words(0), U.size_words(900), U.size_words(50 * 1024 ** 2), U.size_words(1024 ** 3)) == \
         ("0 KB", "1 KB", "50 MB", "1 GB")
 

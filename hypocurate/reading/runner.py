@@ -34,6 +34,7 @@ step 5). The figure pass itself is unchanged.
 from __future__ import annotations
 
 import json
+import subprocess
 from decimal import Decimal
 from pathlib import Path
 from typing import Callable
@@ -76,6 +77,16 @@ def _count_values(reading: dict) -> int:
     return sum(len(r.get("values", [])) for r in reading.get("records", []))
 
 
+class PdfUnreadable(Exception):
+    """The paper's PDF cannot be read: it cannot be opened, or it has no pages. Raised before stage 1, so no request
+    is sent (owner, 2026-12-03, after the second model's review of the upload's acceptance claim). Its words are
+    shown on the Reading screen as they are: they hold no path or command."""
+
+
+NOT_OPENED = "The PDF could not be opened."
+NO_PAGES = "The PDF has no pages."
+
+
 def read_paper(pdf: Path, paper_id: str, client, work: Path, *, on_event: Event = _quiet,
                located: list | None = None, saved_traces: Path | None = None) -> dict:
     """Read one paper; return {"outcome", "records" (the assembled v2_records dict, or None), "failures", "costs"}.
@@ -87,7 +98,12 @@ def read_paper(pdf: Path, paper_id: str, client, work: Path, *, on_event: Event 
     scratch = work / "scratch"
     scratch.mkdir(exist_ok=True)
     paper = RD.Paper(paper_id, pdf)
-    pages = RD.pdf_text(paper)
+    try:
+        pages = RD.pdf_text(paper)
+    except subprocess.CalledProcessError:
+        raise PdfUnreadable(NOT_OPENED) from None
+    if not pages.get("pages") or pages.get("page_count") == 0:
+        raise PdfUnreadable(NO_PAGES)
     costs: dict[str, str] = {}
     failures: list[dict] = []
 

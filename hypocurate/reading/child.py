@@ -239,6 +239,9 @@ def do_job(engine: Engine, job_id: int, client_factory=client_for) -> str:
         return "stopped"
     except Exception as e:  # noqa: BLE001
         from hypocurate.reading.client import CapRefused, ProviderError, ProviderFailing, StopAsked
+        if isinstance(e, SR.PdfUnreadable):                   # before stage 1: no request was sent; plain words
+            jobs.end(engine, job_id, "failed", "error", str(e))
+            return "failed"
         if isinstance(e, (ProviderFailing, ProviderError)):   # the site's words, from the kept fields only
             jobs.end(engine, job_id, "failed", "error", str(e))
             return "failed"

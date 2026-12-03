@@ -56,7 +56,7 @@ def test_the_caps_card_shows_the_limits_and_what_is_left_signed_in_only(own):
     c = signed_in(engine, url)
     s = plain(card(c))
     assert "Live readings" in s
-    assert "No reading has finished here yet." in s and "Each reading stops by itself at the per-paper limit of $3.00." in s
+    assert "No reading has finished here yet." in s and "A reading stops if its next request could take it over the per-paper limit of $3.00." in s
     assert "3 of 3 readings left on this visit (re-reads and uploads count together)." in s
     assert "$15.00 of $15.00 left for all live readings." in s
     assert "$50.00 of the $50 monthly cap left this month." in s

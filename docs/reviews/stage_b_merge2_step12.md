@@ -9,7 +9,9 @@ Home and the projects list read the `project` table (migration 0011). On a datab
 (`relation "project" does not exist`). They now answer **503** with one fixed sentence, "The database is not ready: it
 has not been brought up to this version of the site.", on a page that reads nothing from the database. Only that
 error (PostgreSQL's code 42P01, a missing relation) is turned into the page; any other database error is raised as
-before. It cannot happen on Render (the pre-deploy migrates first); it makes local starts honest.
+before. The 503 is for any missing relation met on that query path; the page does not say which relation or why
+(corrected 2026-12-03, the second model's review, paste 3). On Render the normal deploy runs the migration before
+serving the new release; it makes local starts honest.
 
 **Not changed:** CI's smoke step, which runs on a database never migrated, still checks `/queries` (`aa1184c`,
 owner-approved). Pointing it back at `/` is a workflow change and needs your review; it is not in this step.

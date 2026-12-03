@@ -106,15 +106,17 @@ page says why.
 Signed in, open the example **Spall strength and strain rate in metals** at its **Papers** step:
 
 - **Re-read** one of its 30 papers. The paper reader (reader version 2, exactly as frozen; spall strength only) reads
-  it again while the **Reading** screen shows each of its five stages. When it finishes, its values are shown beside
-  the stored ones, record by record, with how many agree within 2%. A re-read never changes the stored records or the
-  result.
+  it again while the **Reading** screen shows each of its five stages. When it finishes, the screen shows how many of
+  the matched records' shared values agree within 2%, the values that differ side by side, and the records that could
+  not be matched, listed by name. A re-read never changes the stored records or the result.
 - **Read your own paper.** Upload one PDF (up to 50 MB) on the same screen. It becomes a small project of its own
   (Papers, Reading, Records, Export) with its labelled records, where in the paper each value came from, and a CSV.
-  There is no claim and no test. Everyone who signs in can see an upload and delete it.
+  There is no claim and no test. Everyone who signs in can see an upload and delete it. Before creating any database rows, the site requires a nonempty .pdf file within the size limit whose bytes start with %PDF-. An accepted file can still be unreadable. If it
+  cannot be opened, or has no pages, its reading fails before any request is sent.
 
 In the step 9 measurements, on a copy of the site, a reading cost $0.59 to $2.87 and took 4 to 17 minutes. Before each request the
-site reserves its largest possible cost; a reading stops by itself at its per-paper limit, each sign-in may start a set
+site reserves its largest possible cost; a reading stops if its next request could take it over its per-paper limit,
+each sign-in may start a set
 number of readings, and all live readings together have a total. The worker does one thing at a time, so a run started
 during a reading waits for it.
 

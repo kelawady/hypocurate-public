@@ -94,7 +94,7 @@
     <p>A re-read sends one paper through the agent again and compares the new values with the stored ones; an uploaded
       paper is read once.</p>
     <p>{% if caps.costs %}{{ caps.costs.n }} finished reading{{ "s" if caps.costs.n != 1 }} here cost ${{ "%.2f"|format(caps.costs.low) }} to ${{ "%.2f"|format(caps.costs.high) }}; the middle one ${{ "%.2f"|format(caps.costs.middle) }}.
-      {% else %}No reading has finished here yet.{% endif %} Each reading stops by itself at the per-paper limit of ${{ "%.2f"|format(caps.per_paper) }}.</p>
+      {% else %}No reading has finished here yet.{% endif %} A reading stops if its next request could take it over the per-paper limit of ${{ "%.2f"|format(caps.per_paper) }}.</p>
     <ul class="caps-left">
       <li>{{ caps.visit_left }} of {{ caps.per_visit }} readings left on this visit (re-reads and uploads count together).</li>
       <li>${{ "%.2f"|format(caps.total_left) }} of ${{ "%.2f"|format(caps.total) }} left for all live readings.</li>
@@ -120,13 +120,13 @@
       <label>A PDF of one paper <input type="file" name="file" accept=".pdf,application/pdf" required></label>
       <p>Property: Spall strength, the only property with a reader profile today.</p>
       <button type="submit">Read this paper</button></form>{% endif %}
-    <p class="muted small">PDF only, up to {{ uploads.limit_words }}. It becomes a small project of its own and is read once by
+    <p class="muted small">PDF only, up to {{ uploads.limit_words }}. A damaged PDF is accepted and its reading then fails. It becomes a small project of its own and is read once by
       reader version 2 as frozen; the reading counts against the same caps as a re-read. An uploaded paper is visible to
       everyone who signs in with the site's password, until someone deletes it.</p>
     <h3>Uploaded papers</h3>
     {% if uploads.listed %}<ul class="uploads">{% for x in uploads.listed %}<li><a href="/projects/{{ x.slug }}">{{ x.file_name }}</a>
       <span class="muted small">{{ x.size_words }}, {{ x.uploaded_by }}, {{ x.uploaded_at.strftime('%-d %b %Y') }}; {{ {"queued": "Waiting to be read", "running": "Being read", "finished": "Read", "stopped": "Stopped", "failed": "Ended"}.get(x.status, "not read")|lower }}</span></li>{% endfor %}</ul>
-    <p class="muted small">{{ uploads.disk.uploads }} uploaded paper{{ "s take" if uploads.disk.uploads != 1 else " takes" }} {{ uploads.disk.used_words }} of the database's {{ uploads.disk.disk_words }} disk (information only).</p>
+    <p class="muted small">{{ uploads.disk.uploads }} stored PDF{{ "s total" if uploads.disk.uploads != 1 else " totals" }} {{ uploads.disk.used_words }}.</p>
     {% else %}<p class="muted small">No papers are uploaded.</p>{% endif %}
   </section>{% endif %}
 

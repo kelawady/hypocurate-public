@@ -10,6 +10,8 @@ environment).
    paper". The card names the property (spall strength, the only property with a reader profile today), the limit
    (PDF only, up to 50 MB), that the reading counts against the same caps as a re-read, and that an uploaded paper is
    visible to everyone who signs in with the site's password until someone deletes it. Nothing to tick.
+   **Corrected 2026-12-03** (the second model's review of the merge 2 packet, paste 2): Before creating any database rows, the site requires a nonempty .pdf file within the size limit whose bytes start with %PDF-. An accepted file can still be unreadable. If it cannot
+   be opened, or has no pages, its reading fails before any request is sent (commit after the pause switch).
 2. **Watch it read.** The upload becomes a project of its own, "Paper: <file name>", with four steps: Papers,
    Reading, Records, Export. It opens on its Reading screen, the same live screen as a re-read, saying "Reading
    <file>" and "The paper is read once, by reader version 2 as frozen", with no comparison (there is nothing stored to

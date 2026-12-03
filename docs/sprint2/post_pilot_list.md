@@ -123,5 +123,7 @@ Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
     the queue longer than a set time is ended "stopped: expired" instead of being read later with nobody watching.
     It matters after a rollback of merge 2: merge 1's worker never claims a reading, so one left queued would be read
     when merge 2 is deployed again (merge 2 packet, section 7.3a). Until this is built, the owner's reading check
-    before a deploy, a change of settings or a rollback (the caps card lists every reading queued or running; each is
-    stopped until the card says "None") is what prevents it. Not in merge 2.
+    before a deploy, a change of settings or a rollback runs in this order: pause; stop every reading listed; reload
+    until "None"; make the change; run its checks; unpause. What prevents a new submission is the pause switch
+    (HYPOCURATE_READINGS_PAUSED), set first and kept through the change and its checks; the caps card's "None" only
+    shows that the queue is empty at that moment (the second model's review, paste 3). Not in merge 2.

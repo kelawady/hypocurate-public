@@ -291,6 +291,10 @@ def test_a_finished_re_read_says_what_it_produced_and_shows_the_comparison(own):
     # agree within 2%")
     assert f'href="/projects/{SLUG}/records?job={j}"' in page and 'id="compare"' in page
     assert "AGA1 spall strength 0.97 GPa 1.5 GPa" in s
+    # the values no pair carries are not compared, which does not mean they are in one reading only (the second
+    # model's review, paste 2): NEW2 has no stored record to pair with
+    assert "Values not compared 1 in the new reading; 0 in the stored reading" in s
+    assert "Only in one reading" not in s and "values only in the new one" not in s
     assert "Finished." not in s            # the owner's point 2: the card says what happened, not "Finished."
 
 
@@ -343,9 +347,8 @@ def test_a_re_read_whose_records_cannot_be_matched_never_says_0_of_0_agree(own):
     part = s[s.index("Compare with the stored reading"):s.index("Asked for by")]      # the comparison, both places
     assert "0 of the" not in part and "0 of 0" not in part and "Agree within" not in part
     assert not re.search(r"\d+ of (the )?\d+ (values )?(both readings have )?agree", part)
-    assert ("Compare with the stored reading : the two readings name their records differently, and none could be "
-            "matched, so their values could not be compared record by record. Both readings' records are listed "
-            "below.") in s
+    assert ("Compare with the stored reading : no records could be matched one to one by label, so their values could "
+            "not be compared record by record. Both readings' records are listed below.") in s
     assert "Records matched none of the 1 stored records" in s
     assert "Not matched in the stored reading AGA1" in s and "Not matched in the new reading Q9" in s
 

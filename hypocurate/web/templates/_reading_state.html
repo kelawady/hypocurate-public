@@ -35,7 +35,7 @@
     {% else %}
     {% if job.status == "finished" and job.reading_id and job.records %}
     <section><h3>Read: {{ job.records }} record{{ "s" if job.records != 1 }}, {{ "{:,}".format(job.values_count) }} values, in {{ minutes(job.seconds) }}</h3>
-      {% if job.comparison %}{% set c = job.comparison %}<p><a href="#compare">Compare with the stored reading</a>: {% if c.records_in_both %}{{ c.records_in_both }} of the {{ c.stored_records }} stored records were matched with a record in the new reading; {{ c.stored_records - c.records_in_both }} could not be matched. {% if c.both %}Of the values both matched records have, {{ c.agree }} of {{ c.both }} agree within {{ (c.tolerance * 100)|round|int }}%.{% else %}The matched records have no field in common, so no values could be compared.{% endif %}{% else %}the two readings name their records differently, and none could be matched, so their values could not be compared record by record. Both readings' records are listed below.{% endif %}</p>{% endif %}
+      {% if job.comparison %}{% set c = job.comparison %}<p><a href="#compare">Compare with the stored reading</a>: {% if c.records_in_both %}{{ c.records_in_both }} of the {{ c.stored_records }} stored records were matched with a record in the new reading; {{ c.stored_records - c.records_in_both }} could not be matched. {% if c.both %}Of the values both matched records have, {{ c.agree }} of {{ c.both }} agree within {{ (c.tolerance * 100)|round|int }}%.{% else %}The matched records have no field in common, so no values could be compared.{% endif %}{% else %}no records could be matched one to one by label, so their values could not be compared record by record. Both readings' records are listed below.{% endif %}</p>{% endif %}
       <p>{% if job.kind == "first_read" %}<a href="/projects/{{ p.slug }}/records">See its records</a>{% else %}<a href="/projects/{{ p.slug }}/records?job={{ job.id }}">See the new reading's records</a>{% endif %}, with where each value came from.</p></section>
     {% elif job.status == "finished" %}
     <section><h3>Read, with no records</h3><p>Neither text reading was usable, so the reading ended after the second stage. Nothing was stored for the paper's values.</p></section>
@@ -56,7 +56,7 @@
       <tr><th>Agree within {{ (c.tolerance * 100)|round|int }}%</th><td>{{ c.agree }}</td></tr>
       <tr><th>Differ</th><td>{{ c.differ|length }}{% if c.differ %} (shown side by side below){% endif %}</td></tr>
       {% else %}<tr><th>Values compared</th><td>none: {% if c.records_in_both %}the matched records have no field in common{% else %}no record could be matched{% endif %}</td></tr>
-      {% endif %}<tr><th>Only in one reading</th><td>{{ c.only_new }} values only in the new one; {{ c.only_stored }} only in the stored one</td></tr>
+      {% endif %}<tr><th>Values not compared</th><td>{{ c.only_new }} in the new reading; {{ c.only_stored }} in the stored reading</td></tr>
     </tbody></table>
     {% if c.not_matched_stored or c.not_matched_new %}<table class="list compare-unmatched"><tbody>
       <tr><th>Not matched in the stored reading</th><td>{{ c.not_matched_stored|join("; ") if c.not_matched_stored else "none" }}</td></tr>
