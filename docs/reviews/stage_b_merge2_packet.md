@@ -2,7 +2,8 @@
 
 2026-12-03, for the owner and the second model. Branch `stage-b-merge2`: the pause switch `1a95d73`; the second
 model's paste 2 and 3 items `72120d6`; `e8c3244`, which adds this packet with the second model's next corrections
-(section 9, items 6 to 8); then the final commit, which changes only this packet (section 9, items 9 and 10). The branches are on the private repository as a backup; nothing is on main or the public copy.
+(section 9, items 6 to 8); `0ea518e`, which changes only this packet (section 9, items 9 and 10); then the final commit, which changes only
+this packet (the second model's approval and the final image). The branches are on the private repository as a backup; nothing is on main or the public copy.
 Nothing in this draft has touched the live site or the live database.
 
 Sources: the plan (`docs/sprint2/stage_b_merge2_plan.md`, v1.1, approved 2026-11-30), the per-step reviews
@@ -51,6 +52,11 @@ only (plan, stop 1). A paper read live is not used by any claim's test.
   `693d77f`; both passed. `3575986`, `10c6c79`, `1a95d73` and `72120d6` passed too.
 - **The AdminShutdown tracebacks (Stage B item 27, deferred):** 12 in the log of `10c6c79`'s whole suite, as on
   `3575986`; none failed a test.
+- **The merge approved by the second model** (2026-12-03): "The /projects must-fix is resolved. I approve Stage B
+  merge 2." No further findings. Its stated basis: this packet as sent (its last state is commit `0ea518e`, which
+  changes only this packet) and the reported results on the scratch database and the two images. It did not rerun
+  the suite or the live Render procedure. Review rounds on this packet: the first three pastes, the answer paste,
+  then `e8c3244`, the drain paste and the one-page paste; every must-fix was resolved (section 9, items 6 to 10).
 - **Both safeguards approved by the second model at round 3:**
   - safeguard 1, the spending path, on commit `2deb9f1` (description v6; section 3.1);
   - safeguard 2, what the reader and the Figure Reader may see, on commit `3586f05` (description v4; section 3.2).
@@ -284,8 +290,18 @@ checks the new comparison headline (step 10a; its other checks unchanged).
   - Render builds its own image from the merge commit; this one shows what that commit's code and data produce.
   - **After it, `e8c3244` changed two files the image holds:** the upload card's sentence
     (`hypocurate/web/templates/project_step.html`) and a docstring in `hypocurate/reading/caps.py`. So this image is
-    not file for file the final commit's. **The image of the final commit: TO FILL** (not built: free disk 2.8 GB, below
-    the 3 GB floor; the owner's decision).
+    not file for file the final commit's. It was removed on the owner's decision (2026-12-03, 8:23 AM PST); its
+    digest stays recorded here and in `~/hc-work/stage-b/step14/disk_cleanup_2026-12-03.log`. It is the image the
+    drain and route tests of section 7.3(a) ran in; the files those tests use did not change after it.
+- **The final image, built from `0ea518e`** (built 2026-12-03, 9:10 to 9:13 AM PST, from `git archive 0ea518e`, so
+  only the commit's files reached the build; free disk checked first: 3.9 GB; the build cache pruned after: 2.9 GB
+  free): `hypocurate:m2-0ea518e`,
+  `sha256:0f7f7a81cef068f065c5c1af7fd44ee0e9becaf6dc2e9abcad85dd82a91896d7`, 1.71 GB.
+  - **Content:** every file under `hypocurate/`, `data/` and `requirements.lock` equal to `0ea518e` by git blob hash
+    (307 files). Those files are the same in `e8c3244` and in the final commit, which changes only this packet.
+  - **The image test rule's checks, as CI runs them:** user `app`; command `uvicorn hypocurate.web.main:app`;
+    `scripts/check_runtime_image.py` on the exported `/app`: "runtime image OK"; no `.env` file.
+  - **`/app` holds only** `data`, `hypocurate` and `requirements.lock` (103 MB).
 - **What a digest cannot show:** a rebuild writes new timestamps, so a digest is never reproduced by rebuilding; the
   content check covers the code and data, not the installed packages beyond the lock file (step 13 review, section 2).
 
@@ -946,7 +962,9 @@ The local whole suite took 48:45 to 58:18 on this branch's commits. The GitHub s
 
 ## 8. What the second model should review
 
-The two safeguards were approved at round 3 and are not sent again unless something changed them. For this packet:
+**Approved (2026-12-03): "The /projects must-fix is resolved. I approve Stage B merge 2."** (section 1). What it was
+asked to review, for the record. The two safeguards were approved at round 3 and are not sent again unless something
+changed them. For this packet:
 1. **The rollback patch** (section 7.3): **approved by the second model at round 2 on `d7988c1`** (2026-12-03), for
    the rehearsed scope, and not sent again. Its round-1 questions were: is the query audit complete; do the four changed signed-in
    assertions and the two helper fixes keep merge 1's tests meaningful; does the rehearsal prove the effect.
