@@ -6,8 +6,8 @@ merge 1, step 3; the review of the merge 1 packet, points 2 and 5; owner, 2026-1
   the user's password), the schema revision, the bundle's contents, the run each example matches and the documents it
   finds, and which versions become public at once; then it asks the person to type yes. Anything else writes nothing.
   Everything in the bundle then loads in one transaction or nothing does.
-- `status`: read only; every project version, its counts, results and stored files.
-- `check-files`: every version's stored records CSV against a fresh build.
+- `status`: read only; every example's version, its counts, results and stored files (uploads are not examples).
+- `check-files`: every example version's stored records CSV against a fresh build.
 
 No line these commands print holds the database address or its password (`scrub`)."""
 from __future__ import annotations
@@ -37,7 +37,7 @@ def add_parser(sub) -> None:
     load.add_argument("--by", required=True, help="who loads it (stored with every row)")
     load.add_argument("--expect-run", type=int, help="refuse unless a site run's example matches this run number")
     status = ex_sub.add_parser("status", help="read only: every example version, its counts, results and stored files")
-    check = ex_sub.add_parser("check-files", help="compare every version's stored records CSV with a fresh build")
+    check = ex_sub.add_parser("check-files", help="compare every example version's stored records CSV with a fresh build")
     for p in (load, status, check):
         p.add_argument("--expect-host", help="refuse unless the database's host is this one (not secret)")
         p.add_argument("--expect-port", type=int, help="refuse unless the database's port is this one")

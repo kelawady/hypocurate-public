@@ -392,3 +392,49 @@ def test_home_has_one_card_for_reading_a_paper_of_your_own(own):
     card = re.search(r'<article class="card upload-home".*?</article>', out, re.S).group(0)
     assert "Sign in to upload a paper." in plain(card) and "papers#upload" not in card
     assert len(re.findall(r'class="card upload-home"', page)) == 1
+
+
+# --- stop 7 proposals (owner's decision pending, 2026-12-02): the delete's count, and the examples commands -------------
+
+def finish_with_duplicates(engine, j, shown=("S1", "S2"), duplicates=("S1 again",)):
+    """The upload's reading stored with records shown and possible duplicates (hidden on Records, in the CSV)."""
+    J.claim_next(engine, "worker-1")
+    with engine.connect() as conn:
+        job = conn.execute(text("SELECT * FROM reading_job WHERE id = :j"), dict(j=j)).one()
+    labels = [(lab, False) for lab in shown] + [(lab, True) for lab in duplicates]
+    records = [{"index": i, "label": lab, "possible_duplicate": dup, "seen_only_in_figures": [],
+                "used": {"spall_strength": 0},
+                "values": [{"field": "spall_strength", "text": "1.25", "unit": "GPa", "value": 1.25,
+                            "tag": "stated", "labels": [], "status": "usable", "page": 3, "location": "Table 1",
+                            "quote": "1.25 GPa"}]} for i, (lab, dup) in enumerate(labels)]
+    CH.store(engine, job, {"paper": {}, "records": records}, "read", FZ.V2_FROZEN, "b" * 64)
+
+
+@pytest.mark.parametrize("duplicates, words", [
+    (("S1 again",), "This deletes the PDF and its 3 records (2 shown, 1 possible duplicate) for everyone."),
+    (("S1 again", "S2 again"), "This deletes the PDF and its 4 records (2 shown, 2 possible duplicates) for everyone."),
+])
+def test_the_delete_counts_every_record_it_deletes_possible_duplicates_included(own, duplicates, words):
+    engine, url = own
+    load(engine, stored())
+    c = signed_in(engine, url)
+    slug, j = made(upload(c))
+    finish_with_duplicates(engine, j, duplicates=duplicates)
+    assert words in plain(c.get(f"/projects/{slug}/remove").text)
+    stored_records = one(engine, "SELECT count(*) FROM reader_record rr JOIN reading r ON r.id = rr.reading_id "
+                                 "JOIN reading_job jb ON jb.id = r.job_id WHERE jb.id = :j", j=j)
+    assert stored_records == 2 + len(duplicates)          # the count in the sentence is what the delete removes
+
+
+def test_the_examples_status_and_file_check_list_the_examples_only(own):
+    from hypocurate.projects import bundle as B
+    engine, url = own
+    load(engine, stored())
+    before = {"status": B.status(engine), "files": B.check_stored_files(engine)}
+    c = signed_in(engine, url)
+    slug, j = made(upload(c))
+    finish(engine, j, labels=("S1", "S2"))
+    assert one(engine, "SELECT count(*) FROM project WHERE slug = :s", s=slug) == 1
+    assert B.status(engine) == before["status"] and [r["slug"] for r in before["status"]] == [SLUG]
+    files = B.check_stored_files(engine)
+    assert files == before["files"] and [(r["slug"], r["equal"]) for r in files] == [(SLUG, True)]

@@ -136,12 +136,16 @@ def facts(engine: Engine, project_id: int) -> dict:
                             dict(p=project_id)).scalar()
         records = c.execute(text("SELECT count(*) FROM reader_record WHERE reading_id = :r AND NOT possible_duplicate"),
                             dict(r=reading)).scalar() if reading else 0
+        # the possible duplicates, hidden on Records and listed in the CSV: the delete removes them too (stop 7 proposal)
+        duplicates = c.execute(text("SELECT count(*) FROM reader_record WHERE reading_id = :r AND possible_duplicate"),
+                               dict(r=reading)).scalar() if reading else 0
         removed = c.execute(text("SELECT removed_at, removed_by FROM upload_removal WHERE project_id = :p"),
                             dict(p=project_id)).mappings().one_or_none()
     if f:
         f = {**dict(f), "size_words": size_words(f["size"])}
     return {"file": f, "job_id": job["id"] if job else None,
             "job_status": job["status"] if job else None, "reading_id": reading, "records": records,
+            "duplicates": duplicates,
             "removed": dict(removed) if removed else None,
             "being_read": bool(job and job["status"] in ("queued", "running"))}
 

@@ -18,7 +18,8 @@
 <p><a href="/projects/{{ p.slug }}/reading?job={{ u.job_id }}">The reading</a></p>
 {% else %}
 <h1>Delete {{ u.file.file_name }}?</h1>
-<p>This deletes the PDF and its {{ u.records }} record{{ "s" if u.records != 1 }} for everyone. A note that it was deleted,
+{% set all_records = u.records + u.duplicates %}
+<p>This deletes the PDF and its {{ all_records }} record{{ "s" if all_records != 1 }}{% if u.duplicates %} ({{ u.records }} shown, {{ u.duplicates }} possible duplicate{{ "s" if u.duplicates != 1 }}){% endif %} for everyone. A note that it was deleted,
   when and by whom, stays in its place. The cost of its reading stays in the spending records. It cannot be undone.</p>
 <form method="post" action="/projects/{{ p.slug }}/remove">
   <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">

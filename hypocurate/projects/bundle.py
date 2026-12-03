@@ -172,8 +172,9 @@ def load(engine: Engine, content: bytes, expected_sha256: str, by: str, confirme
 
 
 def status(engine: Engine) -> list[dict]:
-    """Every project version this database holds, with its counts, results and stored files: read only (a read-only
-    transaction), for the owner to see what a load left before retrying one."""
+    """Every example's version this database holds, with its counts, results and stored files: read only (a read-only
+    transaction), for the owner to see what a load left before retrying one. Uploaded papers are not examples and
+    are not listed (stop 7 proposal, 2026-12-02): their counts here would read 0, as only imported readings count."""
     with engine.begin() as c:
         c.execute(text("SET TRANSACTION READ ONLY"))
         rows = c.execute(text(
@@ -188,9 +189,10 @@ def status(engine: Engine) -> list[dict]:
             " WHERE pp.project_id = p.id) AS \"values\", "
             "(SELECT count(*) FROM project_result x WHERE x.project_id = p.id AND x.kind = 'stored') AS stored_results, "
             "(SELECT count(*) FROM project_result x WHERE x.project_id = p.id AND x.kind = 're_run') AS re_runs "
-            "FROM project p ORDER BY p.slug, p.version")).mappings().all()
-        files = c.execute(text("SELECT project_id, name, octet_length(content) AS bytes, sha256 FROM project_file "
-                               "ORDER BY project_id, name")).mappings().all()
+            "FROM project p WHERE p.kind = 'example' ORDER BY p.slug, p.version")).mappings().all()
+        files = c.execute(text("SELECT f.project_id, f.name, octet_length(f.content) AS bytes, f.sha256 FROM project_file f "
+                               "JOIN project p ON p.id = f.project_id WHERE p.kind = 'example' "
+                               "ORDER BY f.project_id, f.name")).mappings().all()
     out = []
     for r in rows:
         d = {k: r[k] for k in r.keys() if k != "id"}
@@ -258,7 +260,8 @@ def _store_records_csv(conn: Connection, pid: int, slug: str, run_id: int | None
 
 
 def check_stored_files(engine: Engine) -> list[dict]:
-    """For the rehearsal (owner, 2026-11-29): every project version's stored records CSV against a fresh build now.
+    """For the rehearsal (owner, 2026-11-29): every example version's stored records CSV against a fresh build now
+    (an uploaded paper has no stored CSV and is not an example, so it is not listed; stop 7 proposal, 2026-12-02).
     `equal` is byte equality; `equal_after_first_line` sets aside the grain-size CSV's first line, which names the code
     version that built it, so a build by a later commit differs there only."""
     from hypocurate.projects import steps
@@ -266,7 +269,7 @@ def check_stored_files(engine: Engine) -> list[dict]:
     with engine.connect() as c:
         versions = c.execute(text("SELECT p.id, p.slug, p.version, p.run_id, f.content, f.code_version FROM project p "
                                   "LEFT JOIN project_file f ON f.project_id = p.id AND f.name = 'records.csv' "
-                                  "ORDER BY p.slug, p.version")).all()
+                                  "WHERE p.kind = 'example' ORDER BY p.slug, p.version")).all()
         for v in versions:
             fresh = (steps.records_csv(c, v.id, v.run_id) or "").encode("utf-8")
             stored = bytes(v.content) if v.content is not None else None
