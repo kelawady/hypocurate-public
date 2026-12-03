@@ -1,5 +1,8 @@
 # Review packet: Stage B, merge 1 (the example projects) to main
 
+Version 5.1, 2026-11-30: section 15 (the rollback made again on `2ada0e7`, the images kept and removed, the public
+copy pushed, a disk incident in the Codespace).
+
 Version 5, 2026-11-30, after the live load. Pull request #2 merged (merge commit `de1de5a`); the owner ran section 6
 in full and the load succeeded. Section 14 records it with the values the owner read. Section 5.2's made-up host is
 written in a neutral form (section 14). Nothing else changed.
@@ -719,6 +722,39 @@ owner's review (rule 9).
 Both now read `db-another.example.com` and `db-other.example.com`; the test still refuses a host that is not the
 expected one. Because the scan reads every version in the history, `scripts/publish/replacements.txt` gains the two
 old strings as literal lines, so the public copy's older versions are rewritten too (owner, 2026-11-30).
+
+## 15. After the live load: the rollback made again, and the images kept (version 5.1)
+
+Pull request #3 (merge commit `2ada0e7`) changed a file merge 1 created, so the rollback was made again on main
+`2ada0e7` (`~/hc-work/stage-b/make_rollback3.sh`): commit `db673e7` on the local branch `rollback-merge1-2ada0e7`,
+unpushed. It reverts pull request #3, pull request #2 and merge 1, and keeps the same six files. Its tree is the
+intended tree (main before merge 1, `9a27acf`, plus the six kept files), the same tree as the earlier rollbacks.
+- the whole suite: 3090 passed (a fresh run; see the disk incident below);
+- its image `hypocurate:rollback-db673e7`,
+  `sha256:e0226b775da0843b61bbd5a969633fa64ab0b2c9bead4549d18367b593578ccf`;
+- the loaded-database check on a copy of the rehearsal database (`hc_rollback_check4`): pre-deploy at `0011`, all 14
+  project addresses 303 signed out and 404 signed in, no project content anywhere, the worker running.
+
+The image of the live code, main `2ada0e7`: `hypocurate:main-2ada0e7`,
+`sha256:8cccefdca22efb33905bafb3307ad6b27db2f076fa83769ef759343b0c80d1b8` (built locally; Render builds its own).
+
+Superseded and removed from the Codespace (owner, 2026-11-30): the rollback `e33455f` (section 14) and the rollback
+`436b936` made on `7bea50a` before pull request #2, whose image was `hypocurate:rollback-436b936`,
+`sha256:7dad97919f86625e8605e6dbb99c16fc74c6eca265afc397c3500b3ad47e7287` (its tree `78199c9…`, suite 3090 passed,
+the loaded-database check passed). The other images removed (`stageb-2b550d9`, `stageb-b09c2d4`, `main-9a27acf`, `rollback-373e686`, `rollback-c1a7efb`,
+`rollback-e33455f`) have their digests recorded in sections 5.1, 7.3 and 14 and Appendix D.
+
+**The public copy.** Built from main `2ada0e7` with the two new filter lines (section 14) and scanned: clean (every
+check passed, 2267 file versions and 577 commit messages). The owner pushed it on 2026-11-30: `hypocurate-public` moved
+`d233e32..0b24a47`.
+
+**A disk incident during the rollback's first suite run.** Building the live code's image while the suite ran filled
+the Codespace's disk. The local Postgres stopped and its crash recovery could not finish without space. Clearing
+Docker's build cache freed 2.1 GB; Postgres then recovered by itself. The kept databases were checked afterwards: the
+development database (at `0010`, its runs and freezes as before), `hc_preview` (the same manifest `6c902591…`) and
+`hc_rehearsal5`. That suite run's result was void and is not counted; the suite above is a fresh run. Nothing on the
+live site was involved. For merge 2 (owner): no image is built while the suite runs, and the clean-up is done
+first, so merge 2 starts with room.
 
 ## Appendix A. Migration 0011's checks, as the database reports them
 

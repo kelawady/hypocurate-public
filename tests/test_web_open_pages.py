@@ -132,9 +132,13 @@ def addresses(slug: str) -> list[str]:
 
 def make_kind(engine, slug: str, kind: str, version: int | None = None) -> None:
     """Merge 2 adds kinds other than 'example' (the uploaded paper). Done here first, in this test's own database:
-    the kind rule is removed and the append-only trigger lifted for this one change of an already loaded project."""
+    the kind rule is removed and the append-only trigger lifted for this one change of an already loaded project.
+    Merge 2 (0012): the rules that depend on the kind (an example's bundle and claim, an upload's shape, the test
+    source by kind) are removed with it, so the row keeps its example shape under another kind, as before."""
     with engine.begin() as conn:
         conn.execute(text("ALTER TABLE project DROP CONSTRAINT IF EXISTS ck_project_kind"))
+        for rule in ("ck_project_one_test_source", "ck_project_example_shape", "ck_project_upload_shape"):
+            conn.execute(text(f"ALTER TABLE project DROP CONSTRAINT IF EXISTS {rule}"))
         conn.execute(text("ALTER TABLE project DISABLE TRIGGER hc_project_append_only"))
         conn.execute(text("UPDATE project SET kind = :k WHERE slug = :s AND (CAST(:v AS int) IS NULL OR version = :v)"),
                      dict(k=kind, s=slug, v=version))
@@ -197,6 +201,13 @@ def test_a_project_with_any_version_that_is_not_an_example_is_closed(own):
         assert c.get(path).headers.get("location") == "/login", path
     assert "mixed-test" not in c.get("/projects").text and "mixed-test" not in c.get("/").text
     assert "mixed-test" in signed_in(engine, url).get("/projects").text
+    # `examples status` and `check-files` list examples only (owner, stop 7, 2026-12-03), and a slug with any version
+    # of another kind is hidden whole, its example version too, as on the website signed out (the second model's
+    # round 1 on the rollback, finding 8, applied to merge 2 by the owner); the example beside it is listed
+    from hypocurate.projects import bundle as B
+    for listing in (B.status(engine), B.check_stored_files(engine)):
+        slugs = {r["slug"] for r in listing}
+        assert SLUG in slugs and "mixed-test" not in slugs, slugs
 
 
 # --- the grain-size example's records CSV, at the project's own address (owner, 2026-11-29, question 3) -------------
@@ -501,7 +512,9 @@ def pv_id(engine, slug, version=1):
 # Every query parameter the open handlers read (hypocurate/web/app.py): the register's `review`, Help's `q`, and a
 # project step's `version`, `paper`, `value` and `duplicates`. Each is exercised below with a good and a bad value.
 OPEN_PARAMETERS = {"/assumptions": ["review"], "/help": ["q"], "/projects/{slug}/{step}": ["version", "paper", "value",
-                                                                                         "duplicates"]}
+                                                                                         "duplicates", "job"]}
+# Stage B merge 2 (step 4): `job` names a live reading on the Papers and Reading steps; without signing in it is ignored
+# (live readings are for signed-in visitors only, owner 2026-11-30), as the cases below and the test after them show.
 
 
 def read_only_engine(url):
@@ -571,7 +584,8 @@ def test_every_open_address_and_parameter_reads_with_the_database_refusing_write
             f"/projects/{SLUG}/result?version=abc", f"/projects/{SLUG}/records?paper=1",
             f"/projects/{SLUG}/records?paper=999", f"/projects/{SLUG}/records?paper=1&value={vid}",
             f"/projects/{SLUG}/records?paper=1&value=999999", f"/projects/{SLUG}/records?paper=1&duplicates=1",
-            f"/projects/{SLUG}/records?duplicates=abc"]
+            f"/projects/{SLUG}/records?duplicates=abc", f"/projects/{SLUG}/reading?job=1",
+            f"/projects/{SLUG}/papers?job=1", f"/projects/{SLUG}/reading?job=abc"]
         for path in cases:
             resp = c.get(path)
             assert resp.status_code in (200, 303, 404, 422), (path, resp.status_code)

@@ -31,6 +31,12 @@ from sqlalchemy import Connection, Engine, text
 
 from hypocurate.db.retry import run_transaction
 
+# `examples status` and `check-files` list examples only (owner, stop 7, 2026-12-03), and hide a slug whole when any
+# of its versions is of another kind, as the website does for a visitor not signed in (the second model's round 1 on
+# the rollback, finding 8, applied to merge 2 by the owner, 2026-12-03).
+EXAMPLE_KIND = "example"
+HIDDEN_SLUGS = f"SELECT slug FROM project WHERE kind <> '{EXAMPLE_KIND}'"
+
 FORMAT = "hypocurate-example-bundle-1"
 REPO = Path(__file__).resolve().parents[2]
 PAPER_MANIFEST = REPO / "data/papers/manifest.json"
@@ -172,25 +178,27 @@ def load(engine: Engine, content: bytes, expected_sha256: str, by: str, confirme
 
 
 def status(engine: Engine) -> list[dict]:
-    """Every project version this database holds, with its counts, results and stored files: read only (a read-only
-    transaction), for the owner to see what a load left before retrying one."""
+    """Every example's version this database holds, with its counts, results and stored files: read only (a read-only
+    transaction), for the owner to see what a load left before retrying one. Uploaded papers are not examples and
+    are not listed (stop 7 proposal, 2026-12-02): their counts here would read 0, as only imported readings count."""
     with engine.begin() as c:
         c.execute(text("SET TRANSACTION READ ONLY"))
         rows = c.execute(text(
             "SELECT p.id, p.slug, p.version, p.kind, p.created_at, p.created_by, p.bundle_sha256, p.run_id, "
             "(SELECT count(*) FROM project_paper pp WHERE pp.project_id = p.id) AS papers, "
             "(SELECT count(*) FROM reading r JOIN project_paper pp ON pp.id = r.project_paper_id "
-            " WHERE pp.project_id = p.id) AS readings, "
-            "(SELECT count(*) FROM reader_record rr JOIN reading r ON r.id = rr.reading_id "
+            " WHERE pp.project_id = p.id AND r.kind = 'imported') AS readings, "
+            "(SELECT count(*) FROM reader_record rr JOIN reading r ON r.id = rr.reading_id AND r.kind = 'imported' "
             " JOIN project_paper pp ON pp.id = r.project_paper_id WHERE pp.project_id = p.id) AS records, "
             "(SELECT count(*) FROM reader_value v JOIN reader_record rr ON rr.id = v.record_id "
-            " JOIN reading r ON r.id = rr.reading_id JOIN project_paper pp ON pp.id = r.project_paper_id "
+            " JOIN reading r ON r.id = rr.reading_id AND r.kind = 'imported' JOIN project_paper pp ON pp.id = r.project_paper_id "
             " WHERE pp.project_id = p.id) AS \"values\", "
             "(SELECT count(*) FROM project_result x WHERE x.project_id = p.id AND x.kind = 'stored') AS stored_results, "
             "(SELECT count(*) FROM project_result x WHERE x.project_id = p.id AND x.kind = 're_run') AS re_runs "
-            "FROM project p ORDER BY p.slug, p.version")).mappings().all()
-        files = c.execute(text("SELECT project_id, name, octet_length(content) AS bytes, sha256 FROM project_file "
-                               "ORDER BY project_id, name")).mappings().all()
+            f"FROM project p WHERE p.slug NOT IN ({HIDDEN_SLUGS}) ORDER BY p.slug, p.version")).mappings().all()
+        files = c.execute(text("SELECT f.project_id, f.name, octet_length(f.content) AS bytes, f.sha256 FROM project_file f "
+                               f"JOIN project p ON p.id = f.project_id WHERE p.slug NOT IN ({HIDDEN_SLUGS}) "
+                               "ORDER BY f.project_id, f.name")).mappings().all()
     out = []
     for r in rows:
         d = {k: r[k] for k in r.keys() if k != "id"}
@@ -208,7 +216,13 @@ def _load_example(conn: Connection, e: Mapping, bundle_sha: str, by: str, papers
     from hypocurate.offline import plan as PL
 
     slug, version = e["slug"], e["version"]
-    latest = conn.execute(text("SELECT max(version) FROM project WHERE slug = :s"), dict(s=slug)).scalar()
+    latest, kinds = conn.execute(text("SELECT max(version), array_agg(DISTINCT kind) FROM project WHERE slug = :s"),
+                                 dict(s=slug)).one()
+    # A bundle never adds an example version to a slug that holds a project of another kind, an upload's (the second
+    # model's round 1 on the rollback patch, item 3, applied to merge 2 by the owner, 2026-12-03)
+    other = sorted(set(kinds or []) - {EXAMPLE_KIND})
+    if other:
+        raise BundleRefused(f"{slug}: the slug belongs to a project of another kind ({', '.join(other)})")
     if version != (latest or 0) + 1:
         raise BundleRefused(f"{slug}: version {version} does not follow the latest loaded ({latest or 'none'})")
     if version > 1 and not (e.get("replace_reason") or "").strip():
@@ -258,7 +272,8 @@ def _store_records_csv(conn: Connection, pid: int, slug: str, run_id: int | None
 
 
 def check_stored_files(engine: Engine) -> list[dict]:
-    """For the rehearsal (owner, 2026-11-29): every project version's stored records CSV against a fresh build now.
+    """For the rehearsal (owner, 2026-11-29): every example version's stored records CSV against a fresh build now
+    (an uploaded paper has no stored CSV and is not an example, so it is not listed; stop 7 proposal, 2026-12-02).
     `equal` is byte equality; `equal_after_first_line` sets aside the grain-size CSV's first line, which names the code
     version that built it, so a build by a later commit differs there only."""
     from hypocurate.projects import steps
@@ -266,7 +281,7 @@ def check_stored_files(engine: Engine) -> list[dict]:
     with engine.connect() as c:
         versions = c.execute(text("SELECT p.id, p.slug, p.version, p.run_id, f.content, f.code_version FROM project p "
                                   "LEFT JOIN project_file f ON f.project_id = p.id AND f.name = 'records.csv' "
-                                  "ORDER BY p.slug, p.version")).all()
+                                  f"WHERE p.slug NOT IN ({HIDDEN_SLUGS}) ORDER BY p.slug, p.version")).all()
         for v in versions:
             fresh = (steps.records_csv(c, v.id, v.run_id) or "").encode("utf-8")
             stored = bytes(v.content) if v.content is not None else None

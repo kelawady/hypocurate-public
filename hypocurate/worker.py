@@ -8,7 +8,8 @@ worker, owner's addition A3), watches the child, and releases the claim with its
   and stays running: recovery takes it up at the next claim);
 - `child_stuck` (A4: the run wrote nothing for `STALL_SECONDS`, or ran for `RUN_TIMEOUT_SECONDS`: the child is killed),
   `child_failed` (the child gave no answer), `shutdown` (SIGTERM: the child is stopped).
-Idle, it looks for work every `SWEEP_SECONDS` (and at once on start). `--once` claims one run, if there is one,
+Idle, it looks for work every `SWEEP_SECONDS` (and at once on start); a queued reading wakes it at once (Stage B merge 2,
+`reading.jobs.Listener`), the sweep staying the fallback. `--once` claims one run, if there is one,
 and returns. The worker never imports dspy, litellm or scipy (owner, Q2: memory); the child does.
 """
 from __future__ import annotations
@@ -29,6 +30,7 @@ from hypocurate.access import guarded
 from hypocurate.config import load_settings
 from hypocurate.db.engine import make_engine
 from hypocurate.pipeline import queue, recovery
+from hypocurate.reading import jobs as reading_jobs
 
 log = logging.getLogger("hypocurate.worker")
 CHILD_TARGET = "hypocurate.pipeline.orchestrator:work_guarded"
@@ -171,24 +173,48 @@ def run(once: bool = False, engine: Engine | None = None, max_cycles: int | None
     `max_cycles` and `wait` are for tests."""
     engine = engine or make_engine(load_settings(web=False).database_url, worker_session=True)
     stop = threading.Event()
-    wait = wait or stop.wait
+    # Stage B merge 2 (owner, 2026-12-01): idle, the worker waits on the reading listener, which a queued reading
+    # wakes at once; the sweep's time stays the fallback. `wait` replaces it in tests.
+    listener = None if wait is not None else reading_jobs.Listener(engine)
+    wait = wait or (lambda seconds: listener.wait(seconds, stop))
     if threading.current_thread() is threading.main_thread():
         for sig in (signal.SIGTERM, signal.SIGINT):
             signal.signal(sig, lambda *_: stop.set())
     name = worker_name()
+    # Stage B merge 2 (step 6): an unusable cap setting stops the worker (it enforces the per-paper limit and the
+    # total); the values it holds are recorded when they changed.
+    from hypocurate.reading import caps as reading_caps
+    reading_caps.values()
+    try:
+        reading_caps.record_seen(engine, "worker")
+    except Exception as error:  # noqa: BLE001 (the database is away: recorded at the next start)
+        log.error("cap values not recorded (%s)", type(error).__name__)
     log.info(json.dumps({"worker_started": name, "once": once}))
     cycles = 0
     while not stop.is_set() and (max_cycles is None or cycles < max_cycles):
         cycles += 1
+        job = None
         try:
             recovery.finish_narrower_questions(engine)
-            claim = queue.claim_next(engine, name)
+            # Stage B merge 2 (step 3): readings share the worker. A run being taken up again or a confirmed waiting
+            # run comes first; otherwise the item queued first, a run or a reading (reading_jobs.reading_first).
+            reading_jobs.reclaim_stale(engine)
+            job = reading_jobs.claim_next(engine, name) if reading_jobs.reading_first(engine) else None
+            claim = None if job is not None else queue.claim_next(engine, name)
+            if claim is None and job is None:
+                job = reading_jobs.claim_next(engine, name)
         except Exception as error:  # noqa: BLE001 (the database is away: say so, try again later)
             log.error("worker idle: database NOT reachable (%s)", type(error).__name__)
             claim = None
         else:
-            if claim is None:
+            if claim is None and job is None:
                 log.info("worker idle: nothing to claim; database reachable")
+        if job is not None:
+            how = reading_jobs.work(engine, job, stop=stop)     # in its own process, outside the file guard
+            log.info(json.dumps({"reading_finished": job, "how": how}))
+            if once:
+                break
+            continue
         if claim is None:
             if once:
                 break
@@ -197,6 +223,8 @@ def run(once: bool = False, engine: Engine | None = None, max_cycles: int | None
         work(engine, claim, stop=stop)
         if once:
             break
+    if listener is not None:
+        listener.close()
     log.info(json.dumps({"worker_stopped": name}))
     return 0
 

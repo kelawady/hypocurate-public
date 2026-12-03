@@ -26,13 +26,19 @@ dependencies = [
     # Step 8: the agents (DSPy modules; model calls through litellm).
     "dspy>=3.4",
     "litellm>=1.104",
+    # Stage B merge 2, step 8: the live reader in the worker. anthropic, the official SDK the frozen reader's client
+    # uses (moved from dev); pymupdf and Pillow, the helper interpreter's packages (the frozen figure code renders pages
+    # and crops with them). Pinned in the locks to the versions Stage A and the replay proof used (pymupdf 2.0, Pillow
+    # 12.3.0). The web service never imports any of them (tests/test_web_isolation.py).
+    "anthropic>=1.0",
+    "pymupdf>=1.24",
+    "pillow>=11",
 ]
 
 [project.optional-dependencies]
 # statsmodels: the independent reference implementation of the statistics, test side only (step 7).
-# anthropic: the official SDK for the Stage A reader (offline, final phase; owner 2026-11-27). Development only: not in
-# the runtime image until Stage B mounts the reader in the site.
-dev = ["pytest>=8", "httpx2>=2.13", "pyyaml>=6", "statsmodels>=0.14", "anthropic>=1.0"]
+# anthropic moved to the runtime dependencies in Stage B merge 2, step 8 (the live reader in the worker).
+dev = ["pytest>=8", "httpx2>=2.13", "pyyaml>=6", "statsmodels>=0.14"]
 
 [project.scripts]
 hypocurate = "hypocurate.cli:main"

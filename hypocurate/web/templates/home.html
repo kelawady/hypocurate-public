@@ -24,4 +24,11 @@
   </div>
 </article>
 {% endfor %}
+{% if upload_to %}<article class="card upload-home">
+  <h3>Read a paper of your own</h3>
+  <p>Upload one PDF and get its labelled records, each with where in the paper it came from. For now that is spall
+    strength, the only property with a reader profile today.</p>
+  {% if signed_in %}<p><a class="button secondary" href="/projects/{{ upload_to }}/papers#upload">Upload a paper</a></p>
+  {% else %}<p class="muted"><a href="/login">Sign in</a> to upload a paper.</p>{% endif %}
+</article>{% endif %}
 {% endblock %}

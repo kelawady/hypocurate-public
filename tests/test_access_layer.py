@@ -56,13 +56,15 @@ def audit(engine, run=None):
 def test_the_allow_list_matches_the_owners_table():
     """The table approved by the owner on 2026-10-05 (step 5 plan), field for field."""
     # Sprint 2 pilot (owner, 2026-10-22, an approved safeguard change): the Extractor and the Reconciler.
-    assert ROLES == ("planner", "curator", "critic", "analyst", "commentator", "extractor", "reconciler")
+    # Stage B merge 2 (owner, 2026-11-30, safeguard 2): the reader and the Figure Reader of a live reading.
+    assert ROLES == ("planner", "curator", "critic", "analyst", "commentator", "extractor", "reconciler", "reader",
+                     "figure_reader")
     assert set(ALLOWED) == set(ROLES)
     # Step 8b (owner, 2026-10-07): the Analyst also at 'narrowed' (A4); the Commentator reads nothing (A6).
     assert {r: set(s) for r, s in ALLOWED.items()} == {
         "planner": {"before_lock"}, "curator": {"registration"}, "critic": {"curation"},
         "analyst": {"analysis", "closed_without_freeze", "narrowed"}, "commentator": set(),
-        "extractor": {"document"}, "reconciler": {"document"}}
+        "extractor": {"document"}, "reconciler": {"document"}, "reader": {"reading"}, "figure_reader": {"reading"}}
     assert allowed("planner", "before_lock") == {"claim", "domain", "sources_meta", "tag_values", "record_counts"}
     # Owner, 2026-10-06 (step 8a, Q2): the Curator reads a source version's documentation at
     # registration, never in a run.
@@ -90,6 +92,12 @@ def test_the_allow_list_matches_the_owners_table():
     assert allowed("reconciler", "document") == {"parsed_document", "s0_records", "compilation_records"}
     assert all(allowed("reconciler", stage) == frozenset() for stage in STAGES if stage != "document")
     assert "compilation_records" not in allowed("extractor", "document")
+    # Stage B merge 2: the reader and the Figure Reader at 'reading' only, with the paper and the profile; no other
+    # role reads anything there.
+    for role in ("reader", "figure_reader"):
+        assert allowed(role, "reading") == {"reading_paper", "reading_profile"}
+        assert all(allowed(role, stage) == frozenset() for stage in STAGES if stage != "reading")
+    assert all(allowed(role, "reading") == frozenset() for role in ROLES if role not in ("reader", "figure_reader"))
 
 
 def test_every_listed_field_has_a_reader_and_a_description():

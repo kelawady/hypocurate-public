@@ -712,7 +712,31 @@ def analyst_facts(conn: Connection, ctx: Context) -> dict:
     return {"kind": kind, "names": dict(sorted(names.items()))}
 
 
+# --- Stage B merge 2: a live reading (owner, 2026-11-30, safeguard 2) -----------------------------------------------
+
+def reading_paper(conn: Connection, ctx: Context) -> dict:
+    """The job's paper only, as stored: the uploaded PDF's bytes, or an example's file name under data/papers/ (the
+    access layer reads no file; the trusted reading process reads it and checks it against the hash), with the hash the
+    job names and the name the reader's records carry. Refused if the job's paper is gone (a removed upload)."""
+    row = conn.execute(text(
+        "SELECT j.project_id, j.pdf_sha256, pp.label, pp.data_file, u.pdf FROM reading_job j "
+        "JOIN project_paper pp ON pp.project_id = j.project_id AND pp.position = j.paper_position "
+        "LEFT JOIN uploaded_pdf u ON u.id = pp.uploaded_pdf_id WHERE j.id = :j"), dict(j=ctx.reading_job_id)).one_or_none()
+    if row is None:
+        raise Refused("paper_not_found")
+    return {"data_file": row.data_file, "pdf": None if row.data_file else bytes(row.pdf), "pdf_sha256": row.pdf_sha256,
+            "paper_id": "".join(row.label.split()) if row.data_file else f"Upload{row.project_id}"}
+
+
+def reading_profile(conn: Connection, ctx: Context) -> dict:
+    """The locked profile the reading runs with: its name and fingerprint (the job names the profile)."""
+    from hypocurate import profiles as P
+    name = conn.execute(text("SELECT profile FROM reading_job WHERE id = :j"), dict(j=ctx.reading_job_id)).scalar_one()
+    return {"profile": name, "fingerprint": P.fingerprint(P.load(name))}
+
+
 READERS: Mapping[str, Callable[[Connection, Context], Any]] = {
+    "reading_paper": reading_paper, "reading_profile": reading_profile,
     "claim": claim, "domain": domain, "sources_meta": sources_meta, "tag_values": tag_values,
     "record_counts": record_counts, "source_documentation": source_documentation,
     "curation_targets": curation_targets, "record_metadata": record_metadata, "flags_kind": flags_kind,

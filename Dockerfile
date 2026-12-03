@@ -15,8 +15,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 COPY requirements.lock ./
+# Stage B merge 2, step 8: the frozen figure code starts its helper interpreter at a fixed path
+# (hypocurate/reader/figures/plots.py, PARSE_PYTHON). In the image that path is a link to the image's own Python,
+# which has pymupdf and Pillow from requirements.lock; no frozen file changes.
 RUN pip install --require-hashes -r requirements.lock \
-    && useradd --create-home --uid 10001 app
+    && useradd --create-home --uid 10001 app \
+    && mkdir -p /tmp/hc-parse/venv/bin \
+    && ln -s /usr/local/bin/python /tmp/hc-parse/venv/bin/python
 
 # Only the package and the frozen data. tests/ and docs/ hold expected answers
 # and stay out of the deployed image (step 1 summary, open item 4).

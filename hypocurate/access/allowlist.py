@@ -43,7 +43,10 @@ from hypocurate.access.vocabulary import (CALIBRATION_METHODS, CATEGORY_FIELDS, 
 
 # Sprint 2 pilot (owner, 2026-10-22, an approved safeguard change): the Extractor reads one parsed document in no
 # run; the Reconciler reads nothing until its lists are built and reviewed with R5.
-ROLES = ("planner", "curator", "critic", "analyst", "commentator", "extractor", "reconciler")
+# Stage B merge 2 (owner, 2026-11-30, safeguard 2): the reader and the Figure Reader of a live reading, bound to a
+# reading job (`dispatch.bind_reading`), with no run.
+ROLES = ("planner", "curator", "critic", "analyst", "commentator", "extractor", "reconciler", "reader",
+         "figure_reader")
 # The code roles of PRD 4 (step 6, owner 2026-10-05): Inclusion and Checks are code, not
 # agents. They read through access objects too, bound by `dispatch.bind_code`, so their reads
 # are logged. No agent setting can bind as one of them. Step 7 (owner, 2026-10-05; a safeguard
@@ -62,10 +65,17 @@ ALL_ROLES = ROLES + CODE_ROLES
 # sufficient stored; no plan can be locked from here (lock_rules needs before_lock; migration 0006).
 # document (Sprint 2 pilot, owner 2026-10-22): not a run stage; the Extractor reads one parsed document, bound by a
 # document invocation (`dispatch.bind_invocation`), with no run.
+# reading (Stage B merge 2): not a run stage; a reading job that is running with no stop asked.
 STAGES = ("none", "before_lock", "curation", "analysis", "closed_without_freeze", "final", "final_without_freeze",
-          "registration", "narrowed", "document")
+          "registration", "narrowed", "document", "reading")
 
 FIELDS = MappingProxyType({
+    "reading_paper": "The reading job's paper, and nothing else of its project: the PDF's bytes (an example's file "
+                     "under data/papers/, or an upload's stored PDF), checked against the hash the job names, and the "
+                     "name the reader's records carry for it. Never the claim, the plan, the stored readings or the "
+                     "person who asked.",
+    "reading_profile": "The locked reader profile the reading runs with (its name and fingerprint). The reading "
+                       "instructions, field definitions and formula names the frozen reader sends come from it.",
     "claim": "The claim in words: query number, version number, text, and whether it is a narrower question.",
     "domain": "The run's confirmed domain: key, name and profile.",
     "sources_meta": "The run's chosen sources, as fixed named plain fields (SOURCE_META_FIELDS): name, licence "
@@ -188,6 +198,12 @@ ALLOWED: Mapping[str, Mapping[str, frozenset[str]]] = MappingProxyType({
     "reconciler": MappingProxyType({
         "document": frozenset({"parsed_document", "s0_records", "compilation_records"}),
     }),
+    # Stage B merge 2 (owner, 2026-11-30, safeguard 2): the reader reads the paper (the PDF) under the locked profile;
+    # the Figure Reader sees crops code cuts from that same paper (and, for some requests, the first 500 characters
+    # of its first page: CLAUDE.md rule 2 as reworded, owner 2026-12-01). Neither is given the claim, its direction,
+    # the plan, any stored reading or values, or who asked.
+    "reader": MappingProxyType({"reading": frozenset({"reading_paper", "reading_profile"})}),
+    "figure_reader": MappingProxyType({"reading": frozenset({"reading_paper", "reading_profile"})}),
 })
 
 

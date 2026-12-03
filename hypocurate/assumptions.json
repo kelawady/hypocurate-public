@@ -3537,7 +3537,7 @@
     "key": "access_allow_lists",
     "name": "Allowed fields per role and stage",
     "state": "in_force",
-    "statement": "Each agent role receives exactly the fields listed for it at the run's stage, and nothing else: the Planner before the rules lock; the Critic between the lock and the freeze; the Analyst after the freeze, after a run ended without a freeze, and at 'narrowed' (a running run with no plan and code's narrowing decision of partly sufficient, where no plan can be locked), each time the same five fields: the claim, the domain, the source facts, the coverage and the Analyst's facts (code's stored results by named keys only; at 'narrowed', the narrowing facts only; below the minimums, nothing computed from outcome values). The Commentator receives nothing at any stage until step 12, when its lists are decided and reviewed (its earlier lists are in this entry's history). The Curator receives nothing at any run stage: it reads one sealed source version when that version is registered (stage 'registration', no run), and then only that version's documentation and the fields it may propose values for (step 8a). Queued and failed runs give nothing. Every field reads only the run's own rows (single-run scope), or for the Curator only its invocation's source version. Every read and every refusal is logged.",
+    "statement": "Each agent role receives exactly the fields listed for it at the run's stage, and nothing else: the Planner before the rules lock; the Critic between the lock and the freeze; the Analyst after the freeze, after a run ended without a freeze, and at 'narrowed' (a running run with no plan and code's narrowing decision of partly sufficient, where no plan can be locked), each time the same five fields: the claim, the domain, the source facts, the coverage and the Analyst's facts (code's stored results by named keys only; at 'narrowed', the narrowing facts only; below the minimums, nothing computed from outcome values). The Commentator receives nothing at any stage until step 12, when its lists are decided and reviewed (its earlier lists are in this entry's history). The Curator receives nothing at any run stage: it reads one sealed source version when that version is registered (stage 'registration', no run), and then only that version's documentation and the fields it may propose values for (step 8a). Queued and failed runs give nothing. Every field reads only the run's own rows (single-run scope), or for the Curator only its invocation's source version. Every read and every refusal is logged. Stage B merge 2 (owner, 2026-11-30, safeguard 2): the reader and the Figure Reader of a live reading, at the stage 'reading' only (a reading job running with no stop asked, no run), each reading exactly two fields: the job's paper (an upload's stored bytes, or an example's file name, which trusted code reads and checks against the job's hash) and the locked profile. Neither reads anything at any other stage, and no other role reads anything at 'reading'.",
     "value": {
       "text": "the table in hypocurate/access/allowlist.py (ALLOWED)",
       "unit": null
@@ -3553,7 +3553,7 @@
     ],
     "decided": {
       "by": "owner (Khalid El-Awady)",
-      "date": "2026-10-22"
+      "date": "2026-11-30"
     },
     "expert_review": {
       "status": "not_reviewed",
@@ -3576,7 +3576,9 @@
             "analyst",
             "commentator",
             "extractor",
-            "reconciler"
+            "reconciler",
+            "reader",
+            "figure_reader"
           ]
         },
         {
@@ -3591,7 +3593,8 @@
             "final_without_freeze",
             "registration",
             "narrowed",
-            "document"
+            "document",
+            "reading"
           ]
         }
       ],
@@ -3621,6 +3624,12 @@
         "from": "2026-10-07",
         "to": "2026-10-22",
         "note": null
+      },
+      {
+        "value": "Each agent role receives exactly the fields listed for it at the run's stage, and nothing else: the Planner before the rules lock; the Critic between the lock and the freeze; the Analyst after the freeze, after a run ended without a freeze, and at 'narrowed' (a running run with no plan and code's narrowing decision of partly sufficient, where no plan can be locked), each time the same five fields: the claim, the domain, the source facts, the coverage and the Analyst's facts (code's stored results by named keys only; at 'narrowed', the narrowing facts only; below the minimums, nothing computed from outcome values). The Commentator receives nothing at any stage until step 12, when its lists are decided and reviewed (its earlier lists are in this entry's history). The Curator receives nothing at any run stage: it reads one sealed source version when that version is registered (stage 'registration', no run), and then only that version's documentation and the fields it may propose values for (step 8a). Queued and failed runs give nothing. Every field reads only the run's own rows (single-run scope), or for the Curator only its invocation's source version. Every read and every refusal is logged.",
+        "from": "2026-10-22",
+        "to": "2026-11-30",
+        "note": "Before Stage B merge 2: no reader or Figure Reader."
       }
     ],
     "notes": [
@@ -3638,7 +3647,8 @@
       "tests/test_access_projected.py::test_the_analysts_facts_carry_the_stored_results_by_named_keys_only",
       "tests/test_access_step8b.py::test_below_the_minimums_the_analysts_facts_hold_nothing_computed_from_outcomes",
       "tests/test_access_step8b.py::test_no_plan_is_locked_at_narrowed_by_code_or_by_the_database",
-      "tests/test_extractor.py::test_the_extractors_complete_input_is_its_document_and_the_specs_reading_sections"
+      "tests/test_extractor.py::test_the_extractors_complete_input_is_its_document_and_the_specs_reading_sections",
+      "tests/test_reading_access.py::test_both_roles_bind_to_a_running_job_and_read_exactly_their_two_fields"
     ]
   },
   {
@@ -8559,21 +8569,21 @@
     "key": "queue_and_claims",
     "name": "The queue: claims and the heartbeat",
     "state": "in_force",
-    "statement": "A worker claims one run at a time: on its own autocommit lease connection it takes, without waiting, a session advisory lock on the run (CLAIM) and checks that the run's WORK lock is free; then, in one transaction under the run's lock, it re-checks the run, closes a stale open claim as 'lost', records its claim (run_claim; one open claim per run) and starts the run (queued, or a confirmed waiting run, becomes running). The guarded child holds the run's WORK lock for its whole work; an orphan child holding it keeps every worker off the run. A claim's heartbeat is written every 15 seconds by a thread of the worker on the claim row, never the run row, so it never waits behind the run's lock (a named exception to the locking protocol, like audit rows). Each beat also confirms ownership: the beat touched the open claim's row and the lease session still holds CLAIM; otherwise the worker stops its child at once and gives the run up ('lost'). The child's work is bound to its claim: every write checks, in its own transaction after the run's lock, that the claim is open (its row locked FOR KEY SHARE; closing a claim locks the row FOR UPDATE first, so a takeover waits for a write in progress or the write sees the claim closed) and that the child's work lock is still held; a reservation checks the same before any request, and finishing a model call checks the same in its own transaction after the run's lock (fix round 2): a stale child cannot finish its call, which stays started and is closed by recovery as interrupted, counted at its maximum. A stale owner is refused ('claim_lost') before any further write, request or call record (fix round 1, finding 3; fix round 2, finding 1). A claim is taken to be dead when its heartbeat is older than 120 seconds; a claim released for recovery or at shutdown is claimable at once. Running runs are taken up first, then confirmed waiting runs, then queued runs in the order of dispatch. The worker parent never imports dspy, litellm or scipy (it does load numpy, through the source adapters' spreadsheet library).",
+    "statement": "A worker claims one run at a time: on its own autocommit lease connection it takes, without waiting, a session advisory lock on the run (CLAIM) and checks that the run's WORK lock is free; then, in one transaction under the run's lock, it re-checks the run, closes a stale open claim as 'lost', records its claim (run_claim; one open claim per run) and starts the run (queued, or a confirmed waiting run, becomes running). The guarded child holds the run's WORK lock for its whole work; an orphan child holding it keeps every worker off the run. A claim's heartbeat is written every 15 seconds by a thread of the worker on the claim row, never the run row, so it never waits behind the run's lock (a named exception to the locking protocol, like audit rows). Each beat also confirms ownership: the beat touched the open claim's row and the lease session still holds CLAIM; otherwise the worker stops its child at once and gives the run up ('lost'). The child's work is bound to its claim: every write checks, in its own transaction after the run's lock, that the claim is open (its row locked FOR KEY SHARE; closing a claim locks the row FOR UPDATE first, so a takeover waits for a write in progress or the write sees the claim closed) and that the child's work lock is still held; a reservation checks the same before any request, and finishing a model call checks the same in its own transaction after the run's lock (fix round 2): a stale child cannot finish its call, which stays started and is closed by recovery as interrupted, counted at its maximum. A stale owner is refused ('claim_lost') before any further write, request or call record (fix round 1, finding 3; fix round 2, finding 1). A claim is taken to be dead when its heartbeat is older than 120 seconds; a claim released for recovery or at shutdown is claimable at once. Running runs are taken up first, then confirmed waiting runs, then queued runs in the order of dispatch. The worker parent never imports dspy, litellm or scipy (it does load numpy, through the source adapters' spreadsheet library). Stage B merge 2 (owner, 2026-12-01): a queued reading wakes an idle worker at once. The transaction that queues it sends a notification (NOTIFY on hc_reading_queued, delivered when it commits), and the idle worker waits on that notification on a connection of its own instead of sleeping; the 60-second sweep stays as the fallback, so a missed notification only delays a reading. Query runs are not woken this way.",
     "value": {
       "text": "heartbeat 15 s; dead after 120 s",
       "unit": "seconds"
     },
     "category": "operational",
     "affects": "Every run worked by the worker or the command line (PRD 8 'Queue', 'Restart').",
-    "reason": "PRD 8; the owner's approval of R6 and of the claims design (step 9 plan).",
+    "reason": "PRD 8; the owner's approval of R6 and of the claims design (step 9 plan). 2026-12-01: in a demonstration a reading waited up to a minute before starting (Preview 1, point 5); the wake-up costs no money on Render, only one idle database connection.",
     "evidence": [
       "Step 9 plan approved by the owner on 2026-10-08 (R6, Q2, Q3, A3, A4); docs/reviews/step09b_plan.md; the owner's answer on recovery (2026-10-08).",
       "Fix round 2 (owner, 2026-10-09): ChatGPT's second review, finding 1 (docs/reviews/step09b_recheck_chatgpt.md)."
     ],
     "decided": {
       "by": "owner (Khalid El-Awady)",
-      "date": "2026-10-08"
+      "date": "2026-12-01"
     },
     "expert_review": {
       "status": "not_reviewed",
@@ -8612,6 +8622,10 @@
         },
         {
           "ref": "python:hypocurate.pipeline.writes:owner_holds"
+        },
+        {
+          "ref": "python:hypocurate.reading.jobs:NOTIFY_CHANNEL",
+          "equals": "hc_reading_queued"
         }
       ],
       "note": null
@@ -8629,9 +8643,18 @@
       "tests/test_worker_fix1.py::test_a_takeover_waits_for_a_write_in_progress_and_the_next_write_is_refused",
       "tests/test_worker_fix1.py::test_a_stale_owner_is_refused_before_its_reservation",
       "tests/test_worker_fix2.py::test_a_stale_child_cannot_finish_an_open_call_and_recovery_closes_it_at_its_maximum",
-      "tests/test_worker_fix2.py::test_an_owner_still_finishes_its_call"
+      "tests/test_worker_fix2.py::test_an_owner_still_finishes_its_call",
+      "tests/test_reading_jobs.py::test_a_queued_reading_starts_on_the_notification",
+      "tests/test_reading_jobs.py::test_a_reading_whose_notification_was_missed_still_starts_on_the_sweep"
     ],
-    "history": [],
+    "history": [
+      {
+        "value": "A worker claims one run at a time: on its own autocommit lease connection it takes, without waiting, a session advisory lock on the run (CLAIM) and checks that the run's WORK lock is free; then, in one transaction under the run's lock, it re-checks the run, closes a stale open claim as 'lost', records its claim (run_claim; one open claim per run) and starts the run (queued, or a confirmed waiting run, becomes running). The guarded child holds the run's WORK lock for its whole work; an orphan child holding it keeps every worker off the run. A claim's heartbeat is written every 15 seconds by a thread of the worker on the claim row, never the run row, so it never waits behind the run's lock (a named exception to the locking protocol, like audit rows). Each beat also confirms ownership: the beat touched the open claim's row and the lease session still holds CLAIM; otherwise the worker stops its child at once and gives the run up ('lost'). The child's work is bound to its claim: every write checks, in its own transaction after the run's lock, that the claim is open (its row locked FOR KEY SHARE; closing a claim locks the row FOR UPDATE first, so a takeover waits for a write in progress or the write sees the claim closed) and that the child's work lock is still held; a reservation checks the same before any request, and finishing a model call checks the same in its own transaction after the run's lock (fix round 2): a stale child cannot finish its call, which stays started and is closed by recovery as interrupted, counted at its maximum. A stale owner is refused ('claim_lost') before any further write, request or call record (fix round 1, finding 3; fix round 2, finding 1). A claim is taken to be dead when its heartbeat is older than 120 seconds; a claim released for recovery or at shutdown is claimable at once. Running runs are taken up first, then confirmed waiting runs, then queued runs in the order of dispatch. The worker parent never imports dspy, litellm or scipy (it does load numpy, through the source adapters' spreadsheet library).",
+        "from": "2026-10-08",
+        "to": "2026-12-01",
+        "note": "Before Stage B merge 2: an idle worker looked for work only every 60 seconds (the sweep)."
+      }
+    ],
     "notes": [
       "Measured on 0.5 CPU / 512 MB in the runtime image (2026-10-08): worker parent peak 78.8 MiB; guarded child 387.9 MiB; the container's cgroup peak reached its 512 MiB limit (it counts reclaimable file cache). The upgrade (1c-2g) is the owner's decision (Q2)."
     ]
@@ -15474,14 +15497,14 @@
     "key": "open_pages_without_sign_in",
     "name": "Example projects readable without signing in",
     "state": "in_force",
-    "statement": "Without signing in, a visitor may read, with GET only: Home, the projects list, Help, the assumptions register, and each published example's address, its eight steps and its records CSV. A project opens only when its slug is on the published list (the two examples), checked before any database connection, AND every version of the slug is of the kind 'example'; an unknown or missing kind is closed. The database check has a statement time limit and an overall limit; if it fails or takes longer, the page stays closed with a generic answer and no handler runs. Each open handler checks again, in the query that fetches the versions it shows, so a private version committed after the check is not served. A slug not on the list, one that is closed and one that does not exist all send the visitor to sign in with the same status, location, headers and body. Without signing in, Home and the projects list show only published examples, and a re-run is listed without the name of the person who ran it. Every other address and every other method needs sign-in, as before: the re-run, the run, query, review, sources and agents pages, every run address (the grain-size example's workbook included). HEAD is answered 405 (FastAPI's GET routes), with no body. An open page only reads: it writes nothing, calls no model and starts no work, and it shows no spending line and no re-run form.",
+    "statement": "Without signing in, a visitor may read, with GET only: Home, the projects list, Help, the assumptions register, and each published example's address, its eight steps and its records CSV. A project opens only when its slug is on the published list (the two examples), checked before any database connection, AND every version of the slug is of the kind 'example'; an unknown or missing kind is closed. The database check has a statement time limit and an overall limit; if it fails or takes longer, the page stays closed with a generic answer and no handler runs. Each open handler checks again, in the query that fetches the versions it shows, so a private version committed after the check is not served. A slug not on the list, one that is closed and one that does not exist all send the visitor to sign in with the same status, location, headers and body. Without signing in, Home and the projects list show only published examples, and a re-run is listed without the name of the person who ran it. Every other address and every other method needs sign-in, as before: the re-run, the run, query, review, sources and agents pages, every run address (the grain-size example's workbook included). HEAD is answered 405 (FastAPI's GET routes), with no body. An open page only reads: it writes nothing, calls no model and starts no work, and it shows no spending line and no re-run form. An open step page's `job` parameter (Stage B merge 2) is read only for a signed-in visitor: without signing in the page is the same, status and content, whether `job` is omitted, names a real private reading, names none, or is not a number.",
     "value": {
       "text": "GET of /, /projects, /help, /assumptions and the two published examples' steps and stored records CSV",
       "unit": null
     },
     "category": "operational",
     "affects": "Who can reach which page of the site; a safeguard (stop 3).",
-    "reason": "Owner, 2026-11-29: decision 1, option A (the examples can be read without signing in; anything that writes or spends still needs the password); approved at stop 3 with the required change that the rule depends on the project's kind (merge 2's uploads are signed-in only), and question 3 (the grain-size CSV at the project's own address; the workbook stays closed). After the second-model review of the stop 3 note (owner, 2026-11-29): findings 2 and 6 (a published list checked first; failing closed), 1 (light: the handler's own check), 4 (the proof that open pages change nothing) and 8 (planted private values) done in full or as decided.",
+    "reason": "Owner, 2026-11-29: decision 1, option A (the examples can be read without signing in; anything that writes or spends still needs the password); approved at stop 3 with the required change that the rule depends on the project's kind (merge 2's uploads are signed-in only), and question 3 (the grain-size CSV at the project's own address; the workbook stays closed). After the second-model review of the stop 3 note (owner, 2026-11-29): findings 2 and 6 (a published list checked first; failing closed), 1 (light: the handler's own check), 4 (the proof that open pages change nothing) and 8 (planted private values) done in full or as decided. 2026-12-01 (owner, safeguard 2 review, item I): the step pages' `job` parameter read only signed in.",
     "evidence": [
       "docs/reviews/stage_b_step9_open_pages.md",
       "docs/sprint2/stage_b_merge1_plan.md",
@@ -15489,7 +15512,7 @@
     ],
     "decided": {
       "by": "owner (Khalid El-Awady)",
-      "date": "2026-11-29"
+      "date": "2026-12-01"
     },
     "expert_review": {
       "status": "not_reviewed",
@@ -15556,6 +15579,12 @@
         "from": "2026-11-29",
         "to": "2026-11-29",
         "note": "Before the second-model review of stop 3: any slug whose versions were all examples, and the CSV built on each request."
+      },
+      {
+        "value": "Without signing in, a visitor may read, with GET only: Home, the projects list, Help, the assumptions register, and each published example's address, its eight steps and its records CSV. A project opens only when its slug is on the published list (the two examples), checked before any database connection, AND every version of the slug is of the kind 'example'; an unknown or missing kind is closed. The database check has a statement time limit and an overall limit; if it fails or takes longer, the page stays closed with a generic answer and no handler runs. Each open handler checks again, in the query that fetches the versions it shows, so a private version committed after the check is not served. A slug not on the list, one that is closed and one that does not exist all send the visitor to sign in with the same status, location, headers and body. Without signing in, Home and the projects list show only published examples, and a re-run is listed without the name of the person who ran it. Every other address and every other method needs sign-in, as before: the re-run, the run, query, review, sources and agents pages, every run address (the grain-size example's workbook included). HEAD is answered 405 (FastAPI's GET routes), with no body. An open page only reads: it writes nothing, calls no model and starts no work, and it shows no spending line and no re-run form.",
+        "from": "2026-11-29",
+        "to": "2026-12-01",
+        "note": "Before the step pages' `job` parameter was read only for a signed-in visitor (safeguard 2 review, round 1)."
       }
     ],
     "notes": [
@@ -15587,7 +15616,8 @@
       "tests/test_web_open_pages.py::test_head_reads_an_open_example_and_trailing_slashes_need_sign_in",
       "tests/test_web_open_pages.py::test_the_listed_parameters_are_every_parameter_the_open_handlers_take",
       "tests/test_web_open_pages.py::test_no_private_value_reaches_an_open_page_link_header_or_export",
-      "tests/test_web_open_pages.py::test_no_review_note_or_other_query_reaches_the_grain_size_examples_open_pages"
+      "tests/test_web_open_pages.py::test_no_review_note_or_other_query_reaches_the_grain_size_examples_open_pages",
+      "tests/test_reading_screens.py::test_a_signed_out_visitor_gets_the_same_page_whatever_job_holds"
     ]
   },
   {
@@ -16320,6 +16350,858 @@
       "tests/test_example_load_safety.py::test_the_build_names_the_live_run_11_freeze_unless_a_rehearsal_names_its_own",
       "tests/test_example_load_safety.py::test_a_grain_size_bundle_naming_a_freeze_no_run_has_is_refused_and_writes_nothing",
       "tests/test_example_load_safety.py::test_with_two_completed_runs_of_the_freeze_the_earliest_is_used_and_named"
+    ]
+  },
+  {
+    "key": "upload_keeping_and_removal",
+    "name": "An uploaded paper is kept until a signed-in visitor deletes it; its rows are the one exception to append-only",
+    "state": "in_force",
+    "statement": "An upload is a project of kind uploaded_paper holding one PDF of at most 50 MB (the document table's limit, kept for uploads), stored in the database. It is kept until a signed-in visitor deletes it, with no clean-up job. Deleting it writes a removal record (when, and by whom) and then deletes the PDF, its paper, its readings, records and values: the database allows those deletes only for an uploaded paper with a removal record, never an update or a truncate, never an example's rows, and never while the upload is being read. The project row stays as the stub; the reading's model calls and events stay. A signed-in visitor uploads one PDF from the spall example's Papers screen, with nothing to tick: it becomes a project of its own titled 'Paper: <file name>' with four steps (Papers, Reading, Records, Export), and its one reading (kind first_read) is queued under the same three caps as a re-read, the visit's cap counting re-reads and uploads together. Before creating any database rows, the site requires a nonempty .pdf file within the size limit whose bytes start with %PDF-. An accepted file can still be unreadable. The web service never opens the PDF. A reading whose PDF cannot be opened, or has no pages, fails before any request is sent, with 'The PDF could not be opened.' or 'The PDF has no pages.' on the Reading screen. Every signed-in visitor sees every upload and may delete it after one confirmation; no visitor who has not signed in sees any. Its Records screen carries one fixed line, chosen by code because the project is an upload, about what the reader does not check; its CSV is built from its own reading when asked for. The spall example's Papers screen says how many PDFs are stored and their total size, as information only.",
+    "value": {
+      "text": "kept until deleted; 50 MB per PDF; the disk line against 1 GB, information only",
+      "unit": null
+    },
+    "category": "data_handling",
+    "affects": "What an upload keeps and what deleting it removes.",
+    "reason": "Owner, 2026-11-29 (decision 3, option C: kept until deleted, the document table's 50 MB, no clean-up job) and 2026-11-30 (merge 2 plan, migration 0012's narrow exception approved). Step 10 (owner, 2026-12-02: go): the upload card, the upload's project and screens, its CSV, the delete with its stub and the disk line, as decided on 2026-11-29 (decision 2b's fixed line; decision 3's keeping and space line). Owner, 2026-12-03, after the second model's review of the merge 2 packet (paste 2): the acceptance check stated as implemented; a PDF that cannot be opened or has no pages fails before any request.",
+    "evidence": [
+      "docs/sprint2/stage_b_estimate.md (section 4, decision 3)",
+      "docs/sprint2/stage_b_merge2_plan.md (section 5.3, appendix A)",
+      "hypocurate/db/migrations/versions/0012_live_readings.py",
+      "docs/reviews/stage_b_merge2_step10_upload.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-12-03"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.db.models:UPLOAD_MAX_BYTES",
+          "equals": 52428800
+        },
+        {
+          "ref": "sql:ck_uploaded_pdf_max_size"
+        },
+        {
+          "ref": "sql:hc_upload_delete_guard"
+        },
+        {
+          "ref": "sql:hc_upload_removal_insert"
+        },
+        {
+          "ref": "python:hypocurate.projects.uploads:DATABASE_DISK_BYTES",
+          "equals": 1073741824
+        },
+        {
+          "ref": "python:hypocurate.projects.uploads:FIXED_LINE",
+          "equals": "This reader does not check whether a strain rate is tensile, compressive or a model rate, and does not check that a figure point belongs to the right panel or inset."
+        },
+        {
+          "ref": "python:hypocurate.projects.uploads:FILE_NAME_MAX",
+          "equals": 200
+        },
+        {
+          "ref": "python:hypocurate.projects.uploads:queue"
+        },
+        {
+          "ref": "python:hypocurate.projects.uploads:remove"
+        },
+        {
+          "ref": "python:hypocurate.projects.live:check_caps"
+        },
+        {
+          "ref": "python:hypocurate.reading.runner:PdfUnreadable"
+        }
+      ],
+      "note": null
+    },
+    "history": [
+      {
+        "value": "An upload is a project of kind uploaded_paper holding one PDF of at most 50 MB (the document table's limit, kept for uploads), stored in the database. It is kept until a signed-in visitor deletes it, with no clean-up job. Deleting it writes a removal record (when, and by whom) and then deletes the PDF, its paper, its readings, records and values: the database allows those deletes only for an uploaded paper with a removal record, never an update or a truncate, never an example's rows, and never while the upload is being read. The project row stays as the stub; the reading's model calls and events stay.",
+        "from": "2026-11-30",
+        "to": "2026-12-02",
+        "note": "Before step 10: the database's rules only (applied partly); no upload page or delete action yet."
+      },
+      {
+        "value": "An upload is a project of kind uploaded_paper holding one PDF of at most 50 MB (the document table's limit, kept for uploads), stored in the database. It is kept until a signed-in visitor deletes it, with no clean-up job. Deleting it writes a removal record (when, and by whom) and then deletes the PDF, its paper, its readings, records and values: the database allows those deletes only for an uploaded paper with a removal record, never an update or a truncate, never an example's rows, and never while the upload is being read. The project row stays as the stub; the reading's model calls and events stay. A signed-in visitor uploads one PDF from the spall example's Papers screen, with nothing to tick: it becomes a project of its own titled 'Paper: <file name>' with four steps (Papers, Reading, Records, Export), and its one reading (kind first_read) is queued under the same three caps as a re-read, the visit's cap counting re-reads and uploads together. The web service checks only the size, the first bytes (%PDF-) and a file name ending in .pdf; it never opens the PDF. Every signed-in visitor sees every upload and may delete it after one confirmation; no visitor who has not signed in sees any. Its Records screen carries one fixed line, chosen by code because the project is an upload, about what the reader does not check; its CSV is built from its own reading when asked for. The spall example's Papers screen says how much disk the uploads' PDFs take of the database's 1 GB disk, as information only.",
+        "from": "2026-12-02",
+        "to": "2026-12-03",
+        "note": "Before the second model's review of the merge 2 packet (paste 2): the acceptance check in its words, an unreadable PDF's reading failing before any request, and the disk line."
+      }
+    ],
+    "notes": [],
+    "tests": [
+      "tests/test_migrations_step0012.py::test_an_uploaded_pdf_is_at_most_50_mb",
+      "tests/test_migrations_step0012.py::test_a_removed_upload_s_rows_are_deleted_and_its_stub_spending_and_events_remain",
+      "tests/test_migrations_step0012.py::test_without_a_removal_no_upload_row_is_deleted",
+      "tests/test_migrations_step0012.py::test_an_upload_row_is_never_updated_or_truncated_even_after_its_removal",
+      "tests/test_migrations_step0012.py::test_an_example_s_rows_stay_undeletable_even_with_another_project_s_removal",
+      "tests/test_migrations_step0012.py::test_an_upload_is_not_removed_while_it_is_being_read",
+      "tests/test_uploads.py::test_the_upload_card_is_on_the_spall_example_s_papers_screen_for_signed_in_visitors_only",
+      "tests/test_uploads.py::test_an_upload_makes_a_project_with_its_pdf_and_queues_its_first_reading",
+      "tests/test_uploads.py::test_an_upload_is_refused_with_its_reason_and_nothing_is_stored",
+      "tests/test_uploads.py::test_a_file_over_the_size_limit_is_refused_before_it_is_stored",
+      "tests/test_uploads.py::test_a_file_name_keeps_only_its_last_part_and_fits_the_database_s_limit",
+      "tests/test_uploads.py::test_uploads_count_against_the_visit_s_cap_like_re_reads",
+      "tests/test_uploads.py::test_upload_needs_sign_in_and_the_form_token",
+      "tests/test_uploads.py::test_a_finished_upload_s_records_carry_the_fixed_line_and_the_examples_do_not",
+      "tests/test_uploads.py::test_an_upload_s_csv_is_built_from_its_own_reading",
+      "tests/test_uploads.py::test_signed_out_an_upload_is_closed_and_never_listed",
+      "tests/test_uploads.py::test_deleting_an_upload_asks_once_then_leaves_a_stub_and_keeps_the_spending",
+      "tests/test_uploads.py::test_deleting_keeps_the_upload_s_model_calls",
+      "tests/test_uploads.py::test_an_upload_being_read_is_not_deleted",
+      "tests/test_uploads.py::test_the_papers_screen_says_how_much_disk_uploads_use",
+      "tests/test_reading_unreadable_pdf.py::test_an_unreadable_pdf_fails_before_any_request_and_says_why_in_plain_words",
+      "tests/test_reading_unreadable_pdf.py::test_the_frozen_reader_is_unchanged"
+    ]
+  },
+  {
+    "key": "reading_call_rule",
+    "name": "A live reading's model call is made only while its job is running and no stop was asked",
+    "state": "in_force",
+    "statement": "Each model request of a live reading is one model_call row, written before the request with the role reader or figure_reader and its reading job, and no run or agent invocation. The database refuses the row unless the job is running and no stop has been asked, so after 'Stop this reading' no new request can be recorded, and so none can be sent. A reader role without a reading job, or a reading job's call with another role, is refused.",
+    "value": {
+      "text": "only while running, no stop asked",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "When a live reading can spend; the Stop button's effect.",
+    "reason": "Owner, 2026-11-30: merge 2 plan, section 5.2 (the spending path) and appendix A.",
+    "evidence": [
+      "docs/sprint2/stage_b_merge2_plan.md (section 5.2, appendix A)",
+      "hypocurate/db/migrations/versions/0012_live_readings.py"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-30"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.db.models:READER_ROLES",
+          "equals": [
+            "reader",
+            "figure_reader"
+          ]
+        },
+        {
+          "ref": "sql:ck_model_call_reader_roles"
+        },
+        {
+          "ref": "sql:MODEL_CALL_INSERT_0012"
+        }
+      ],
+      "note": "The database's rule (migration 0012) and the site's recorded client (step 6), which records each request before sending it and stops at a stop request."
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_migrations_step0012.py::test_a_reading_s_call_needs_a_running_job_and_a_reader_role",
+      "tests/test_migrations_step0012.py::test_no_call_while_the_job_is_queued_after_a_stop_is_asked_or_after_it_ended",
+      "tests/test_migrations_step0012.py::test_a_reader_role_without_a_reading_job_is_refused",
+      "tests/test_migrations_step0012.py::test_a_reading_s_call_belongs_to_no_run_or_invocation",
+      "tests/test_reading_spending.py::test_a_request_is_recorded_before_it_is_sent_and_finished_once_with_its_cost",
+      "tests/test_reading_spending.py::test_a_stop_asked_before_the_reservation_sends_nothing"
+    ]
+  },
+  {
+    "key": "call_error_detail",
+    "name": "A failed provider call keeps its HTTP status, error type and at most 200 characters of its message",
+    "state": "in_force",
+    "statement": "When a provider request fails, its model_call row may carry exactly three things: the HTTP status, the provider's error type, and at most 200 characters of the provider's message, as text. Nothing else is stored there, and only on a failed call. The message is kept because it says why a request failed (owner, 2026-12-01, round 2): at most 200 characters, with quoted text removed. An unquoted echo of request content could remain in it; a planted string inside quotes never appears (tested), and one without quotes is kept within the limit (tested). The error type is kept as the provider gave it, at most 80 characters. It is filled only for a refusal: the SDK's own HTTP status error with a status of 400 or above. The database also requires the status to be a number and the error type text. A reading that ends on a provider's failure stores, as the job's error, only these three fields as kept (or the kind of failure); never the SDK's own text. A finish may not move a call to another reading job.",
+    "value": {
+      "text": "200",
+      "unit": "characters"
+    },
+    "category": "operational",
+    "affects": "What a failed reading shows as its reason.",
+    "reason": "Owner, 2026-10-23 (Stage B list item 4, approved as a safeguard change), carried in merge 2 (owner, 2026-11-30). Round 2 of the second model's review (owner, 2026-12-01): keep the provider's message as stored and remove the promise that no request content is stored.",
+    "evidence": [
+      "docs/sprint2/post_pilot_list.md (item 4)",
+      "docs/sprint2/stage_b_merge2_plan.md (section 8)"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-12-01"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.db.models:ERROR_DETAIL_MAX",
+          "equals": 200
+        },
+        {
+          "ref": "sql:ck_model_call_error_detail"
+        },
+        {
+          "ref": "python:hypocurate.reading.client:ERROR_MESSAGE_MAX",
+          "equals": 200
+        }
+      ],
+      "note": "The column and its check (migration 0012) and the recorded client (step 6), which fills it for a refusal (client.provider_refused), with quoted text removed from the message."
+    },
+    "history": [
+      {
+        "value": "When a provider request fails, its model_call row may carry exactly three things: the HTTP status, the provider's error type, and at most 200 characters of the provider's message, as text. Nothing else is stored there, and only on a failed call. A planted prompt string must never appear in it (tested when the site's client fills it). The message is kept with any quoted text removed, so nothing the request carried is stored.",
+        "from": "2026-11-30",
+        "to": "2026-12-01",
+        "note": "Before the second model's review of safeguard 1, round 1."
+      },
+      {
+        "value": "When a provider request fails, its model_call row may carry exactly three things: the HTTP status, the provider's error type, and at most 200 characters of the provider's message, as text. Nothing else is stored there, and only on a failed call. A planted prompt string must never appear in it (tested when the site's client fills it). The message is kept with any quoted text removed, so nothing the request carried is stored. The database also requires the status to be a number and the error type text. A reading that ends on a provider's failure stores, as the job's error, only these three scrubbed fields (or the kind of failure); never the SDK's own text. A finish may not move a call to another reading job.",
+        "from": "2026-12-01",
+        "to": "2026-12-01",
+        "note": "Before round 2 of the second model's review: it promised that nothing the request carried is stored."
+      }
+    ],
+    "notes": [],
+    "tests": [
+      "tests/test_migrations_step0012.py::test_a_failed_call_may_carry_its_status_type_and_message",
+      "tests/test_migrations_step0012.py::test_an_error_detail_is_three_keys_on_a_failed_call_only",
+      "tests/test_reading_spending.py::test_an_error_status_keeps_its_status_type_and_message_with_quoted_text_removed",
+      "tests/test_reading_spending.py::test_a_message_is_kept_to_200_characters",
+      "tests/test_reading_spending.py::test_a_quoted_marker_in_a_provider_s_message_reaches_no_stored_text_nor_any_event_through_do_job",
+      "tests/test_reading_spending.py::test_an_sdk_error_without_a_status_keeps_only_its_kind",
+      "tests/test_migrations_step0012.py::test_an_error_detail_s_status_is_a_number_and_its_type_is_text",
+      "tests/test_migrations_step0012.py::test_a_finish_never_moves_a_call_to_another_reading_job",
+      "tests/test_reading_spending.py::test_an_unquoted_echo_in_the_provider_s_message_is_kept_within_the_limit_in_the_three_fields_only"
+    ]
+  },
+  {
+    "key": "site_reading_runner",
+    "name": "The site reads with reader version 2 as frozen, in the outside runner's order",
+    "state": "in_force",
+    "statement": "A live reading calls reader version 2's frozen functions in the order of the outside runner that produced the stored readings (~/hc-work/spall/scripts/v2_round.py, SHA-256 1ba6260c…): two text readings combined (profile spall_strength_v2_1), Stage A's formula pass (profile v1, as frozen), the figures, assembly at no cost. It refuses to start unless version 2's fingerprint, computed from the deployed files, is the frozen d0bbac37…. A fresh reading locates the figures with Stage A's frozen locator and reads every trace again, where the stored rounds reused saved locations and trace readings. The figures are read one at a time. When neither text reading is usable, the reading ends after stage 2 with no records and sends no figure request (the outside runner read the figures and discarded them). On the 14 development and diagnosed papers, with one deterministic stand-in for the model, the site's runner and the outside runner send the same requests in the same order and save the same files.",
+    "value": {
+      "text": "version 2 as frozen (d0bbac37…)",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "Every live re-read and upload: what is read, in what order, and with which reader.",
+    "reason": "Owner, 2026-11-30: decision B (no reader changes in merge 2) and the merge 2 plan, section 0, finding 1.",
+    "evidence": [
+      "docs/sprint2/stage_b_merge2_plan.md (sections 0 and 4)",
+      "docs/reviews/stage_b_merge2_step2_replay.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-11-30"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reading.freeze:V2_FROZEN",
+          "equals": "d0bbac372ec54ca8130d88636c4b5cdb561fbd3c7d4147b22bcb40cd669274e1"
+        },
+        {
+          "ref": "python:hypocurate.reading.freeze:PROFILE",
+          "equals": "spall_strength_v2_1"
+        },
+        {
+          "ref": "python:hypocurate.reading.freeze:FORMULA_PROFILE",
+          "equals": "spall_strength"
+        },
+        {
+          "ref": "python:hypocurate.reading.runner:read_paper"
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_reading_runner.py::test_the_site_pin_equals_the_freeze_test_s_pin",
+      "tests/test_reading_runner.py::test_the_deployed_reader_is_version_2_as_frozen",
+      "tests/test_reading_runner.py::test_a_changed_reader_is_refused_before_any_request",
+      "tests/test_reading_runner.py::test_the_five_stages_run_in_the_frozen_order_and_the_figures_one_at_a_time",
+      "tests/test_reading_runner.py::test_a_paper_with_no_usable_text_reading_ends_after_stage_2_with_no_figure_request"
+    ]
+  },
+  {
+    "key": "reading_jobs",
+    "name": "Readings share the worker, run in a process of their own outside the file guard, and are never resumed",
+    "state": "in_force",
+    "statement": "A live reading is a reading job claimed by the worker. A run being taken up again, or a confirmed waiting run, comes first; otherwise the worker takes whichever was queued first, a run or a reading, one at a time. Each reading runs in a process of its own that takes only the job's id and can run nothing else; it dies with the worker. It runs outside the file guard, because the frozen reader reads the paper's PDF, writes figure crops and starts the helper Python, all of which the guard refuses; analysis runs are still started under the guard exactly as before. The job's heartbeat is written every 15 seconds; a running job whose heartbeat is older than 120 seconds ends failed (the worker restarted), and its open model calls become interrupted, counted at their largest possible cost. A reading is never resumed. A reading longer than 45 minutes is stopped and fails. A stop asked by a visitor is checked before each request. A practice client (fixed answers, no model) exists for previews and is never allowed in production. A stale job's heartbeat is checked again under its row lock before its calls are interrupted and it is ended, so a heartbeat written meanwhile keeps it running.",
+    "value": {
+      "text": "heartbeat 15 s; stale after 120 s; 45-minute limit; never resumed",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "When a reading runs, how it ends, and what a restart does to it.",
+    "reason": "Owner, 2026-11-30 (merge 2 plan, section 6: no resume, the restart rule, 45 minutes) and 2026-12-01 (readings in their own process outside the file guard, with the condition that analysis runs keep the guard and the reading process runs only the reading job).",
+    "evidence": [
+      "docs/sprint2/stage_b_merge2_plan.md (section 6)"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-12-01"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reading.jobs:HEARTBEAT_SECONDS",
+          "equals": 15
+        },
+        {
+          "ref": "python:hypocurate.reading.jobs:STALE_SECONDS",
+          "equals": 120
+        },
+        {
+          "ref": "python:hypocurate.reading.jobs:READING_TIMEOUT_SECONDS",
+          "equals": 2700
+        },
+        {
+          "ref": "python:hypocurate.reading.jobs:CHILD_MODULE",
+          "equals": "hypocurate.reading.child"
+        },
+        {
+          "ref": "python:hypocurate.reading.practice:allowed"
+        }
+      ],
+      "note": null
+    },
+    "history": [
+      {
+        "value": "A live reading is a reading job claimed by the worker. A run being taken up again, or a confirmed waiting run, comes first; otherwise the worker takes whichever was queued first, a run or a reading, one at a time. Each reading runs in a process of its own that takes only the job's id and can run nothing else; it dies with the worker. It runs outside the file guard, because the frozen reader reads the paper's PDF, writes figure crops and starts the helper Python, all of which the guard refuses; analysis runs are still started under the guard exactly as before. The job's heartbeat is written every 15 seconds; a running job whose heartbeat is older than 120 seconds ends failed (the worker restarted), and its open model calls become interrupted, counted at their largest possible cost. A reading is never resumed. A reading longer than 45 minutes is stopped and fails. A stop asked by a visitor is checked before each request. A practice client (fixed answers, no model) exists for previews and is never allowed in production.",
+        "from": "2026-12-01",
+        "to": "2026-12-01",
+        "note": "Before the second model's review of safeguard 1, round 1."
+      }
+    ],
+    "notes": [],
+    "tests": [
+      "tests/test_reading_jobs.py::test_a_reading_goes_first_only_when_it_was_queued_before_the_oldest_queued_run",
+      "tests/test_reading_jobs.py::test_a_run_being_taken_up_again_goes_before_any_reading",
+      "tests/test_reading_jobs.py::test_a_stale_job_fails_as_the_worker_restarted_and_its_open_call_is_interrupted",
+      "tests/test_reading_jobs.py::test_a_job_that_takes_too_long_is_stopped_and_fails",
+      "tests/test_reading_jobs.py::test_the_reading_process_takes_only_a_job_id",
+      "tests/test_reading_jobs.py::test_analysis_runs_are_still_started_under_the_file_guard_exactly_as_before",
+      "tests/test_reading_jobs.py::test_a_stop_asked_during_the_reading_sends_no_further_request",
+      "tests/test_reading_jobs.py::test_the_practice_client_is_never_allowed_in_production",
+      "tests/test_reading_spending.py::test_a_stale_job_whose_heartbeat_is_refreshed_before_it_is_ended_keeps_running"
+    ]
+  },
+  {
+    "key": "reread_comparison",
+    "name": "A re-read is compared with the stored reading record by record, then value by value within 2%",
+    "state": "in_force",
+    "statement": "When a re-read finishes, code pairs its records with the stored reading's, one to one and never two to one: first by label with case and spacing set aside, where that label is on exactly one record on each side; then, among the records left, by label with one or more leading words from a fixed list (Experiment, Expt., Exp., Shot, Test, Run, Sample, Specimen, Serial number, Number, No., #) and every character that is not a letter or a digit set aside, where the result is not empty and is on exactly one record on each side. Records that cannot be paired this way are listed by name, never guessed. Possible duplicates are left out, as on the Records screen. For every pair and every field both records have, the values each reading uses are compared: two numbers agree when they differ by at most 2% of the larger; two texts agree when they are the same once case and spacing are set aside. The screen says first how many stored records were matched and how many could not be, and only then, when there are values to compare, how many agree; when no record could be matched, or the matched records have no field in common, it says so and gives no count of agreement. It also shows the values that differ, side by side, and how many only one reading has. The comparison never changes either reading.",
+    "value": {
+      "text": "2%",
+      "unit": "of the larger value"
+    },
+    "category": "operational",
+    "affects": "What a re-read's Reading screen says about agreement with the stored reading.",
+    "reason": "Owner, 2026-11-29 (the estimate: 'how many values agree within 2%') and Stage A's A11 tolerance; merge 2 plan, step 5. Step 10a (owner, 2026-12-02, option A): the reader names the same shot differently between readings ('1' and 'Expt. 1' on Paper 13, whose re-read showed '0 of 0 agree' when 404 of 471 values agree), so records are also paired without a leading word and punctuation, one to one; the screen never reads '0 agree' when it means 'could not be matched'.",
+    "evidence": [
+      "docs/sprint2/stage_b_estimate.md (item h)",
+      "docs/sprint2/stage_b_merge2_plan.md (section 1, step 5)",
+      "docs/reviews/stage_b_merge2_step10a_pairing.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-12-02"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.projects.compare:COMPARE_TOLERANCE",
+          "equals": 0.02
+        },
+        {
+          "ref": "python:hypocurate.projects.compare:COMPARE_LABEL_PREFIXES",
+          "equals": [
+            "experiment",
+            "expt",
+            "exp",
+            "shot",
+            "test",
+            "run",
+            "sample",
+            "specimen",
+            "serial number",
+            "number",
+            "no",
+            "#"
+          ]
+        }
+      ],
+      "note": null
+    },
+    "history": [
+      {
+        "value": "When a re-read finishes, code compares, for every record (matched by its label, ignoring case and spacing) and every field, the value each reading uses; possible duplicates are left out, as on the Records screen. Two numbers agree when they differ by at most 2% of the larger; two texts agree when they are the same once case and spacing are set aside. The screen shows how many values each reading has, how many both have, how many agree, how many differ (side by side) and how many only one reading has. The comparison never changes either reading.",
+        "from": "2026-12-01",
+        "to": "2026-12-02",
+        "note": "Before step 10a: records matched only by their label with case and spacing set aside; the screen led with the count of values that agree."
+      }
+    ],
+    "notes": [],
+    "tests": [
+      "tests/test_reading_screens.py::test_the_comparison_counts_agreement_within_2_percent_record_by_record",
+      "tests/test_reading_screens.py::test_a_finished_re_read_says_what_it_produced_and_shows_the_comparison",
+      "tests/test_reading_screens.py::test_records_pair_exactly_first_then_without_a_leading_word_and_punctuation_and_never_two_to_one",
+      "tests/test_reading_screens.py::test_paper_13_s_stored_reading_and_its_re_read_pair_all_29_records",
+      "tests/test_reading_screens.py::test_a_re_read_whose_records_cannot_be_matched_never_says_0_of_0_agree",
+      "tests/test_reading_screens.py::test_a_record_named_with_a_leading_word_is_matched_and_its_values_compared",
+      "tests/test_reading_screens.py::test_matched_records_with_no_field_in_common_say_so_rather_than_0_of_0"
+    ]
+  },
+  {
+    "key": "figure_crops",
+    "name": "Figure crops in the Records side panel, for signed-in visitors only",
+    "state": "in_force",
+    "statement": "A value read from a figure shows the figure in the Records side panel, cut on request from the paper's PDF at 150 dpi (at most 4 million pixels), for signed-in visitors only; without signing in the panel says to sign in. Where the figure sits on its page comes from the live reading's own locator, stored with the reading, or, for the 30 stored readings, from data/papers/spall/figure_boxes.json: the frozen locator's positions from the stored rounds, copied unchanged, whose SHA-256 is pinned in code and checked before use. A figure the reader named only in the text has no crop, and the panel says so. A crop is an image for the visitor; it is never sent to a model. Showing crops to signed-out visitors is deferred (it needs a size limit and a cache).",
+    "value": {
+      "text": "150 dpi; signed in only",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "What the Records side panel shows for a figure value.",
+    "reason": "Owner, 2026-12-01: add the saved boxes (option A) and show crops to signed-in visitors only; showing them without signing in is on the deferred list beside caching of open pages and the grain-size workbook.",
+    "evidence": [
+      "docs/sprint2/stage_b_merge2_plan.md (section 11)"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-12-01"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.projects.crops:FIGURE_BOXES_SHA256",
+          "equals": "37e40360dffef18261a35f08285eb747956d4d7abe1f74c4b89c07bc03388b02"
+        },
+        {
+          "ref": "python:hypocurate.projects.crops:CROP_DPI",
+          "equals": 150
+        },
+        {
+          "ref": "python:hypocurate.projects.crops:CROP_MAX_PIXELS",
+          "equals": 4000000
+        }
+      ],
+      "note": null
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_reading_screens.py::test_a_figure_value_s_crop_is_cut_from_the_paper_for_signed_in_visitors_only",
+      "tests/test_reading_screens.py::test_a_figure_named_only_in_the_text_has_no_crop",
+      "tests/test_reading_screens.py::test_the_figure_positions_file_is_the_pinned_one"
+    ]
+  },
+  {
+    "key": "reading_caps",
+    "name": "Live readings: $3 per paper, 3 per visit, $15 in total, set in Render",
+    "state": "in_force",
+    "statement": "Three caps bound live readings (re-reads and uploads). Per paper: a reading's requests together may not pass the limit stored on its job when it was queued. Per visit: a visit (one sign-in) may queue at most this many readings; a reading lost to a worker restart does not count. In total: every live reading's model calls, ever, counted at cost (or at their reserved amount while unfinished), may not pass the total; raising the setting makes more available, and nothing resets it. The site's $50 monthly cap also counts readings. The values are Render settings (HYPOCURATE_CAP_PER_PAPER_USD, HYPOCURATE_CAP_PER_VISIT, HYPOCURATE_CAP_TOTAL_USD), not in render.yaml; these are the defaults until they are set. Each service records a value when it first sees it changed (table cap_value_seen); the history is shown on the Papers screen. A setting that is not a number above zero (a whole number per visit) stops the service starting, rather than running uncapped. Step 11: signed in, the spall example's Papers screen carries a card with the web service's three values, what finished readings here cost, the readings left on this visit (re-reads and uploads together), the total left, the month's cap left, and the services' recorded history (the latest 30 values); when a cap is reached, every Re-read button and the upload button are turned off and say why, in check_caps' order. These are the code's defaults, used only where a setting is missing. The live values are set in Render and shown on the caps card with their history; at the launch of live readings they are $5 per paper, 3 per visit and $30 in total (owner, 2026-12-03). On the live site they are set as variables directly on each of the two services, the web service and the worker, not in an environment group (owner, 2026-12-03): Render's documentation says a Blueprint sync keeps variables set on a service, and does not say whether it keeps a group linked.",
+    "value": {
+      "text": "$3 per paper; 3 per visit; $15 total",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "How much live readings may spend, per reading, per visit and in all.",
+    "reason": "Owner, 2026-11-29 (decisions 4 and 5: the caps as Render settings, the register holding the starting values, the site recording changes) and 2026-11-30 (merge 2 plan: the total counts every live reading ever; the history on the Papers screen, not /assumptions, which is built from the register only). Round 3 of the second model's review of safeguard 1 (owner, 2026-12-01): an unfinished call is said to count at its reserved amount (wording only). Step 11 (owner, 2026-12-02: go): the caps on screen. Owner, 2026-12-03: the live values at the launch of live readings ($5 per paper, 3 per visit, $30 in total) are set in Render and shown on the caps card; this entry's values stay the code's defaults, so it does not go stale when a setting changes.",
+    "evidence": [
+      "docs/sprint2/stage_b_estimate.md (section 4, decisions 4 and 5)",
+      "docs/sprint2/stage_b_merge2_plan.md (sections 2 and 5.2)"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-12-03"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reading.caps:PER_PAPER_USD",
+          "equals": 3
+        },
+        {
+          "ref": "python:hypocurate.reading.caps:PER_VISIT",
+          "equals": 3
+        },
+        {
+          "ref": "python:hypocurate.reading.caps:TOTAL_USD",
+          "equals": 15
+        },
+        {
+          "ref": "python:hypocurate.reading.caps:record_seen"
+        },
+        {
+          "ref": "python:hypocurate.projects.live:cap_state"
+        },
+        {
+          "ref": "python:hypocurate.projects.live:CAP_HISTORY_SHOWN",
+          "equals": 30
+        }
+      ],
+      "note": null
+    },
+    "history": [
+      {
+        "value": "Three caps bound live readings (re-reads and uploads). Per paper: a reading's requests together may not pass the limit stored on its job when it was queued. Per visit: a visit (one sign-in) may queue at most this many readings; a reading lost to a worker restart does not count. In total: every live reading's model calls, ever, counted at cost (or at their largest possible cost while unfinished), may not pass the total; raising the setting makes more available, and nothing resets it. The site's $50 monthly cap also counts readings. The values are Render settings (HYPOCURATE_CAP_PER_PAPER_USD, HYPOCURATE_CAP_PER_VISIT, HYPOCURATE_CAP_TOTAL_USD), not in render.yaml; these are the defaults until they are set. Each service records a value when it first sees it changed (table cap_value_seen); the history is shown on the Papers screen. A setting that is not a number above zero (a whole number per visit) stops the service starting, rather than running uncapped.",
+        "from": "2026-11-30",
+        "to": "2026-12-01",
+        "note": "Before the round-3 wording of safeguard 1 (reserved amount); the values are unchanged."
+      },
+      {
+        "value": "Three caps bound live readings (re-reads and uploads). Per paper: a reading's requests together may not pass the limit stored on its job when it was queued. Per visit: a visit (one sign-in) may queue at most this many readings; a reading lost to a worker restart does not count. In total: every live reading's model calls, ever, counted at cost (or at their reserved amount while unfinished), may not pass the total; raising the setting makes more available, and nothing resets it. The site's $50 monthly cap also counts readings. The values are Render settings (HYPOCURATE_CAP_PER_PAPER_USD, HYPOCURATE_CAP_PER_VISIT, HYPOCURATE_CAP_TOTAL_USD), not in render.yaml; these are the defaults until they are set. Each service records a value when it first sees it changed (table cap_value_seen); the history is shown on the Papers screen. A setting that is not a number above zero (a whole number per visit) stops the service starting, rather than running uncapped.",
+        "from": "2026-12-01",
+        "to": "2026-12-02",
+        "note": "Before step 11: the caps enforced and recorded; nothing on screen yet."
+      },
+      {
+        "value": "Three caps bound live readings (re-reads and uploads). Per paper: a reading's requests together may not pass the limit stored on its job when it was queued. Per visit: a visit (one sign-in) may queue at most this many readings; a reading lost to a worker restart does not count. In total: every live reading's model calls, ever, counted at cost (or at their reserved amount while unfinished), may not pass the total; raising the setting makes more available, and nothing resets it. The site's $50 monthly cap also counts readings. The values are Render settings (HYPOCURATE_CAP_PER_PAPER_USD, HYPOCURATE_CAP_PER_VISIT, HYPOCURATE_CAP_TOTAL_USD), not in render.yaml; these are the defaults until they are set. Each service records a value when it first sees it changed (table cap_value_seen); the history is shown on the Papers screen. A setting that is not a number above zero (a whole number per visit) stops the service starting, rather than running uncapped. Step 11: signed in, the spall example's Papers screen carries a card with the web service's three values, what finished readings here cost, the readings left on this visit (re-reads and uploads together), the total left, the month's cap left, and the services' recorded history (the latest 30 values); when a cap is reached, every Re-read button and the upload button are turned off and say why, in check_caps' order.",
+        "from": "2026-12-02",
+        "to": "2026-12-03",
+        "note": "Before the owner's sentence on the live values (2026-12-03); the defaults and their settings check are unchanged."
+      }
+    ],
+    "notes": [],
+    "tests": [
+      "tests/test_reading_spending.py::test_the_caps_default_and_an_unusable_setting_is_refused",
+      "tests/test_reading_spending.py::test_each_service_records_a_cap_value_once_and_again_when_it_changes",
+      "tests/test_reading_spending.py::test_an_unusable_cap_setting_stops_the_web_service_starting",
+      "tests/test_reading_spending.py::test_a_visit_s_re_reads_are_capped_when_they_are_queued_and_a_restart_does_not_count",
+      "tests/test_reading_spending.py::test_no_reading_is_queued_once_the_total_is_reached",
+      "tests/test_reading_spending.py::test_the_real_web_entry_point_refuses_to_start_on_a_bad_cap_setting",
+      "tests/test_reading_spending.py::test_the_web_record_of_cap_values_does_not_swallow_a_bad_setting",
+      "tests/test_caps_card.py::test_the_caps_card_shows_the_limits_and_what_is_left_signed_in_only",
+      "tests/test_caps_card.py::test_what_is_left_counts_this_visit_s_readings_and_every_reading_s_calls",
+      "tests/test_caps_card.py::test_the_cost_line_comes_from_finished_readings",
+      "tests/test_caps_card.py::test_when_a_cap_is_reached_every_button_is_off_and_says_why",
+      "tests/test_caps_card.py::test_with_no_cap_reached_the_buttons_are_on",
+      "tests/test_caps_card.py::test_the_card_shows_the_caps_history_from_both_services",
+      "tests/test_caps_card.py::test_the_card_uses_the_set_values"
+    ]
+  },
+  {
+    "key": "readings_paused",
+    "name": "Live readings can be paused by the site's owner: HYPOCURATE_READINGS_PAUSED on the web service",
+    "state": "in_force",
+    "statement": "One setting on the web service, HYPOCURATE_READINGS_PAUSED. When it is \"1\", no reading can be queued, re-read or upload: the refusal is made where the caps are checked (before any cap), with an audit row (stage 'reading', function 'queue', code readings_paused), and nothing is queued or stored. Every Re-read button and the upload button are off and say \"Readings are paused by the site's owner\"; the caps card says so at its top. Stop still works, and readings already queued or running are still listed on the caps card. Unset, empty or \"0\" is not paused. Anything else stops the web service starting, as an unusable cap does. The web service records the value in the audit log (stage 'settings', function 'readings_paused') when it starts and the value differs from the last one recorded; never when a page is built or read. Two instances starting at once could record the same change twice; that affects the audit history only, not admission. The worker does not read it. Used by the owner's reading check: pause first, then stop every reading listed, make the change, run its checks, unpause.",
+    "value": {
+      "text": "not paused unless set to 1 on the web service",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "Whether a new live reading can be queued; the owner's steps before a deploy, a change of settings or a rollback.",
+    "reason": "Owner, 2026-12-03, after the second model's review of the merge 2 packet (paste 1, points 3c and 4): the reading check before a deploy was a snapshot; a reading could be queued after it. Pausing first closes that window, and lets the owner stay signed in during an emergency. The record goes in the audit log (owner's choice): the caps' table, cap_value_seen, holds only the three caps.",
+    "evidence": [
+      "the merge 2 packet, sections 6 and 7.3a",
+      "the second model's reply on paste 1 of the merge 2 packet"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-12-03"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reading.caps:PAUSED_SETTING",
+          "equals": "HYPOCURATE_READINGS_PAUSED"
+        },
+        {
+          "ref": "python:hypocurate.reading.caps:paused"
+        },
+        {
+          "ref": "python:hypocurate.reading.caps:record_paused"
+        },
+        {
+          "ref": "python:hypocurate.projects.live:check_caps"
+        },
+        {
+          "ref": "python:hypocurate.projects.live:audit_paused"
+        }
+      ],
+      "note": null
+    },
+    "history": [
+      {
+        "value": "One setting on the web service, HYPOCURATE_READINGS_PAUSED. When it is \"1\", no reading can be queued, re-read or upload: the refusal is made where the caps are checked (before any cap), with an audit row (stage 'reading', function 'queue', code readings_paused), and nothing is queued or stored. Every Re-read button and the upload button are off and say \"Readings are paused by the site's owner\"; the caps card says so at its top. Stop still works, and readings already queued or running are still listed on the caps card. Unset, empty or \"0\" is not paused. Anything else stops the web service starting, as an unusable cap does. The web service records the value in the audit log (stage 'settings', function 'readings_paused') when it starts and the value differs from the last one recorded; never when a page is built or read. The worker does not read it. Used by the owner's reading check: pause first, then stop every reading listed, make the change, run its checks, unpause.",
+        "from": "2026-12-03",
+        "to": "2026-12-03",
+        "note": "Before the second model's review of the answer paste (2026-12-03): the audit record's description did not say that two instances starting at once could record the same change twice."
+      }
+    ],
+    "notes": [],
+    "tests": [
+      "tests/test_readings_paused.py::test_the_setting_reads_unset_0_or_1",
+      "tests/test_readings_paused.py::test_any_other_value_stops_the_web_service_starting",
+      "tests/test_readings_paused.py::test_paused_every_button_is_off_and_the_card_says_so",
+      "tests/test_readings_paused.py::test_paused_a_re_read_and_an_upload_are_refused_with_an_audit_row_and_nothing_is_queued",
+      "tests/test_readings_paused.py::test_paused_a_reading_already_running_or_queued_is_listed_and_stop_still_works",
+      "tests/test_readings_paused.py::test_unpaused_the_buttons_are_on_again_and_a_reading_is_queued",
+      "tests/test_readings_paused.py::test_the_web_service_records_the_value_at_start_when_it_changes_and_a_page_writes_nothing"
+    ]
+  },
+  {
+    "key": "reading_spending_path",
+    "name": "Each request of a live reading is reserved against the caps before it is sent",
+    "state": "in_force",
+    "statement": "Before each request of a live reading, in one transaction (the job's row lock, then the site's month lock, then the totals), code reserves the request's largest possible cost (its counted input tokens and its output limit, priced as Stage A reserved them) and refuses it if it would pass the job's per-paper limit, the total for all live readings, or the site's monthly cap; a refusal reserves and streams nothing; the authorized token-count request may already have reached the provider (the token count is not billed). A refusal is written to the audit log in the same transaction, and ends the reading stopped, keeping the finished stages and the calls already made. Otherwise the call is recorded in model_call as started, with its role (reader or figure_reader) and its job, then sent outside any transaction, then finished once: with its usage and cost (priced as Stage A priced it); refused by the provider before any of the answer arrived, which means only the SDK's own HTTP status error with a status of 400 or above, raised before the stream opened, counted at zero (the provider did not bill it; zero tokens and cost, the code refused_not_billed, as Stage A's ledger settled such a request); or anything else (after the answer began, an unknown outcome, or any other exception, whatever status it carries), counted at its reserved amount (a worker restart leaves it interrupted, counted the same way). Two refusals in a row end the reading failed, with the provider's status and error type as the reason. The analysis runs still count every failed call at its largest possible cost (register request_failure_policy); the month therefore counts a refused request of a run at its largest cost and one of a reading at zero, which only overstates the month. Aligning the runs is Stage B list item 30. The site's client sends exactly the request the frozen client would. A refusal inside the frozen figure pass, which swallows errors inside a figure, is raised again by the site's runner after the figure. A reading's cost is summed from its model_call rows each time it is shown; it is never stored a second time. Round 1 of the second model's review (owner, 2026-12-01): the reservation prices a request that asks for caching at the cache-write rate (1.25 times the base input rate for the 5-minute cache the frozen formula pass asks for). Round 2: no request exceeded its reservation in the 2,407-request Stage A ledger; live reservations include a 1,000-token allowance and the applicable cache-write premium. The input count is the provider's estimate, so this is an observation, not a guarantee: if a request costs more than its reservation, when final usage is available the site records actual cost and subsequent reservations include it; when usage is unavailable, the site continues to count the reservation, and any actual charge above that amount remains unobserved. The overshoot is only the input billed beyond the count plus 1,000 tokens, at the input rate (at most $0.005 per 1,000 such tokens at today's prices for the reader's models); output cannot overshoot, because the reservation holds the whole output limit. A reading sends one request at a time, so for overruns that settle with usage a cap can be passed by at most one such overshoot per running reading. Settlement prices every cache write at the 5-minute rate, so only 5-minute cache marks are supported; the frozen reader uses only those (tested on a real reading's requests). A 1-hour mark would be reserved at 2 times the base rate but settled at the 5-minute rate; 1-hour settlement is not built. A refusal from the token count (the same test) counts toward the two-in-a-row rule, with no call row and nothing counted as spent; any other failure neither adds to nor resets that count. A provider's failure reaches the reading as the site's own error, whose words come only from the call's status, error type and message as kept (register call_error_detail: an unquoted echo of request content could remain in the message), or the kind of failure, never the SDK's text; any other error is stored with quoted text and numbers replaced. A refusal frozen code swallows anywhere in the reading is raised again before anything is stored.",
+    "value": {
+      "text": "reserved before each request",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "Every model request of a live reading, and when a reading stops by itself.",
+    "reason": "Owner, 2026-11-30: merge 2 plan, section 5.2 (safeguard 1); Stage B item 15 (a hard stop at the approved amount). 2026-12-01 (owner, stop 3): a request the provider refused was not billed, and the readings' total never resets; Stage A's ledger already counted such a request at zero. Round 2 of the second model's review (owner, 2026-12-01): zero only for the SDK's own HTTP status error of 400 or above before the stream opened; the reservation's record stated as an observation; only 5-minute cache marks supported. Round 3 (approved on commit 2deb9f1, owner, 2026-12-01): an overrun's record restated for when usage is unavailable; a call whose outcome is unknown counts at its reserved amount (wording only). Owner, 2026-12-02 (option A): a refusal is said to reserve and stream nothing, the token-count request for it having possibly reached the provider, unbilled (wording only).",
+    "evidence": [
+      "docs/sprint2/stage_b_merge2_plan.md (section 5.2)",
+      "docs/reviews/stage_b_merge2_safeguard1_spending.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-12-02"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reading.client:RecordedClient"
+        },
+        {
+          "ref": "python:hypocurate.pipeline.agents.spend:MONTH_LOCK_KEY"
+        },
+        {
+          "ref": "python:hypocurate.reading.client:ROLE_OF",
+          "equals": {
+            "read_paper": "reader",
+            "tool_turn": "reader",
+            "figure_reader": "figure_reader"
+          }
+        },
+        {
+          "ref": "python:hypocurate.reading.client:PROVIDER_ERRORS_TO_END",
+          "equals": 2
+        },
+        {
+          "ref": "python:hypocurate.reading.client:NOT_BILLED",
+          "equals": "refused_not_billed"
+        },
+        {
+          "ref": "python:hypocurate.reading.client:cache_write_factor"
+        },
+        {
+          "ref": "python:hypocurate.reading.client:ProviderError"
+        },
+        {
+          "ref": "python:hypocurate.reading.client:provider_refused"
+        }
+      ],
+      "note": null
+    },
+    "history": [
+      {
+        "value": "Before each request of a live reading, in one transaction (the job's row lock, then the site's month lock, then the totals), code reserves the request's largest possible cost (its counted input tokens and its output limit, priced as Stage A reserved them) and refuses it if it would pass the job's per-paper limit, the total for all live readings, or the site's monthly cap; a refusal sends nothing, is written to the audit log in the same transaction, and ends the reading stopped, keeping the finished stages and the calls already made. Otherwise the call is recorded in model_call as started, with its role (reader or figure_reader) and its job, then sent outside any transaction, then finished once: with its usage and cost (priced as Stage A priced it), or failed and counted at its largest possible cost. The site's client sends exactly the request the frozen client would. A refusal inside the frozen figure pass, which swallows errors inside a figure, is raised again by the site's runner after the figure. A reading's cost is summed from its model_call rows each time it is shown; it is never stored a second time.",
+        "from": "2026-11-30",
+        "to": "2026-12-01",
+        "note": "Before the owner's failed-request rule: every failed call counted at its largest possible cost."
+      },
+      {
+        "value": "Before each request of a live reading, in one transaction (the job's row lock, then the site's month lock, then the totals), code reserves the request's largest possible cost (its counted input tokens and its output limit, priced as Stage A reserved them) and refuses it if it would pass the job's per-paper limit, the total for all live readings, or the site's monthly cap; a refusal sends nothing, is written to the audit log in the same transaction, and ends the reading stopped, keeping the finished stages and the calls already made. Otherwise the call is recorded in model_call as started, with its role (reader or figure_reader) and its job, then sent outside any transaction, then finished once: with its usage and cost (priced as Stage A priced it); failed with an error status before any of the answer arrived, counted at zero (the provider did not bill it; zero tokens and cost, the code refused_not_billed, as Stage A's ledger settled such a request); or failed after the answer began or with an unknown outcome, counted at its largest possible cost (a worker restart leaves it interrupted, counted the same way). Two error statuses in a row end the reading failed, with the provider's status and error type as the reason. The analysis runs still count every failed call at its largest possible cost (register request_failure_policy); the month therefore counts a refused request of a run at its largest cost and one of a reading at zero, which only overstates the month. Aligning the runs is Stage B list item 30. The site's client sends exactly the request the frozen client would. A refusal inside the frozen figure pass, which swallows errors inside a figure, is raised again by the site's runner after the figure. A reading's cost is summed from its model_call rows each time it is shown; it is never stored a second time.",
+        "from": "2026-12-01",
+        "to": "2026-12-01",
+        "note": "Before the second model's review of safeguard 1, round 1."
+      },
+      {
+        "value": "Before each request of a live reading, in one transaction (the job's row lock, then the site's month lock, then the totals), code reserves the request's largest possible cost (its counted input tokens and its output limit, priced as Stage A reserved them) and refuses it if it would pass the job's per-paper limit, the total for all live readings, or the site's monthly cap; a refusal sends nothing, is written to the audit log in the same transaction, and ends the reading stopped, keeping the finished stages and the calls already made. Otherwise the call is recorded in model_call as started, with its role (reader or figure_reader) and its job, then sent outside any transaction, then finished once: with its usage and cost (priced as Stage A priced it); failed with an error status before any of the answer arrived, counted at zero (the provider did not bill it; zero tokens and cost, the code refused_not_billed, as Stage A's ledger settled such a request); or failed after the answer began or with an unknown outcome, counted at its largest possible cost (a worker restart leaves it interrupted, counted the same way). Two error statuses in a row end the reading failed, with the provider's status and error type as the reason. The analysis runs still count every failed call at its largest possible cost (register request_failure_policy); the month therefore counts a refused request of a run at its largest cost and one of a reading at zero, which only overstates the month. Aligning the runs is Stage B list item 30. The site's client sends exactly the request the frozen client would. A refusal inside the frozen figure pass, which swallows errors inside a figure, is raised again by the site's runner after the figure. A reading's cost is summed from its model_call rows each time it is shown; it is never stored a second time. Round 1 of the second model's review (owner, 2026-12-01): the reservation prices a request that asks for caching at the cache-write rate (1.25 times the base input rate for the 5-minute cache the frozen formula pass asks for; 2 times for the 1-hour kind), so it is an upper bound for every request the frozen reader sends (Stage A's ledger: no request of 2,407 cost more than its reservation; the provider never billed more input than it counted). A status error from the token count counts toward the two-in-a-row rule, with no call row and nothing counted as spent; a failure with no status neither adds to nor resets that count. A provider's failure reaches the reading as the site's own error, whose words come only from the call's scrubbed status, error type and message (or the kind of failure), never the SDK's text; any other error is stored with quoted text and numbers replaced. A refusal frozen code swallows anywhere in the reading is raised again before anything is stored.",
+        "from": "2026-12-01",
+        "to": "2026-12-01",
+        "note": "After round 1 of the second model's review, before round 2."
+      },
+      {
+        "value": "Before each request of a live reading, in one transaction (the job's row lock, then the site's month lock, then the totals), code reserves the request's largest possible cost (its counted input tokens and its output limit, priced as Stage A reserved them) and refuses it if it would pass the job's per-paper limit, the total for all live readings, or the site's monthly cap; a refusal sends nothing, is written to the audit log in the same transaction, and ends the reading stopped, keeping the finished stages and the calls already made. Otherwise the call is recorded in model_call as started, with its role (reader or figure_reader) and its job, then sent outside any transaction, then finished once: with its usage and cost (priced as Stage A priced it); refused by the provider before any of the answer arrived, which means only the SDK's own HTTP status error with a status of 400 or above, raised before the stream opened, counted at zero (the provider did not bill it; zero tokens and cost, the code refused_not_billed, as Stage A's ledger settled such a request); or anything else (after the answer began, an unknown outcome, or any other exception, whatever status it carries), counted at its largest possible cost (a worker restart leaves it interrupted, counted the same way). Two refusals in a row end the reading failed, with the provider's status and error type as the reason. The analysis runs still count every failed call at its largest possible cost (register request_failure_policy); the month therefore counts a refused request of a run at its largest cost and one of a reading at zero, which only overstates the month. Aligning the runs is Stage B list item 30. The site's client sends exactly the request the frozen client would. A refusal inside the frozen figure pass, which swallows errors inside a figure, is raised again by the site's runner after the figure. A reading's cost is summed from its model_call rows each time it is shown; it is never stored a second time. Round 1 of the second model's review (owner, 2026-12-01): the reservation prices a request that asks for caching at the cache-write rate (1.25 times the base input rate for the 5-minute cache the frozen formula pass asks for). Round 2: no request exceeded its reservation in the 2,407-request Stage A ledger; live reservations include a 1,000-token allowance and the applicable cache-write premium. The input count is the provider's estimate, so this is an observation, not a guarantee: a request that did cost more than its reservation would be recorded at its real cost and counted from then on, and the overshoot is only the input billed beyond the count plus 1,000 tokens, at the input rate (at most $0.005 per 1,000 such tokens at today's prices for the reader's models); output cannot overshoot, because the reservation holds the whole output limit. A reading sends one request at a time, so a cap can be passed by at most one such overshoot per running reading. Settlement prices every cache write at the 5-minute rate, so only 5-minute cache marks are supported; the frozen reader uses only those (tested on a real reading's requests). A 1-hour mark would be reserved at 2 times the base rate but settled at the 5-minute rate; 1-hour settlement is not built. A refusal from the token count (the same test) counts toward the two-in-a-row rule, with no call row and nothing counted as spent; any other failure neither adds to nor resets that count. A provider's failure reaches the reading as the site's own error, whose words come only from the call's status, error type and message as kept (register call_error_detail: an unquoted echo of request content could remain in the message), or the kind of failure, never the SDK's text; any other error is stored with quoted text and numbers replaced. A refusal frozen code swallows anywhere in the reading is raised again before anything is stored.",
+        "from": "2026-12-01",
+        "to": "2026-12-01",
+        "note": "After round 2 of the second model's review, before its round-3 follow-ups."
+      },
+      {
+        "value": "Before each request of a live reading, in one transaction (the job's row lock, then the site's month lock, then the totals), code reserves the request's largest possible cost (its counted input tokens and its output limit, priced as Stage A reserved them) and refuses it if it would pass the job's per-paper limit, the total for all live readings, or the site's monthly cap; a refusal sends nothing, is written to the audit log in the same transaction, and ends the reading stopped, keeping the finished stages and the calls already made. Otherwise the call is recorded in model_call as started, with its role (reader or figure_reader) and its job, then sent outside any transaction, then finished once: with its usage and cost (priced as Stage A priced it); refused by the provider before any of the answer arrived, which means only the SDK's own HTTP status error with a status of 400 or above, raised before the stream opened, counted at zero (the provider did not bill it; zero tokens and cost, the code refused_not_billed, as Stage A's ledger settled such a request); or anything else (after the answer began, an unknown outcome, or any other exception, whatever status it carries), counted at its reserved amount (a worker restart leaves it interrupted, counted the same way). Two refusals in a row end the reading failed, with the provider's status and error type as the reason. The analysis runs still count every failed call at its largest possible cost (register request_failure_policy); the month therefore counts a refused request of a run at its largest cost and one of a reading at zero, which only overstates the month. Aligning the runs is Stage B list item 30. The site's client sends exactly the request the frozen client would. A refusal inside the frozen figure pass, which swallows errors inside a figure, is raised again by the site's runner after the figure. A reading's cost is summed from its model_call rows each time it is shown; it is never stored a second time. Round 1 of the second model's review (owner, 2026-12-01): the reservation prices a request that asks for caching at the cache-write rate (1.25 times the base input rate for the 5-minute cache the frozen formula pass asks for). Round 2: no request exceeded its reservation in the 2,407-request Stage A ledger; live reservations include a 1,000-token allowance and the applicable cache-write premium. The input count is the provider's estimate, so this is an observation, not a guarantee: if a request costs more than its reservation, when final usage is available the site records actual cost and subsequent reservations include it; when usage is unavailable, the site continues to count the reservation, and any actual charge above that amount remains unobserved. The overshoot is only the input billed beyond the count plus 1,000 tokens, at the input rate (at most $0.005 per 1,000 such tokens at today's prices for the reader's models); output cannot overshoot, because the reservation holds the whole output limit. A reading sends one request at a time, so for overruns that settle with usage a cap can be passed by at most one such overshoot per running reading. Settlement prices every cache write at the 5-minute rate, so only 5-minute cache marks are supported; the frozen reader uses only those (tested on a real reading's requests). A 1-hour mark would be reserved at 2 times the base rate but settled at the 5-minute rate; 1-hour settlement is not built. A refusal from the token count (the same test) counts toward the two-in-a-row rule, with no call row and nothing counted as spent; any other failure neither adds to nor resets that count. A provider's failure reaches the reading as the site's own error, whose words come only from the call's status, error type and message as kept (register call_error_detail: an unquoted echo of request content could remain in the message), or the kind of failure, never the SDK's text; any other error is stored with quoted text and numbers replaced. A refusal frozen code swallows anywhere in the reading is raised again before anything is stored.",
+        "from": "2026-12-01",
+        "to": "2026-12-02",
+        "note": "After round 3 of the second model's review, before the owner's cap-refusal wording (option A, 2026-12-02)."
+      }
+    ],
+    "notes": [],
+    "tests": [
+      "tests/test_reading_spending.py::test_the_per_paper_limit_lets_a_request_that_fits_exactly_and_refuses_one_cent_more",
+      "tests/test_reading_spending.py::test_an_unfinished_call_counts_at_its_largest_possible_cost",
+      "tests/test_reading_spending.py::test_the_total_for_all_live_readings_refuses_across_jobs",
+      "tests/test_reading_spending.py::test_the_month_counts_readings_and_refuses_at_the_site_s_monthly_cap",
+      "tests/test_reading_spending.py::test_the_site_sends_exactly_the_request_the_frozen_client_would",
+      "tests/test_reading_spending.py::test_a_reading_that_reaches_its_per_paper_limit_stops_by_itself_and_sends_nothing_more",
+      "tests/test_reading_spending.py::test_a_request_refused_before_any_answer_leaves_the_per_paper_total_and_month_figures_unchanged",
+      "tests/test_reading_spending.py::test_a_request_that_may_have_been_billed_still_counts_at_its_largest_possible_cost",
+      "tests/test_reading_spending.py::test_two_error_statuses_in_a_row_end_the_reading_and_a_success_resets_the_count",
+      "tests/test_reading_spending.py::test_a_reading_whose_provider_keeps_refusing_ends_failed_with_the_reason_and_sends_nothing_more",
+      "tests/test_reading_spending.py::test_a_request_that_asks_for_caching_reserves_its_input_at_the_cache_write_rate",
+      "tests/test_reading_spending.py::test_the_reservation_covers_a_full_output_with_every_input_token_written_to_the_cache",
+      "tests/test_reading_spending.py::test_a_refused_token_count_ends_the_text_stage_failed_with_no_spending_row",
+      "tests/test_reading_spending.py::test_refused_token_counts_in_the_figure_stage_end_the_reading_after_the_second",
+      "tests/test_reading_spending.py::test_a_connection_failure_neither_adds_to_nor_resets_the_count_in_a_row",
+      "tests/test_reading_spending.py::test_a_cap_refusal_swallowed_by_the_locator_still_stops_the_reading",
+      "tests/test_reading_spending.py::test_the_parity_covers_tools_thinking_and_no_output_schema",
+      "tests/test_reading_spending.py::test_only_the_sdk_s_own_status_error_of_400_or_above_before_the_stream_opened_counts_at_zero",
+      "tests/test_reading_spending.py::test_the_token_count_s_two_in_a_row_counts_only_the_sdk_s_own_status_error_of_400_or_above",
+      "tests/test_reading_spending.py::test_no_request_on_the_site_s_path_carries_a_cache_mark_other_than_the_5_minute_kind"
+    ]
+  },
+  {
+    "key": "reading_access",
+    "name": "A live reading's model requests go only through the access objects bound to its job",
+    "state": "in_force",
+    "statement": "The trusted dispatcher binds a live reading's two roles, the reader and the Figure Reader, to its reading job (dispatch.bind_reading), at the stage 'reading': the job running with no stop asked; any other role, or a job not running or with a stop asked, is refused and logged. The reading process takes the paper only through the reader's access object (the access layer reads no file: it names an example's file, which trusted code resolves, refuses unless it lies inside data/papers/, reads and checks against the job's hash, or delivers an upload's stored bytes). Before any request it refuses a job whose profile is not the one the runner loads or whose reader fingerprint is not the frozen reader's, ending it failed with the reason. A reading context names only its reading job: no run, invocation, source, agent setting or parsed document. The site's client sends each request only through the access object bound to its job and the request's role, reading the profile through it first; a request with no such binding, or one whose binding no longer holds, sends nothing and is written to the audit log. A stop that wins the job's row lock prevents the next reservation: the reading stops before generation is reserved or streamed; the authorized token-count request may already have reached the provider (the token count is not billed). A request already reserved may still be sent and is counted. A stop asked while the roles are bound or while the paper is taken through the reader's access object ends the reading stopped by the visitor, not failed (round 2). The paper's id, which the frozen reader puts into file names in the reading's work folder, must be letters, digits, dash and underscore only; otherwise the reading ends failed, with the reason, before any request (round 2). What reaches the model is tested on the outbound requests of a reading through the reading process (child.do_job), with real rendering and cropping and a simulated locator reply: every field of every request (model, system prompt, messages, tools, output settings with their schema, output limit, no thinking) equals what the frozen code builds from the locked profiles and the job's paper (with the reader's own earlier records in the formula pass, and up to 500 characters of whitespace-normalized text from the paper's first page in the specified Figure Reader tasks); every image equals, byte for byte, the trusted render of that page or crop; every token count sends exactly its request's model, system prompt, messages and tools; the same reading with the claim's words and direction, the plan, other papers' and this paper's stored values and the requester all different sends byte-identical requests and counts; and a marker planted in the claim, other papers' stored values, this paper's stored values or the requester's name, or the plan's own wording, reaches no request. Readings run in their own process outside the file guard (the frozen reader reads the paper, writes crops and starts the helper Python); the guard is a tripwire against accidental file access, not a sandbox, and analysis runs still run under it.",
+    "value": {
+      "text": "reader and figure_reader at 'reading'",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "What a live reading's model requests can carry.",
+    "reason": "Owner, 2026-11-30 (merge 2 plan, section 5.1, safeguard 2) and 2026-12-01 (readings outside the file guard; CLAUDE.md rule 2 reworded for the Figure Reader). Round 1 of the second model's review of safeguard 2 (owner, 2026-12-01): the job's profile checked before any request, an example's file confined to data/papers/, a reading context with no other identifier, and the tests on every request field, every image and a reading twice. Round 2 of the second model's review (owner, 2026-12-01): a stop during the paper's read ends the reading stopped; the paper's id checked as one safe file name; the stop's boundary stated with the token count. Round 3 (owner, 2026-12-01): approved by the second model on commit 3586f05, items 1 to 5 confirmed.",
+    "evidence": [
+      "docs/sprint2/stage_b_merge2_plan.md (section 5.1)",
+      "docs/reviews/stage_b_merge2_safeguard2_access.md"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-12-01"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.access.dispatch:READING_ROLES",
+          "equals": [
+            "reader",
+            "figure_reader"
+          ]
+        },
+        {
+          "ref": "python:hypocurate.access.dispatch:bind_reading"
+        },
+        {
+          "ref": "python:hypocurate.reading.client:RecordedClient"
+        },
+        {
+          "ref": "python:hypocurate.reading.child:PAPERS_DIR"
+        },
+        {
+          "ref": "python:hypocurate.access.context:AccessContext"
+        }
+      ],
+      "note": null
+    },
+    "history": [
+      {
+        "value": "The trusted dispatcher binds a live reading's two roles, the reader and the Figure Reader, to its reading job (dispatch.bind_reading), at the stage 'reading': the job running with no stop asked; any other role, or a job not running or with a stop asked, is refused and logged. The reading process takes the paper only through the reader's access object (the access layer reads no file: it names an example's file, which trusted code reads and checks against the job's hash, or delivers an upload's stored bytes). The site's client sends each request only through the access object bound to its job and the request's role, reading the profile through it first; a request with no such binding, or one whose binding no longer holds, sends nothing and is written to the audit log. What reaches the model is tested on the outbound requests of a real reading through the frozen reader: every system prompt, document, image, text block and tool is one the frozen code builds from the locked profiles and the job's paper (with the reader's own earlier records in the formula pass, and the first 500 characters of the paper's first page in some Figure Reader asks), and a marker planted in the claim, other papers' stored values, this paper's stored values or the requester's name, or the plan's own wording, reaches no request. Readings run in their own process outside the file guard (the frozen reader reads the paper, writes crops and starts the helper Python); the guard is a tripwire against accidental file access, not a sandbox, and analysis runs still run under it.",
+        "from": "2026-12-01",
+        "to": "2026-12-01",
+        "note": "Before round 1 of the second model's review of safeguard 2."
+      },
+      {
+        "value": "The trusted dispatcher binds a live reading's two roles, the reader and the Figure Reader, to its reading job (dispatch.bind_reading), at the stage 'reading': the job running with no stop asked; any other role, or a job not running or with a stop asked, is refused and logged. The reading process takes the paper only through the reader's access object (the access layer reads no file: it names an example's file, which trusted code resolves, refuses unless it lies inside data/papers/, reads and checks against the job's hash, or delivers an upload's stored bytes). Before any request it refuses a job whose profile is not the one the runner loads or whose reader fingerprint is not the frozen reader's, ending it failed with the reason. A reading context names only its reading job: no run, invocation, source, agent setting or parsed document. The site's client sends each request only through the access object bound to its job and the request's role, reading the profile through it first; a request with no such binding, or one whose binding no longer holds, sends nothing and is written to the audit log. A stop that wins the job's row lock prevents the next reservation; a request already reserved may still be sent and is counted. What reaches the model is tested on the outbound requests of a reading through the reading process (child.do_job), with real rendering and cropping and a simulated locator reply: every field of every request (model, system prompt, messages, tools, output settings with their schema, output limit, no thinking) equals what the frozen code builds from the locked profiles and the job's paper (with the reader's own earlier records in the formula pass, and up to 500 characters of whitespace-normalized text from the paper's first page in the specified Figure Reader tasks); every image equals, byte for byte, the trusted render of that page or crop; every token count sends exactly its request's model, system prompt, messages and tools; the same reading with the claim's words and direction, the plan, other papers' and this paper's stored values and the requester all different sends byte-identical requests and counts; and a marker planted in the claim, other papers' stored values, this paper's stored values or the requester's name, or the plan's own wording, reaches no request. Readings run in their own process outside the file guard (the frozen reader reads the paper, writes crops and starts the helper Python); the guard is a tripwire against accidental file access, not a sandbox, and analysis runs still run under it.",
+        "from": "2026-12-01",
+        "to": "2026-12-01",
+        "note": "After round 1 of the second model's review of safeguard 2, before its round 2."
+      }
+    ],
+    "notes": [],
+    "tests": [
+      "tests/test_reading_access.py::test_both_roles_bind_to_a_running_job_and_read_exactly_their_two_fields",
+      "tests/test_reading_access.py::test_no_other_role_binds_to_a_reading",
+      "tests/test_reading_access.py::test_a_reading_that_is_not_running_or_has_a_stop_asked_cannot_be_bound",
+      "tests/test_reading_access.py::test_a_request_without_its_own_binding_sends_nothing_and_is_logged",
+      "tests/test_reading_access.py::test_no_planted_value_reaches_any_request",
+      "tests/test_reading_access.py::test_every_request_s_input_is_accounted_for",
+      "tests/test_reading_access.py::test_every_field_of_every_request_and_token_count_through_the_reading_process",
+      "tests/test_reading_access.py::test_what_rule_2_keeps_from_the_reader_changes_no_byte_of_any_request",
+      "tests/test_reading_access.py::test_a_job_whose_profile_or_fingerprint_is_not_the_runner_s_is_refused_before_any_request",
+      "tests/test_reading_access.py::test_an_example_file_that_resolves_outside_data_papers_is_refused_before_it_is_opened",
+      "tests/test_reading_access.py::test_a_stop_asked_after_both_bindings_and_before_the_paper_is_read_ends_the_reading_stopped",
+      "tests/test_reading_access.py::test_a_paper_whose_name_is_not_a_single_safe_file_name_is_refused_before_any_request",
+      "tests/test_reading_access.py::test_the_paper_id_check_allows_only_letters_digits_dash_and_underscore",
+      "tests/test_reading_access.py::test_a_reading_context_refuses_any_other_identifier",
+      "tests/test_reading_spending.py::test_a_stop_asked_between_the_token_count_and_the_reservation_reserves_and_streams_nothing",
+      "tests/test_reading_jobs.py::test_the_reading_process_dies_with_the_worker_that_started_it"
     ]
   }
 ]

@@ -1,0 +1,5486 @@
+{
+ "note": "Where each figure the stored readings name sits on its page: the frozen locator's boxes from the stored rounds, copied unchanged (owner, 2026-12-01). bbox_pt is in PDF points on the page. Used to cut the figure crop in the Records side panel; never sent to a model.",
+ "papers": {
+  "Paper1": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper1_text_formulas_figures.json",
+   "source_sha256": "bc5c4742a37fe01c8a1eb4e4a03ac92f44a2c5a1d0b014effb15e404f6625e43",
+   "figures": [
+    {
+     "figure": 1,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.112,
+      0.077,
+      0.452,
+      0.338
+     ],
+     "x_quantity": "time, μs",
+     "y_quantity": "sample free surface velocity, m/s",
+     "page": 3,
+     "bbox_pt": [
+      56.304,
+      50.21826306152344,
+      288.86400000000003,
+      285.9201106567383
+     ],
+     "name": "Paper1_fig1a"
+    },
+    {
+     "figure": 1,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.112,
+      0.352,
+      0.452,
+      0.613
+     ],
+     "x_quantity": "time, μs",
+     "y_quantity": "sample free surface velocity, m/s",
+     "page": 3,
+     "bbox_pt": [
+      56.304,
+      272.96055889892574,
+      288.86400000000003,
+      508.6624064941406
+     ],
+     "name": "Paper1_fig1b"
+    },
+    {
+     "figure": 2,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.543,
+      0.077,
+      0.888,
+      0.282
+     ],
+     "x_quantity": "time, μs",
+     "y_quantity": "sample free surface velocity, m/s",
+     "page": 3,
+     "bbox_pt": [
+      320.076,
+      50.21826306152344,
+      555.696,
+      240.56167950439453
+     ],
+     "name": "Paper1_fig2"
+    },
+    {
+     "figure": 2,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.552,
+      0.636,
+      0.888,
+      0.858
+     ],
+     "x_quantity": "Distance h, mm",
+     "y_quantity": "Δt = t_el - t_pl, μs",
+     "page": 3,
+     "bbox_pt": [
+      325.584,
+      502.99260260009765,
+      555.696,
+      707.1055427856445
+     ],
+     "name": "Paper1_fig2"
+    },
+    {
+     "figure": 4,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.115,
+      0.075,
+      0.42,
+      0.335
+     ],
+     "x_quantity": "Initial sample temperature T0, K",
+     "y_quantity": "Spall strength σsp, GPa; yield strength σy, GPa",
+     "page": 4,
+     "bbox_pt": [
+      58.14,
+      48.598319091796874,
+      269.28000000000003,
+      283.4901947021485
+     ],
+     "name": "Paper1_fig4"
+    },
+    {
+     "figure": 5,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.52,
+      0.075,
+      0.895,
+      0.335
+     ],
+     "x_quantity": "Distance h, mm",
+     "y_quantity": "Stress at HEL, GPa",
+     "page": 4,
+     "bbox_pt": [
+      306.0,
+      48.598319091796874,
+      559.98,
+      283.4901947021485
+     ],
+     "name": "Paper1_fig5"
+    },
+    {
+     "figure": 5,
+     "panel": "inset",
+     "kind": "data_plot",
+     "box": [
+      0.655,
+      0.08,
+      0.89,
+      0.205
+     ],
+     "x_quantity": "Distance h, mm",
+     "y_quantity": "Stress at HEL, GPa",
+     "page": 4,
+     "bbox_pt": [
+      388.62,
+      52.64817901611328,
+      556.9200000000001,
+      178.19383666992186
+     ],
+     "name": "Paper1_fig5inset"
+    },
+    {
+     "figure": 7,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.545,
+      0.083,
+      0.875,
+      0.335
+     ],
+     "x_quantity": "Temperature, K",
+     "y_quantity": "Shear stress τ at HEL, MPa",
+     "page": 5,
+     "bbox_pt": [
+      321.3,
+      55.07809497070313,
+      547.74,
+      283.4901947021485
+     ],
+     "name": "Paper1_fig7"
+    },
+    {
+     "figure": 6,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.115,
+      0.613,
+      0.455,
+      0.89
+     ],
+     "x_quantity": "Shear stress τ, GPa",
+     "y_quantity": "Plastic strain rate γ̇p, s⁻¹",
+     "page": 5,
+     "bbox_pt": [
+      58.14,
+      484.3632469482422,
+      290.70000000000005,
+      733.0246463012695
+     ],
+     "name": "Paper1_fig6"
+    },
+    {
+     "figure": 8,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.112,
+      0.077,
+      0.42,
+      0.315
+     ],
+     "x_quantity": "Time, ns",
+     "y_quantity": "Sample free surface velocity, m/s",
+     "page": 6,
+     "bbox_pt": [
+      56.304,
+      50.21826306152344,
+      269.28000000000003,
+      267.29075500488284
+     ],
+     "name": "Paper1_fig8"
+    },
+    {
+     "figure": 9,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.112,
+      0.7,
+      0.455,
+      0.902
+     ],
+     "x_quantity": "Time, μs",
+     "y_quantity": "Sample free surface velocity, m/s",
+     "page": 6,
+     "bbox_pt": [
+      56.304,
+      554.8308096313476,
+      290.70000000000005,
+      742.744310119629
+     ],
+     "name": "Paper1_fig9"
+    },
+    {
+     "figure": 10,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.535,
+      0.077,
+      0.885,
+      0.272
+     ],
+     "x_quantity": "Shear stress τ, GPa",
+     "y_quantity": "Plastic strain rate γ', s^-1",
+     "page": 6,
+     "bbox_pt": [
+      315.18,
+      50.21826306152344,
+      553.86,
+      232.46195965576175
+     ],
+     "name": "Paper1_fig10"
+    }
+   ]
+  },
+  "Paper2": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper2_text_formulas_figures.json",
+   "source_sha256": "62b4ca0f0629bd4a6b89ca9b3e0eba4a22f177a2b170734a6d7a39e277d7bf51",
+   "figures": [
+    {
+     "figure": 2,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.16,
+      0.655,
+      0.455,
+      0.84
+     ],
+     "x_quantity": "time, µs",
+     "y_quantity": "sample free surface velocity w(t), m/s",
+     "page": 2,
+     "bbox_pt": [
+      85.68,
+      506.88,
+      290.70000000000005,
+      677.16
+     ],
+     "name": "Paper2_fig2"
+    },
+    {
+     "figure": 3,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.51,
+      0.618,
+      0.86,
+      0.858
+     ],
+     "x_quantity": "time, µs",
+     "y_quantity": "sample free surface velocity w(t), m/s",
+     "page": 2,
+     "bbox_pt": [
+      299.88,
+      477.57599999999996,
+      538.5600000000001,
+      691.416
+     ],
+     "name": "Paper2_fig3"
+    },
+    {
+     "figure": 4,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.162,
+      0.118,
+      0.465,
+      0.335
+     ],
+     "x_quantity": "temperature T, K",
+     "y_quantity": "longitudinal C_l and bulk C_b speeds of sound, km/s",
+     "page": 3,
+     "bbox_pt": [
+      86.90400000000001,
+      81.576,
+      296.82000000000005,
+      277.20000000000005
+     ],
+     "name": "Paper2_fig4"
+    },
+    {
+     "figure": 5,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.535,
+      0.118,
+      0.838,
+      0.335
+     ],
+     "x_quantity": "time, μs",
+     "y_quantity": "sample free surface velocity w(t), m/s",
+     "page": 3,
+     "bbox_pt": [
+      315.18,
+      81.576,
+      525.096,
+      277.20000000000005
+     ],
+     "name": "Paper2_fig5"
+    },
+    {
+     "figure": 6,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.162,
+      0.12,
+      0.462,
+      0.362
+     ],
+     "x_quantity": "preheat temperature T, K",
+     "y_quantity": "shear stress τ, GPa",
+     "page": 4,
+     "bbox_pt": [
+      86.90400000000001,
+      83.16,
+      294.98400000000004,
+      298.584
+     ],
+     "name": "Paper2_fig6"
+    },
+    {
+     "figure": 7,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.555,
+      0.12,
+      0.84,
+      0.362
+     ],
+     "x_quantity": "preheat temperature T, K",
+     "y_quantity": "strain rate ε̇m × 10^-6, s^-1",
+     "page": 4,
+     "bbox_pt": [
+      327.42,
+      83.16,
+      526.3199999999999,
+      298.584
+     ],
+     "name": "Paper2_fig7"
+    },
+    {
+     "figure": 8,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.165,
+      0.165,
+      0.48,
+      0.418
+     ],
+     "x_quantity": "preheat temperature T, K",
+     "y_quantity": "spall strength σsp, GPa; ascending slope ẇ2, mm/(μs)²",
+     "page": 5,
+     "bbox_pt": [
+      88.74000000000001,
+      118.80000000000001,
+      306.0,
+      342.936
+     ],
+     "name": "Paper2_fig8"
+    },
+    {
+     "figure": 9,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.555,
+      0.165,
+      0.84,
+      0.418
+     ],
+     "x_quantity": "preheat temperature T, K",
+     "y_quantity": "viscosity τmax/γ̇max, GPa μs",
+     "page": 5,
+     "bbox_pt": [
+      327.42,
+      118.80000000000001,
+      526.3199999999999,
+      342.936
+     ],
+     "name": "Paper2_fig9"
+    },
+    {
+     "figure": 9,
+     "panel": "inset",
+     "kind": "data_plot",
+     "box": [
+      0.69,
+      0.172,
+      0.835,
+      0.315
+     ],
+     "x_quantity": "τ0.2, GPa",
+     "y_quantity": "τmax, GPa",
+     "page": 5,
+     "bbox_pt": [
+      410.03999999999996,
+      124.34399999999998,
+      523.26,
+      261.36
+     ],
+     "name": "Paper2_fig9inset"
+    },
+    {
+     "figure": 10,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.165,
+      0.118,
+      0.425,
+      0.362
+     ],
+     "x_quantity": "temperature T, K",
+     "y_quantity": "pressure p, GPa",
+     "page": 6,
+     "bbox_pt": [
+      88.74000000000001,
+      81.576,
+      272.34000000000003,
+      298.584
+     ],
+     "name": "Paper2_fig10"
+    },
+    {
+     "figure": 11,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.56,
+      0.118,
+      0.81,
+      0.368
+     ],
+     "x_quantity": "time, μs",
+     "y_quantity": "free surface velocity decrement, m/s",
+     "page": 6,
+     "bbox_pt": [
+      330.48,
+      81.576,
+      507.96000000000004,
+      303.336
+     ],
+     "name": "Paper2_fig11"
+    }
+   ]
+  },
+  "Paper3": {
+   "source": "hc-work/spall/figdev/Paper3_located.json",
+   "source_sha256": "9c0f18fa361fead8843b09af1d6790559d49c2c3643287470269121c6ffb8eb1",
+   "figures": [
+    {
+     "figure": 2,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.59,
+      0.665,
+      0.85,
+      0.935
+     ],
+     "x_quantity": "Time",
+     "y_quantity": "Free Surface Velocity",
+     "page": 3,
+     "bbox_pt": [
+      348.84,
+      526.4817901611328,
+      532.4399999999999,
+      769.4733856201173
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper3_fig2b.png",
+     "name": "Paper3_fig2b"
+    },
+    {
+     "figure": 3,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.08,
+      0.075,
+      0.485,
+      0.3
+     ],
+     "x_quantity": "Time (µs)",
+     "y_quantity": "Free Surface Velocity (Km/s)",
+     "page": 5,
+     "bbox_pt": [
+      36.72,
+      48.598319091796874,
+      309.06,
+      255.1411752319336
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper3_fig3.png",
+     "name": "Paper3_fig3"
+    },
+    {
+     "figure": 5,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.515,
+      0.075,
+      0.92,
+      0.295
+     ],
+     "x_quantity": "Strain Rate (x10^4 s^-1)",
+     "y_quantity": "Spall Strength (GPa)",
+     "page": 5,
+     "bbox_pt": [
+      302.94,
+      48.598319091796874,
+      575.2800000000001,
+      251.09131530761718
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper3_fig5.png",
+     "name": "Paper3_fig5"
+    },
+    {
+     "figure": 4,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.08,
+      0.655,
+      0.485,
+      0.885
+     ],
+     "x_quantity": "Pulse Duration (µs)",
+     "y_quantity": "Spall Strength (GPa)",
+     "page": 5,
+     "bbox_pt": [
+      36.72,
+      518.3820703125,
+      309.06,
+      728.9747863769531
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper3_fig4.png",
+     "name": "Paper3_fig4"
+    },
+    {
+     "figure": 6,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.515,
+      0.675,
+      0.92,
+      0.895
+     ],
+     "x_quantity": "Time (µs)",
+     "y_quantity": "Free Surface Velocity (Km/s)",
+     "page": 5,
+     "bbox_pt": [
+      302.94,
+      534.5815100097657,
+      575.2800000000001,
+      737.074506225586
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper3_fig6.png",
+     "name": "Paper3_fig6"
+    },
+    {
+     "figure": 7,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.083,
+      0.078,
+      0.482,
+      0.3
+     ],
+     "x_quantity": "Shock Stress (GPa)",
+     "y_quantity": "Spall Strength (GPa)",
+     "page": 6,
+     "bbox_pt": [
+      38.556,
+      51.02823504638672,
+      307.224,
+      255.1411752319336
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper3_fig7.png",
+     "name": "Paper3_fig7"
+    },
+    {
+     "figure": 8,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.083,
+      0.075,
+      0.484,
+      0.29
+     ],
+     "x_quantity": "Peak Stress (GPa)",
+     "y_quantity": "Pullback Velocity (Km/s)",
+     "page": 7,
+     "bbox_pt": [
+      38.556,
+      48.598319091796874,
+      308.448,
+      247.0414553833008
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper3_fig8.png",
+     "name": "Paper3_fig8"
+    }
+   ]
+  },
+  "Paper4": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper4_text_formulas_figures.json",
+   "source_sha256": "a623174c40c0636668cfa051e5df647e2306b21ea53a5c4ff0b5464c13b138a8",
+   "figures": [
+    {
+     "figure": 1,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.522,
+      0.07,
+      0.928,
+      0.358
+     ],
+     "x_quantity": "(ageing time, min)^0.5",
+     "y_quantity": "microhardness number HV100g",
+     "page": 3,
+     "bbox_pt": [
+      298.82855249023436,
+      43.653554382324224,
+      564.3216489257812,
+      296.05046881103516
+     ],
+     "name": "Paper4_fig1"
+    },
+    {
+     "figure": 1,
+     "panel": "inset",
+     "kind": "data_plot",
+     "box": [
+      0.672,
+      0.165,
+      0.9,
+      0.302
+     ],
+     "x_quantity": "(ageing time, min)^0.5",
+     "y_quantity": "microhardness number HV100g",
+     "page": 3,
+     "bbox_pt": [
+      388.1199526367188,
+      119.0551483154297,
+      547.6539208984375,
+      251.6032134399414
+     ],
+     "name": "Paper4_fig1inset"
+    },
+    {
+     "figure": 2,
+     "panel": "Q",
+     "kind": "velocity_trace",
+     "box": [
+      0.06,
+      0.09,
+      0.205,
+      0.25
+     ],
+     "x_quantity": "normalized time t/d, μs/mm",
+     "y_quantity": "sample free surface velocity u_fs, m/s",
+     "page": 4,
+     "bbox_pt": [
+      23.811040039062497,
+      59.52757415771484,
+      133.93710021972655,
+      210.3307620239258
+     ],
+     "name": "Paper4_fig2Q"
+    },
+    {
+     "figure": 2,
+     "panel": "QA26",
+     "kind": "velocity_trace",
+     "box": [
+      0.21,
+      0.09,
+      0.37,
+      0.25
+     ],
+     "x_quantity": "normalized time t/d, μs/mm",
+     "y_quantity": "sample free surface velocity u_fs, m/s",
+     "page": 4,
+     "bbox_pt": [
+      113.10244018554688,
+      59.52757415771484,
+      232.1576403808594,
+      210.3307620239258
+     ],
+     "name": "Paper4_fig2QA26"
+    },
+    {
+     "figure": 2,
+     "panel": "QA400",
+     "kind": "velocity_trace",
+     "box": [
+      0.375,
+      0.09,
+      0.54,
+      0.25
+     ],
+     "x_quantity": "normalized time t/d, μs/mm",
+     "y_quantity": "sample free surface velocity u_fs, m/s",
+     "page": 4,
+     "bbox_pt": [
+      211.32298034667969,
+      59.52757415771484,
+      333.354560546875,
+      210.3307620239258
+     ],
+     "name": "Paper4_fig2QA400"
+    },
+    {
+     "figure": 5,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.2,
+      0.725,
+      0.5,
+      0.885
+     ],
+     "x_quantity": "material state",
+     "y_quantity": "spall strength σsp, GPa",
+     "page": 5,
+     "bbox_pt": [
+      107.14968017578126,
+      563.5277020263671,
+      309.5435205078125,
+      714.3308898925782
+     ],
+     "name": "Paper4_fig5a"
+    },
+    {
+     "figure": 5,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.53,
+      0.725,
+      0.79,
+      0.885
+     ],
+     "x_quantity": "stress at HEL σHEL, GPa",
+     "y_quantity": "spall strength σsp, GPa",
+     "page": 5,
+     "bbox_pt": [
+      303.5907604980469,
+      563.5277020263671,
+      482.17356079101563,
+      714.3308898925782
+     ],
+     "name": "Paper4_fig5b"
+    },
+    {
+     "figure": 6,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.06,
+      0.555,
+      0.49,
+      0.895
+     ],
+     "x_quantity": "propagation distance h, mm",
+     "y_quantity": "τHEL, GPa",
+     "page": 6,
+     "bbox_pt": [
+      23.811040039062497,
+      428.5985339355469,
+      303.5907604980469,
+      722.2678997802734
+     ],
+     "name": "Paper4_fig6"
+    }
+   ]
+  },
+  "Paper5": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper5_text_formulas_figures.json",
+   "source_sha256": "a8b1cef6996270200be24a3692150ff15d31319a3cea56e2c35a711350e72d82",
+   "figures": [
+    {
+     "figure": 1,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.545,
+      0.182,
+      0.875,
+      0.385
+     ],
+     "x_quantity": "Time (µs)",
+     "y_quantity": "Free Surface Velocity (mm µs^-1)",
+     "page": 2,
+     "bbox_pt": [
+      321.3,
+      132.26399999999998,
+      547.74,
+      316.8
+     ],
+     "name": "Paper5_fig1"
+    },
+    {
+     "figure": 2,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.545,
+      0.425,
+      0.875,
+      0.63
+     ],
+     "x_quantity": "Time (µs)",
+     "y_quantity": "Free Surface Velocity (mm µs^-1)",
+     "page": 2,
+     "bbox_pt": [
+      321.3,
+      324.71999999999997,
+      547.74,
+      510.84000000000003
+     ],
+     "name": "Paper5_fig2"
+    },
+    {
+     "figure": 3,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.148,
+      0.226,
+      0.462,
+      0.418
+     ],
+     "x_quantity": "True Strain",
+     "y_quantity": "True Stress (MPa)",
+     "page": 3,
+     "bbox_pt": [
+      78.336,
+      167.11200000000002,
+      294.98400000000004,
+      342.936
+     ],
+     "name": "Paper5_fig3"
+    },
+    {
+     "figure": 4,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.148,
+      0.448,
+      0.462,
+      0.646
+     ],
+     "x_quantity": "True Strain",
+     "y_quantity": "True Stress (MPa)",
+     "page": 3,
+     "bbox_pt": [
+      78.336,
+      342.936,
+      294.98400000000004,
+      523.5120000000001
+     ],
+     "name": "Paper5_fig4"
+    },
+    {
+     "figure": 5,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.548,
+      0.334,
+      0.865,
+      0.526
+     ],
+     "x_quantity": "Pressure (GPa)",
+     "y_quantity": "Spall Strength (GPa)",
+     "page": 3,
+     "bbox_pt": [
+      323.136,
+      252.648,
+      541.62,
+      428.47200000000004
+     ],
+     "name": "Paper5_fig5"
+    }
+   ]
+  },
+  "Paper6": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper6_text_formulas_figures.json",
+   "source_sha256": "77937b6aded095b78983cdeca9aff3dff7ff91f28117ff3c44308d02d818a9cc",
+   "figures": [
+    {
+     "figure": 1,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.075,
+      0.075,
+      0.465,
+      0.395
+     ],
+     "x_quantity": "Time [µs]",
+     "y_quantity": "Free Surface Velocity [m/s]",
+     "page": 3,
+     "bbox_pt": [
+      32.74018005371094,
+      47.62205932617187,
+      288.70886047363285,
+      325.41740539550784
+     ],
+     "name": "Paper6_fig1"
+    },
+    {
+     "figure": 2,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.52,
+      0.075,
+      0.915,
+      0.385
+     ],
+     "x_quantity": "Shock Stress [GPa]",
+     "y_quantity": "Spall Strength [GPa]; Pullback Velocity [km/s]",
+     "page": 3,
+     "bbox_pt": [
+      297.63800048828125,
+      47.62205932617187,
+      556.583060913086,
+      317.48039550781255
+     ],
+     "name": "Paper6_fig2"
+    },
+    {
+     "figure": 3,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.545,
+      0.585,
+      0.915,
+      0.84
+     ],
+     "x_quantity": "Time [µs]",
+     "y_quantity": "Free Surface Velocity [m/s]",
+     "page": 3,
+     "bbox_pt": [
+      312.5199005126953,
+      452.40956359863276,
+      556.583060913086,
+      678.6143453979493
+     ],
+     "name": "Paper6_fig3"
+    },
+    {
+     "figure": 4,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.065,
+      0.07,
+      0.415,
+      0.33
+     ],
+     "x_quantity": "Shock Stress [GPa]",
+     "y_quantity": "Spall Strength [GPa]; Pullback Velocity [km/s]",
+     "page": 4,
+     "bbox_pt": [
+      26.78742004394531,
+      43.653554382324224,
+      258.9450604248047,
+      273.82684112548833
+     ],
+     "name": "Paper6_fig4"
+    }
+   ]
+  },
+  "Paper7": {
+   "source": "hc-work/spall/figdev/Paper7_located.json",
+   "source_sha256": "3273081487dedf0370988c2ae275ad36f9d26b0f1db1caadfa3f49929fc6bc23",
+   "figures": [
+    {
+     "figure": 1,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.045,
+      0.655,
+      0.475,
+      0.905
+     ],
+     "x_quantity": "Energy [keV]",
+     "y_quantity": "Intensity (counts)",
+     "page": 3,
+     "bbox_pt": [
+      14.881175231933593,
+      507.950078125,
+      294.64726959228517,
+      730.1782373046875
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper7_fig1.png",
+     "name": "Paper7_fig1"
+    },
+    {
+     "figure": 2,
+     "panel": "c",
+     "kind": "data_plot",
+     "box": [
+      0.515,
+      0.52,
+      0.94,
+      0.79
+     ],
+     "x_quantity": "Size [μm]",
+     "y_quantity": "Number Fraction",
+     "page": 3,
+     "bbox_pt": [
+      294.64726959228517,
+      400.80435852050783,
+      571.43712890625,
+      638.9059576416016
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper7_fig2c.png",
+     "name": "Paper7_fig2c"
+    },
+    {
+     "figure": 5,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.048,
+      0.625,
+      0.48,
+      0.874
+     ],
+     "x_quantity": "Time [μs]",
+     "y_quantity": "Free Surface Velocity [m/s]",
+     "page": 5,
+     "bbox_pt": [
+      16.666916259765625,
+      484.1399182128906,
+      297.6235046386719,
+      705.5744053955078
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper7_fig5.png",
+     "name": "Paper7_fig5"
+    },
+    {
+     "figure": 6,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.505,
+      0.323,
+      0.94,
+      0.553
+     ],
+     "x_quantity": "Shock Stress [GPa]",
+     "y_quantity": "Spall Strength [GPa]; Pullback Velocity [km/s]",
+     "page": 5,
+     "bbox_pt": [
+      288.6947994995117,
+      244.45097509765625,
+      571.43712890625,
+      450.8056943359376
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper7_fig6.png",
+     "name": "Paper7_fig6"
+    }
+   ]
+  },
+  "Paper8": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper8_text_formulas_figures.json",
+   "source_sha256": "b6821dd13410cd544fbe1ce0132086221b16337bef8e4ad633f1239ba2d6743a",
+   "figures": [
+    {
+     "figure": 2,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.13,
+      0.077,
+      0.405,
+      0.235
+     ],
+     "x_quantity": "Time [μs]",
+     "y_quantity": "Free Surface Velocity [m/s]",
+     "page": 3,
+     "bbox_pt": [
+      65.48036010742187,
+      49.20946130371094,
+      252.9923004150391,
+      198.4252471923828
+     ],
+     "name": "Paper8_fig2"
+    },
+    {
+     "figure": 2,
+     "panel": "inset",
+     "kind": "velocity_trace",
+     "box": [
+      0.305,
+      0.078,
+      0.405,
+      0.172
+     ],
+     "x_quantity": "Time [μs]",
+     "y_quantity": "Free Surface Velocity [m/s]",
+     "page": 3,
+     "bbox_pt": [
+      169.6536602783203,
+      50.00316229248047,
+      252.9923004150391,
+      148.42208489990233
+     ],
+     "name": "Paper8_fig2inset"
+    },
+    {
+     "figure": 3,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.142,
+      0.081,
+      0.432,
+      0.228
+     ],
+     "x_quantity": "Peak Stress (GPa)",
+     "y_quantity": "HEL (GPa)",
+     "page": 4,
+     "bbox_pt": [
+      72.62367211914062,
+      52.384265258789064,
+      269.06475244140626,
+      192.86934027099608
+     ],
+     "name": "Paper8_fig3a"
+    },
+    {
+     "figure": 3,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.142,
+      0.232,
+      0.432,
+      0.381
+     ],
+     "x_quantity": "Peak Stress (GPa)",
+     "y_quantity": "Spall Strength (GPa)",
+     "page": 4,
+     "bbox_pt": [
+      72.62367211914062,
+      172.2331145629883,
+      269.06475244140626,
+      314.30559155273437
+     ],
+     "name": "Paper8_fig3b"
+    }
+   ]
+  },
+  "Paper9": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper9_text_formulas_figures.json",
+   "source_sha256": "e3bb5ce6674ed26a88dd30eb9ae1bad6fe24c11bcb53c41cf0f820ea96b1bb23",
+   "figures": [
+    {
+     "figure": 3,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.063,
+      0.427,
+      0.484,
+      0.658
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free surface velocity (m/s)",
+     "page": 4,
+     "bbox_pt": [
+      25.596868041992185,
+      327.00480737304684,
+      300.0191044921875,
+      534.1607654418946
+     ],
+     "name": "Paper9_fig3"
+    },
+    {
+     "figure": 9,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.162,
+      0.077,
+      0.488,
+      0.315
+     ],
+     "x_quantity": "KAM angle (degree)",
+     "y_quantity": "Fraction",
+     "page": 8,
+     "bbox_pt": [
+      84.52919213867189,
+      49.20946130371094,
+      302.40020849609374,
+      261.9213262939453
+     ],
+     "name": "Paper9_fig9a"
+    },
+    {
+     "figure": 9,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.497,
+      0.077,
+      0.84,
+      0.315
+     ],
+     "x_quantity": "KAM angle (degree)",
+     "y_quantity": "Fraction",
+     "page": 8,
+     "bbox_pt": [
+      283.9466524658203,
+      49.20946130371094,
+      511.93736083984373,
+      261.9213262939453
+     ],
+     "name": "Paper9_fig9b"
+    },
+    {
+     "figure": 11,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.162,
+      0.672,
+      0.488,
+      0.912
+     ],
+     "x_quantity": "KAM angle (degree)",
+     "y_quantity": "Fraction",
+     "page": 8,
+     "bbox_pt": [
+      84.52919213867189,
+      521.4615496215821,
+      302.40020849609374,
+      735.7608165893555
+     ],
+     "name": "Paper9_fig11a"
+    },
+    {
+     "figure": 11,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.497,
+      0.672,
+      0.84,
+      0.912
+     ],
+     "x_quantity": "KAM angle (degree)",
+     "y_quantity": "Fraction",
+     "page": 8,
+     "bbox_pt": [
+      283.9466524658203,
+      521.4615496215821,
+      511.93736083984373,
+      735.7608165893555
+     ],
+     "name": "Paper9_fig11b"
+    }
+   ]
+  },
+  "Paper10": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper10_text_formulas_figures.json",
+   "source_sha256": "9aa3a4e9111c4cac898f350b89b01c57a6cae58b27eda22e493f8b18d90d6bf3",
+   "figures": [
+    {
+     "figure": 2,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.27,
+      0.63,
+      0.75,
+      0.927
+     ],
+     "x_quantity": "t (μs)",
+     "y_quantity": "surface velocity (m/s)",
+     "page": 3,
+     "bbox_pt": [
+      136.06300354003906,
+      456.74635620117186,
+      419.0740509033203,
+      699.6017358398437
+     ],
+     "name": "Paper10_fig2"
+    },
+    {
+     "figure": 4,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.29,
+      0.073,
+      0.735,
+      0.39
+     ],
+     "x_quantity": "a / μm",
+     "y_quantity": "n_2D (1/m^2)",
+     "page": 5,
+     "bbox_pt": [
+      146.94804382324216,
+      43.075266113281245,
+      410.91027069091797,
+      300.78418579101566
+     ],
+     "name": "Paper10_fig4"
+    },
+    {
+     "figure": 5,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.27,
+      0.567,
+      0.735,
+      0.905
+     ],
+     "x_quantity": "a / μm",
+     "y_quantity": "Hardness / GPa",
+     "page": 5,
+     "bbox_pt": [
+      136.06300354003906,
+      409.95770507812495,
+      410.91027069091797,
+      683.262841796875
+     ],
+     "name": "Paper10_fig5"
+    },
+    {
+     "figure": 8,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.08,
+      0.075,
+      0.395,
+      0.215
+     ],
+     "x_quantity": "Reaction coordinate",
+     "y_quantity": "Energy / eV",
+     "page": 8,
+     "bbox_pt": [
+      32.655120849609375,
+      44.5606201171875,
+      225.86458587646487,
+      170.81571044921873
+     ],
+     "name": "Paper10_fig8a"
+    },
+    {
+     "figure": 8,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.395,
+      0.075,
+      0.66,
+      0.215
+     ],
+     "x_quantity": "Reaction coordinate",
+     "y_quantity": "Energy / eV",
+     "page": 8,
+     "bbox_pt": [
+      204.0945053100586,
+      44.5606201171875,
+      370.09136962890625,
+      170.81571044921873
+     ],
+     "name": "Paper10_fig8b"
+    },
+    {
+     "figure": 8,
+     "panel": "c",
+     "kind": "data_plot",
+     "box": [
+      0.66,
+      0.075,
+      0.925,
+      0.215
+     ],
+     "x_quantity": "Reaction coordinate",
+     "y_quantity": "Energy / eV",
+     "page": 8,
+     "bbox_pt": [
+      348.3212890625,
+      44.5606201171875,
+      514.3181533813477,
+      170.81571044921873
+     ],
+     "name": "Paper10_fig8c"
+    },
+    {
+     "figure": 8,
+     "panel": "d",
+     "kind": "data_plot",
+     "box": [
+      0.08,
+      0.215,
+      0.395,
+      0.375
+     ],
+     "x_quantity": "Reaction coordinate",
+     "y_quantity": "Energy / eV",
+     "page": 8,
+     "bbox_pt": [
+      32.655120849609375,
+      148.535400390625,
+      225.86458587646487,
+      289.64403076171874
+     ],
+     "name": "Paper10_fig8d"
+    },
+    {
+     "figure": 8,
+     "panel": "e",
+     "kind": "data_plot",
+     "box": [
+      0.395,
+      0.215,
+      0.66,
+      0.375
+     ],
+     "x_quantity": "Reaction coordinate",
+     "y_quantity": "Energy / eV",
+     "page": 8,
+     "bbox_pt": [
+      204.0945053100586,
+      148.535400390625,
+      370.09136962890625,
+      289.64403076171874
+     ],
+     "name": "Paper10_fig8e"
+    },
+    {
+     "figure": 11,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.185,
+      0.283,
+      0.495,
+      0.468
+     ],
+     "x_quantity": "T / μs",
+     "y_quantity": "n_Va / wppm",
+     "page": 12,
+     "bbox_pt": [
+      89.80158233642578,
+      199.03743652343746,
+      280.28978729248047,
+      358.7129919433594
+     ],
+     "name": "Paper10_fig11a"
+    },
+    {
+     "figure": 11,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.505,
+      0.283,
+      0.82,
+      0.468
+     ],
+     "x_quantity": "T / μs",
+     "y_quantity": "normalized nucleation rate",
+     "page": 12,
+     "bbox_pt": [
+      263.9622268676758,
+      199.03743652343746,
+      457.17169189453125,
+      358.7129919433594
+     ],
+     "name": "Paper10_fig11b"
+    },
+    {
+     "figure": 11,
+     "panel": "c",
+     "kind": "data_plot",
+     "box": [
+      0.185,
+      0.468,
+      0.495,
+      0.655
+     ],
+     "x_quantity": "a / μm",
+     "y_quantity": "ȧ / m/s",
+     "page": 12,
+     "bbox_pt": [
+      89.80158233642578,
+      336.43268188476566,
+      280.28978729248047,
+      497.5935913085938
+     ],
+     "name": "Paper10_fig11c"
+    },
+    {
+     "figure": 11,
+     "panel": "d",
+     "kind": "data_plot",
+     "box": [
+      0.505,
+      0.468,
+      0.82,
+      0.655
+     ],
+     "x_quantity": "a / μm",
+     "y_quantity": "ñ",
+     "page": 12,
+     "bbox_pt": [
+      263.9622268676758,
+      336.43268188476566,
+      457.17169189453125,
+      497.5935913085938
+     ],
+     "name": "Paper10_fig11d"
+    },
+    {
+     "figure": 11,
+     "panel": "e",
+     "kind": "data_plot",
+     "box": [
+      0.33,
+      0.655,
+      0.66,
+      0.86
+     ],
+     "x_quantity": "T / μs",
+     "y_quantity": "D",
+     "page": 12,
+     "bbox_pt": [
+      168.71812438964844,
+      475.31328125,
+      370.09136962890625,
+      649.8423767089844
+     ],
+     "name": "Paper10_fig11e"
+    },
+    {
+     "figure": 12,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.185,
+      0.188,
+      0.49,
+      0.385
+     ],
+     "x_quantity": "T / µs",
+     "y_quantity": "n_Va / wppm",
+     "page": 14,
+     "bbox_pt": [
+      89.80158233642578,
+      128.48312133789062,
+      277.5685272216797,
+      297.07080078125
+     ],
+     "name": "Paper10_fig12a"
+    },
+    {
+     "figure": 12,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.525,
+      0.188,
+      0.82,
+      0.385
+     ],
+     "x_quantity": "T / µs",
+     "y_quantity": "normalized nucleation rate ṅ_c",
+     "page": 14,
+     "bbox_pt": [
+      274.8472671508789,
+      128.48312133789062,
+      457.17169189453125,
+      297.07080078125
+     ],
+     "name": "Paper10_fig12b"
+    },
+    {
+     "figure": 12,
+     "panel": "c",
+     "kind": "data_plot",
+     "box": [
+      0.185,
+      0.388,
+      0.49,
+      0.585
+     ],
+     "x_quantity": "a / µm",
+     "y_quantity": "ȧ / m/s",
+     "page": 14,
+     "bbox_pt": [
+      89.80158233642578,
+      277.0185217285156,
+      277.5685272216797,
+      445.606201171875
+     ],
+     "name": "Paper10_fig12c"
+    },
+    {
+     "figure": 12,
+     "panel": "d",
+     "kind": "data_plot",
+     "box": [
+      0.525,
+      0.388,
+      0.82,
+      0.585
+     ],
+     "x_quantity": "a / µm",
+     "y_quantity": "normalized n",
+     "page": 14,
+     "bbox_pt": [
+      274.8472671508789,
+      277.0185217285156,
+      457.17169189453125,
+      445.606201171875
+     ],
+     "name": "Paper10_fig12d"
+    },
+    {
+     "figure": 12,
+     "panel": "e",
+     "kind": "data_plot",
+     "box": [
+      0.37,
+      0.585,
+      0.665,
+      0.785
+     ],
+     "x_quantity": "T / µs",
+     "y_quantity": "D (×10^-2)",
+     "page": 14,
+     "bbox_pt": [
+      190.4882049560547,
+      423.3258911132812,
+      372.8126296997071,
+      594.1416015625
+     ],
+     "name": "Paper10_fig12e"
+    }
+   ]
+  },
+  "Paper11": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper11_text_formulas_figures.json",
+   "source_sha256": "ae30d87144c1ce13a880ce177a01d3106a27876c5e35e2208804897772b292c5",
+   "figures": [
+    {
+     "figure": 2,
+     "panel": "c",
+     "kind": "data_plot",
+     "box": [
+      0.115,
+      0.72,
+      0.415,
+      0.885
+     ],
+     "x_quantity": "2θ (°)",
+     "y_quantity": "Intensity",
+     "page": 4,
+     "bbox_pt": [
+      56.55122009277344,
+      559.5591970825195,
+      258.9450604248047,
+      714.3308898925782
+     ],
+     "name": "Paper11_fig2c"
+    },
+    {
+     "figure": 2,
+     "panel": "d",
+     "kind": "data_plot",
+     "box": [
+      0.443,
+      0.72,
+      0.745,
+      0.885
+     ],
+     "x_quantity": "2θ (°)",
+     "y_quantity": "Intensity",
+     "page": 4,
+     "bbox_pt": [
+      251.80174841308593,
+      559.5591970825195,
+      455.3861407470703,
+      714.3308898925782
+     ],
+     "name": "Paper11_fig2d"
+    },
+    {
+     "figure": 3,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.11,
+      0.69,
+      0.495,
+      0.92
+     ],
+     "x_quantity": "time/μs",
+     "y_quantity": "Particle velocity(km/s)",
+     "page": 5,
+     "bbox_pt": [
+      53.57484008789062,
+      535.7481674194336,
+      306.5671405029297,
+      742.1104244995117
+     ],
+     "name": "Paper11_fig3a"
+    },
+    {
+     "figure": 3,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.535,
+      0.69,
+      0.885,
+      0.92
+     ],
+     "x_quantity": "time/μs",
+     "y_quantity": "Particle velocity(km/s)",
+     "page": 5,
+     "bbox_pt": [
+      306.5671405029297,
+      535.7481674194336,
+      538.7247808837891,
+      742.1104244995117
+     ],
+     "name": "Paper11_fig3b"
+    }
+   ]
+  },
+  "Paper12": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper12_text_formulas_figures.json",
+   "source_sha256": "e8937acfb07aa01b9b5f11a7f24b815c104b45c3162fba06e9dadd477240685c",
+   "figures": [
+    {
+     "figure": 3,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.088,
+      0.122,
+      0.385,
+      0.347
+     ],
+     "x_quantity": "time, ns",
+     "y_quantity": "sample free surface velocity u, m/s",
+     "page": 5,
+     "bbox_pt": [
+      41.61599999999999,
+      86.66700238037109,
+      247.86,
+      293.2098585205078
+     ],
+     "name": "Paper12_fig3a"
+    },
+    {
+     "figure": 3,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.388,
+      0.128,
+      0.56,
+      0.347
+     ],
+     "x_quantity": "time, ns",
+     "y_quantity": "sample free surface velocity u, m/s",
+     "page": 5,
+     "bbox_pt": [
+      225.216,
+      91.52683428955078,
+      354.96000000000004,
+      293.2098585205078
+     ],
+     "name": "Paper12_fig3b"
+    },
+    {
+     "figure": 3,
+     "panel": "c",
+     "kind": "velocity_trace",
+     "box": [
+      0.66,
+      0.128,
+      0.912,
+      0.347
+     ],
+     "x_quantity": "time, ns",
+     "y_quantity": "sample free surface velocity u, m/s",
+     "page": 5,
+     "bbox_pt": [
+      391.68,
+      91.52683428955078,
+      570.384,
+      293.2098585205078
+     ],
+     "name": "Paper12_fig3c"
+    },
+    {
+     "figure": 4,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.088,
+      0.588,
+      0.355,
+      0.792
+     ],
+     "x_quantity": "time, ns",
+     "y_quantity": "sample free surface velocity u, m/s",
+     "page": 5,
+     "bbox_pt": [
+      41.61599999999999,
+      464.11394732666014,
+      229.5,
+      653.647391784668
+     ],
+     "name": "Paper12_fig4a"
+    },
+    {
+     "figure": 4,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.375,
+      0.588,
+      0.643,
+      0.792
+     ],
+     "x_quantity": "time, ns",
+     "y_quantity": "sample free surface velocity u, m/s",
+     "page": 5,
+     "bbox_pt": [
+      217.26,
+      464.11394732666014,
+      405.75600000000003,
+      653.647391784668
+     ],
+     "name": "Paper12_fig4b"
+    },
+    {
+     "figure": 4,
+     "panel": "c",
+     "kind": "data_plot",
+     "box": [
+      0.655,
+      0.588,
+      0.912,
+      0.792
+     ],
+     "x_quantity": "elastic impact stress σEL, GPa",
+     "y_quantity": "maximum compressive strain rate ε̇comp, μs⁻¹",
+     "page": 5,
+     "bbox_pt": [
+      388.62,
+      464.11394732666014,
+      570.384,
+      653.647391784668
+     ],
+     "name": "Paper12_fig4c"
+    },
+    {
+     "figure": 5,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.083,
+      0.125,
+      0.345,
+      0.33
+     ],
+     "x_quantity": "pre-strain, %",
+     "y_quantity": "stress at HEL σHEL and spall strength σsp, GPa",
+     "page": 6,
+     "bbox_pt": [
+      38.556,
+      89.09691833496093,
+      223.38,
+      279.44033477783205
+     ],
+     "name": "Paper12_fig5a"
+    },
+    {
+     "figure": 5,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.36,
+      0.125,
+      0.62,
+      0.33
+     ],
+     "x_quantity": "elastic compressive stress σEL, GPa",
+     "y_quantity": "yield strength σY, σY^sc, GPa",
+     "page": 6,
+     "bbox_pt": [
+      208.07999999999998,
+      89.09691833496093,
+      391.68,
+      279.44033477783205
+     ],
+     "name": "Paper12_fig5b"
+    },
+    {
+     "figure": 5,
+     "panel": "c",
+     "kind": "data_plot",
+     "box": [
+      0.635,
+      0.125,
+      0.915,
+      0.33
+     ],
+     "x_quantity": "tensile strain rate ε̇t, s^-1",
+     "y_quantity": "yield strength σY^sc, GPa",
+     "page": 6,
+     "bbox_pt": [
+      376.38,
+      89.09691833496093,
+      572.22,
+      279.44033477783205
+     ],
+     "name": "Paper12_fig5c"
+    },
+    {
+     "figure": 7,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.195,
+      0.535,
+      0.495,
+      0.78
+     ],
+     "x_quantity": "shear stress τ and τ_EL, GPa",
+     "y_quantity": "twin density N_tw, m^-2",
+     "page": 7,
+     "bbox_pt": [
+      107.10000000000001,
+      421.18543212890626,
+      315.18,
+      643.9277279663087
+     ],
+     "name": "Paper12_fig7a"
+    },
+    {
+     "figure": 7,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.505,
+      0.535,
+      0.815,
+      0.78
+     ],
+     "x_quantity": "normalized shear stress (τ−τ_tw)/τ_tw and (τ_EL−τ_tw)/τ_tw",
+     "y_quantity": "twin density N_tw, m^-2",
+     "page": 7,
+     "bbox_pt": [
+      296.82,
+      421.18543212890626,
+      511.02,
+      643.9277279663087
+     ],
+     "name": "Paper12_fig7b"
+    },
+    {
+     "figure": 8,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.085,
+      0.475,
+      0.49,
+      0.83
+     ],
+     "x_quantity": "time, ns",
+     "y_quantity": "sample free surface velocity u, m/s",
+     "page": 9,
+     "bbox_pt": [
+      39.78,
+      372.58711303710936,
+      312.12,
+      684.4263272094727
+     ],
+     "name": "Paper12_fig8"
+    }
+   ]
+  },
+  "Paper13": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper13_text_formulas_figures.json",
+   "source_sha256": "3a58b5381a8fd2ecc286c751e263ca914cae9f93d26681c06eb915bc2cc4044e",
+   "figures": [
+    {
+     "figure": 2,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.36,
+      0.07,
+      0.65,
+      0.4
+     ],
+     "x_quantity": "Time",
+     "y_quantity": "Free surface velocity",
+     "page": 3,
+     "bbox_pt": [
+      208.07999999999998,
+      43.56,
+      410.04,
+      328.68
+     ],
+     "name": "Paper13_fig2b"
+    },
+    {
+     "figure": 4,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.12,
+      0.063,
+      0.445,
+      0.278
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free Surface Velocity (km/s)",
+     "page": 7,
+     "bbox_pt": [
+      61.199999999999996,
+      38.016,
+      284.58000000000004,
+      232.05600000000004
+     ],
+     "name": "Paper13_fig4a"
+    },
+    {
+     "figure": 4,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.12,
+      0.293,
+      0.445,
+      0.508
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free Surface Velocity (km/s)",
+     "page": 7,
+     "bbox_pt": [
+      61.199999999999996,
+      220.176,
+      284.58000000000004,
+      414.216
+     ],
+     "name": "Paper13_fig4b"
+    },
+    {
+     "figure": 4,
+     "panel": "c",
+     "kind": "velocity_trace",
+     "box": [
+      0.12,
+      0.523,
+      0.445,
+      0.738
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free Surface Velocity (km/s)",
+     "page": 7,
+     "bbox_pt": [
+      61.199999999999996,
+      402.336,
+      284.58000000000004,
+      596.376
+     ],
+     "name": "Paper13_fig4c"
+    },
+    {
+     "figure": 5,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.17,
+      0.06,
+      0.48,
+      0.285
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free Surface Velocity (km/s)",
+     "page": 8,
+     "bbox_pt": [
+      91.80000000000001,
+      35.64,
+      306.0,
+      237.6
+     ],
+     "name": "Paper13_fig5a"
+    },
+    {
+     "figure": 5,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.505,
+      0.06,
+      0.815,
+      0.285
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free Surface Velocity (km/s)",
+     "page": 8,
+     "bbox_pt": [
+      296.82,
+      35.64,
+      511.02,
+      237.6
+     ],
+     "name": "Paper13_fig5b"
+    },
+    {
+     "figure": 6,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.085,
+      0.555,
+      0.415,
+      0.77
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "U-V_p (km/s)",
+     "page": 8,
+     "bbox_pt": [
+      39.78,
+      427.68,
+      266.21999999999997,
+      621.72
+     ],
+     "name": "Paper13_fig6"
+    },
+    {
+     "figure": 7,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.555,
+      0.565,
+      0.875,
+      0.77
+     ],
+     "x_quantity": "Impact Stress (GPa)",
+     "y_quantity": "Pullback Velocity (km/s)",
+     "page": 8,
+     "bbox_pt": [
+      327.42,
+      435.59999999999997,
+      547.74,
+      621.72
+     ],
+     "name": "Paper13_fig7"
+    },
+    {
+     "figure": 8,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.172,
+      0.063,
+      0.482,
+      0.282
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free Surface Velocity (km/s)",
+     "page": 9,
+     "bbox_pt": [
+      93.024,
+      38.016,
+      307.224,
+      235.224
+     ],
+     "name": "Paper13_fig8a"
+    },
+    {
+     "figure": 8,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.505,
+      0.063,
+      0.815,
+      0.282
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free Surface Velocity (km/s)",
+     "page": 9,
+     "bbox_pt": [
+      296.82,
+      38.016,
+      511.02,
+      235.224
+     ],
+     "name": "Paper13_fig8b"
+    },
+    {
+     "figure": 9,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.172,
+      0.674,
+      0.49,
+      0.893
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free Surface Velocity (km/s)",
+     "page": 9,
+     "bbox_pt": [
+      93.024,
+      521.928,
+      312.12,
+      719.136
+     ],
+     "name": "Paper13_fig9a"
+    },
+    {
+     "figure": 9,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.505,
+      0.674,
+      0.815,
+      0.893
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free Surface Velocity (km/s)",
+     "page": 9,
+     "bbox_pt": [
+      296.82,
+      521.928,
+      511.02,
+      719.136
+     ],
+     "name": "Paper13_fig9b"
+    },
+    {
+     "figure": 10,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.125,
+      0.06,
+      0.44,
+      0.275
+     ],
+     "x_quantity": "U̇_fs / C_eff (x10^6 s^-1)",
+     "y_quantity": "Pullback Velocity (km/s)",
+     "page": 10,
+     "bbox_pt": [
+      64.25999999999999,
+      35.64,
+      281.52000000000004,
+      229.68000000000004
+     ],
+     "name": "Paper13_fig10"
+    },
+    {
+     "figure": 11,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.55,
+      0.06,
+      0.87,
+      0.275
+     ],
+     "x_quantity": "Time (µs)",
+     "y_quantity": "Free Surface Velocity (km/s)",
+     "page": 10,
+     "bbox_pt": [
+      324.36,
+      35.64,
+      544.6800000000001,
+      229.68000000000004
+     ],
+     "name": "Paper13_fig11"
+    },
+    {
+     "figure": 12,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.17,
+      0.705,
+      0.485,
+      0.925
+     ],
+     "x_quantity": "Time (µs)",
+     "y_quantity": "Free Surface Velocity (km/s)",
+     "page": 10,
+     "bbox_pt": [
+      91.80000000000001,
+      546.4799999999999,
+      309.06,
+      744.48
+     ],
+     "name": "Paper13_fig12a"
+    },
+    {
+     "figure": 12,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.5,
+      0.705,
+      0.815,
+      0.925
+     ],
+     "x_quantity": "Time (µs)",
+     "y_quantity": "Free Surface Velocity (km/s)",
+     "page": 10,
+     "bbox_pt": [
+      293.76,
+      546.4799999999999,
+      511.02,
+      744.48
+     ],
+     "name": "Paper13_fig12b"
+    }
+   ]
+  },
+  "Paper14": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper14_text_formulas_figures.json",
+   "source_sha256": "b0a0162ca4e0af2d040f7ea48da704109e5162c3d207338c105b096175b2258d",
+   "figures": [
+    {
+     "figure": 2,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.115,
+      0.075,
+      0.44,
+      0.295
+     ],
+     "x_quantity": "2θ (degree)",
+     "y_quantity": "Intensity (a.u.)",
+     "page": 4,
+     "bbox_pt": [
+      56.55122009277344,
+      47.62205932617187,
+      273.82696044921875,
+      246.04730651855468
+     ],
+     "name": "Paper14_fig2a"
+    },
+    {
+     "figure": 3,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.115,
+      0.665,
+      0.44,
+      0.885
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free surface velocity (m s-1)",
+     "page": 4,
+     "bbox_pt": [
+      56.55122009277344,
+      515.9056427001954,
+      273.82696044921875,
+      714.3308898925782
+     ],
+     "name": "Paper14_fig3"
+    },
+    {
+     "figure": 4,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.57,
+      0.075,
+      0.885,
+      0.285
+     ],
+     "x_quantity": "Particle velocity (km s-1)",
+     "y_quantity": "Shock velocity (km s-1)",
+     "page": 4,
+     "bbox_pt": [
+      327.40180053710935,
+      47.62205932617187,
+      538.7247808837891,
+      238.11029663085935
+     ],
+     "name": "Paper14_fig4"
+    },
+    {
+     "figure": 5,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.175,
+      0.095,
+      0.505,
+      0.285
+     ],
+     "x_quantity": "σH (GPa)",
+     "y_quantity": "σsp (GPa)",
+     "page": 5,
+     "bbox_pt": [
+      92.26778015136719,
+      63.4960791015625,
+      312.5199005126953,
+      238.11029663085935
+     ],
+     "name": "Paper14_fig5a"
+    },
+    {
+     "figure": 5,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.51,
+      0.095,
+      0.83,
+      0.285
+     ],
+     "x_quantity": "σH (GPa)",
+     "y_quantity": "ar (×10^8 m s^-2)",
+     "page": 5,
+     "bbox_pt": [
+      291.6852404785156,
+      63.4960791015625,
+      505.98460083007814,
+      238.11029663085935
+     ],
+     "name": "Paper14_fig5b"
+    },
+    {
+     "figure": 8,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.115,
+      0.098,
+      0.475,
+      0.282
+     ],
+     "x_quantity": "Distance from impact surface (μm)",
+     "y_quantity": "Degree of damage",
+     "page": 7,
+     "bbox_pt": [
+      56.55122009277344,
+      65.8771820678711,
+      294.66162048339845,
+      235.72919366455076
+     ],
+     "name": "Paper14_fig8a"
+    },
+    {
+     "figure": 8,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.115,
+      0.29,
+      0.475,
+      0.5
+     ],
+     "x_quantity": "Equivalent diameter (μm)",
+     "y_quantity": "Frequency",
+     "page": 7,
+     "bbox_pt": [
+      56.55122009277344,
+      218.26777191162105,
+      294.66162048339845,
+      408.7560092163086
+     ],
+     "name": "Paper14_fig8b"
+    },
+    {
+     "figure": 8,
+     "panel": "c",
+     "kind": "data_plot",
+     "box": [
+      0.115,
+      0.508,
+      0.475,
+      0.712
+     ],
+     "x_quantity": "Equivalent diameter (μm)",
+     "y_quantity": "Elongation index",
+     "page": 7,
+     "bbox_pt": [
+      56.55122009277344,
+      391.2945874633789,
+      294.66162048339845,
+      577.0206188354492
+     ],
+     "name": "Paper14_fig8c"
+    }
+   ]
+  },
+  "Paper15": {
+   "source": "hc-work/spall/figdev/Paper15_located.json",
+   "source_sha256": "e56101a9322777b97cf75e5f514e2b149c94d5f4c2719ebe77a2ef4516d74df5",
+   "figures": [
+    {
+     "figure": 1,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.146,
+      0.072,
+      0.512,
+      0.262
+     ],
+     "x_quantity": "2θ (°)",
+     "y_quantity": "Intensity (a.u.)",
+     "page": 2,
+     "bbox_pt": [
+      75.00086938476562,
+      45.253439025878905,
+      316.67033740234376,
+      219.9158352661133
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper15_fig1a.png",
+     "name": "Paper15_fig1a"
+    },
+    {
+     "figure": 3,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.09,
+      0.07,
+      0.46,
+      0.285
+     ],
+     "x_quantity": "Particle velocity (km/s)",
+     "y_quantity": "Shock velocity (km/s)",
+     "page": 4,
+     "bbox_pt": [
+      41.66714965820312,
+      43.6655990600586,
+      285.71759765625,
+      238.17599487304688
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper15_fig3.png",
+     "name": "Paper15_fig3"
+    },
+    {
+     "figure": 4,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.54,
+      0.07,
+      0.915,
+      0.285
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free surface velocity (m s^-1)",
+     "page": 4,
+     "bbox_pt": [
+      309.5273974609375,
+      43.6655990600586,
+      556.5540704345703,
+      238.17599487304688
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper15_fig4.png",
+     "name": "Paper15_fig4"
+    },
+    {
+     "figure": 5,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.54,
+      0.32,
+      0.915,
+      0.53
+     ],
+     "x_quantity": "ε̇ (s^-1)",
+     "y_quantity": "σsp (GPa)",
+     "page": 4,
+     "bbox_pt": [
+      309.5273974609375,
+      242.14559478759764,
+      556.5540704345703,
+      432.68639068603517
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper15_fig5.png",
+     "name": "Paper15_fig5"
+    },
+    {
+     "figure": 6,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.125,
+      0.248,
+      0.465,
+      0.503
+     ],
+     "x_quantity": "σH (GPa)",
+     "y_quantity": "σsp (GPa)",
+     "page": 5,
+     "bbox_pt": [
+      62.50072448730469,
+      184.9833560180664,
+      288.693822631836,
+      411.25055114746095
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper15_fig6.png",
+     "name": "Paper15_fig6"
+    },
+    {
+     "figure": 10,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.09,
+      0.075,
+      0.465,
+      0.245
+     ],
+     "x_quantity": "Normalized distance from nearest GB",
+     "y_quantity": "Frequency",
+     "page": 8,
+     "bbox_pt": [
+      41.66714965820312,
+      47.635198974609374,
+      288.693822631836,
+      206.41919555664063
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper15_fig10a.png",
+     "name": "Paper15_fig10a"
+    },
+    {
+     "figure": 10,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.09,
+      0.245,
+      0.465,
+      0.435
+     ],
+     "x_quantity": "Normalized distance from nearest GB (μm)",
+     "y_quantity": "Equivalent void diameter (μm)",
+     "page": 8,
+     "bbox_pt": [
+      41.66714965820312,
+      182.60159606933593,
+      288.693822631836,
+      357.2639923095703
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper15_fig10b.png",
+     "name": "Paper15_fig10b"
+    },
+    {
+     "figure": 11,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.09,
+      0.515,
+      0.465,
+      0.625
+     ],
+     "x_quantity": "Misorientation angle (°)",
+     "y_quantity": "Frequency",
+     "page": 8,
+     "bbox_pt": [
+      41.66714965820312,
+      396.9599914550781,
+      288.693822631836,
+      508.1087890625
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper15_fig11a.png",
+     "name": "Paper15_fig11a"
+    },
+    {
+     "figure": 11,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.09,
+      0.625,
+      0.465,
+      0.755
+     ],
+     "x_quantity": "Misorientation angle (°)",
+     "y_quantity": "P (X=1|θ)",
+     "page": 8,
+     "bbox_pt": [
+      41.66714965820312,
+      484.2911895751953,
+      288.693822631836,
+      611.3183868408204
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper15_fig11b.png",
+     "name": "Paper15_fig11b"
+    }
+   ]
+  },
+  "Paper16": {
+   "source": "hc-work/spall/figdev/Paper16_located.json",
+   "source_sha256": "ed28d0bb79a63afb371055b349cdd3213526887af962e56d639069b87e65f735",
+   "figures": [
+    {
+     "figure": 4,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.22,
+      0.125,
+      0.81,
+      0.66
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Particle/Free surface velocity (m/s)",
+     "page": 9,
+     "bbox_pt": [
+      93.60000000000001,
+      74.8,
+      388.44000000000005,
+      459.00000000000006
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper16_fig4.png",
+     "name": "Paper16_fig4"
+    },
+    {
+     "figure": 5,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.2,
+      0.135,
+      0.795,
+      0.6
+     ],
+     "x_quantity": "Particle velocity (km/s)",
+     "y_quantity": "Stress (GPa)",
+     "page": 11,
+     "bbox_pt": [
+      84.24000000000001,
+      81.60000000000001,
+      381.42,
+      418.2
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper16_fig5.png",
+     "name": "Paper16_fig5"
+    },
+    {
+     "figure": 6,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.2,
+      0.415,
+      0.8,
+      0.875
+     ],
+     "x_quantity": "Volume ratio (V/V0)",
+     "y_quantity": "Stress/Pressure (GPa)",
+     "page": 16,
+     "bbox_pt": [
+      84.24000000000001,
+      272.0,
+      383.76000000000005,
+      605.2
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper16_fig6.png",
+     "name": "Paper16_fig6"
+    }
+   ]
+  },
+  "Paper17": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper17_text_formulas_figures.json",
+   "source_sha256": "6f615404e31cad64f66c9858a4945fac70aca6471363193e386dab43e4f39b08",
+   "figures": [
+    {
+     "figure": 3,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.205,
+      0.288,
+      0.762,
+      0.484
+     ],
+     "x_quantity": "Shifted Time (μs)",
+     "y_quantity": "Velocity (m/s)",
+     "page": 6,
+     "bbox_pt": [
+      113.22,
+      221.12235186767575,
+      478.584,
+      404.17602044677733
+     ],
+     "name": "Paper17_fig3b"
+    },
+    {
+     "figure": 4,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.235,
+      0.288,
+      0.73,
+      0.468
+     ],
+     "x_quantity": "Shifted Time (μs)",
+     "y_quantity": "Velocity (m/s)",
+     "page": 7,
+     "bbox_pt": [
+      131.57999999999998,
+      221.12235186767575,
+      459.0,
+      391.2164686889649
+     ],
+     "name": "Paper17_fig4b"
+    },
+    {
+     "figure": 5,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.19,
+      0.236,
+      0.766,
+      0.448
+     ],
+     "x_quantity": "Shifted Time (μs)",
+     "y_quantity": "Velocity (m/s)",
+     "page": 8,
+     "bbox_pt": [
+      104.04,
+      179.00380865478513,
+      481.03200000000004,
+      375.01702899169925
+     ],
+     "name": "Paper17_fig5b"
+    },
+    {
+     "figure": 6,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.265,
+      0.24,
+      0.725,
+      0.418
+     ],
+     "x_quantity": "Shifted Time (μs)",
+     "y_quantity": "Velocity (m/s)",
+     "page": 9,
+     "bbox_pt": [
+      149.94000000000003,
+      182.24369659423826,
+      455.94,
+      350.7178694458008
+     ],
+     "name": "Paper17_fig6b"
+    },
+    {
+     "figure": 7,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.318,
+      0.655,
+      0.722,
+      0.8
+     ],
+     "x_quantity": "Shifted Time (μs)",
+     "y_quantity": "Velocity (m/s)",
+     "page": 9,
+     "bbox_pt": [
+      182.376,
+      518.3820703125,
+      454.104,
+      660.1271676635743
+     ],
+     "name": "Paper17_fig7b"
+    },
+    {
+     "figure": 8,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.515,
+      0.558,
+      0.915,
+      0.868
+     ],
+     "x_quantity": "Impact Stress (GPa)",
+     "y_quantity": "Pullback Velocity (m/s)",
+     "page": 10,
+     "bbox_pt": [
+      302.94,
+      439.8147877807618,
+      572.22,
+      715.2052626342773
+     ],
+     "name": "Paper17_fig8"
+    },
+    {
+     "figure": 12,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.087,
+      0.628,
+      0.482,
+      0.805
+     ],
+     "x_quantity": "Impact Stress (GPa)",
+     "y_quantity": "Spall Strength (GPa)",
+     "page": 13,
+     "bbox_pt": [
+      41.00399999999999,
+      496.5128267211914,
+      307.224,
+      664.1770275878906
+     ],
+     "name": "Paper17_fig12"
+    }
+   ]
+  },
+  "Paper18": {
+   "source": "hc-work/spall/figdev/Paper18_located.json",
+   "source_sha256": "30ab26f5972cc01a6eab35ca00bc01233b38b522bcec7d315b6d1d9c21c20ad6",
+   "figures": [
+    {
+     "figure": 4,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.088,
+      0.293,
+      0.478,
+      0.497
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free surface Velocity (mm/μs)",
+     "page": 4,
+     "bbox_pt": [
+      41.61599999999999,
+      225.17221179199217,
+      304.776,
+      414.70565625
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper18_fig4a.png",
+     "name": "Paper18_fig4a"
+    },
+    {
+     "figure": 4,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.088,
+      0.484,
+      0.478,
+      0.676
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free Surface Velocity (mm/μs)",
+     "page": 4,
+     "bbox_pt": [
+      41.61599999999999,
+      379.8768609008789,
+      304.776,
+      559.6906415405274
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper18_fig4b.png",
+     "name": "Paper18_fig4b"
+    },
+    {
+     "figure": 4,
+     "panel": "c",
+     "kind": "velocity_trace",
+     "box": [
+      0.088,
+      0.692,
+      0.478,
+      0.885
+     ],
+     "x_quantity": "Time(μs)",
+     "y_quantity": "Free surface Velocity (mm/μs)",
+     "page": 4,
+     "bbox_pt": [
+      41.61599999999999,
+      548.3510337524414,
+      304.776,
+      728.9747863769531
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper18_fig4c.png",
+     "name": "Paper18_fig4c"
+    }
+   ]
+  },
+  "Paper19": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper19_text_formulas_figures.json",
+   "source_sha256": "42137406b4e8fadaee62e33eb3b82ffdf0a6d51b566d1b58dfe9276919334263",
+   "figures": [
+    {
+     "figure": 3,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.165,
+      0.085,
+      0.5,
+      0.262
+     ],
+     "x_quantity": "True Strain",
+     "y_quantity": "True Stress (MPa)",
+     "page": 5,
+     "bbox_pt": [
+      86.31502014160158,
+      55.55906921386719,
+      309.5435205078125,
+      219.85517388916017
+     ],
+     "name": "Paper19_fig3a"
+    },
+    {
+     "figure": 3,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.51,
+      0.082,
+      0.8,
+      0.262
+     ],
+     "x_quantity": "True Strain",
+     "y_quantity": "True stress (MPa)",
+     "page": 5,
+     "bbox_pt": [
+      291.6852404785156,
+      53.177966247558594,
+      488.1263208007813,
+      219.85517388916017
+     ],
+     "name": "Paper19_fig3b"
+    },
+    {
+     "figure": 5,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.115,
+      0.615,
+      0.5,
+      0.885
+     ],
+     "x_quantity": "time (μsec)",
+     "y_quantity": "U_p (m/sec)",
+     "page": 6,
+     "bbox_pt": [
+      56.55122009277344,
+      476.2205932617187,
+      309.5435205078125,
+      714.3308898925782
+     ],
+     "name": "Paper19_fig5a"
+    },
+    {
+     "figure": 5,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.522,
+      0.615,
+      0.9,
+      0.885
+     ],
+     "x_quantity": "time (μsec)",
+     "y_quantity": "U_p (m/sec)",
+     "page": 6,
+     "bbox_pt": [
+      298.82855249023436,
+      476.2205932617187,
+      547.6539208984375,
+      714.3308898925782
+     ],
+     "name": "Paper19_fig5b"
+    }
+   ]
+  },
+  "Paper20": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper20_text_formulas_figures.json",
+   "source_sha256": "e00d40ea2c35eb2d20948ec7765d87c05bff313e3388add036ef42bb7213b253",
+   "figures": [
+    {
+     "figure": 1,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.522,
+      0.612,
+      0.814,
+      0.892
+     ],
+     "x_quantity": "True Strain (%)",
+     "y_quantity": "True Stress (MPa)",
+     "page": 2,
+     "bbox_pt": [
+      298.82855249023436,
+      473.83949029541014,
+      496.4601848144531,
+      719.8867968139649
+     ],
+     "name": "Paper20_fig1"
+    },
+    {
+     "figure": 4,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.215,
+      0.073,
+      0.488,
+      0.282
+     ],
+     "x_quantity": "Time (µs)",
+     "y_quantity": "Free Surface Velocity (mm/µs)",
+     "page": 5,
+     "bbox_pt": [
+      116.0788201904297,
+      46.03465734863281,
+      302.40020849609374,
+      235.72919366455076
+     ],
+     "name": "Paper20_fig4a"
+    },
+    {
+     "figure": 4,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.505,
+      0.073,
+      0.78,
+      0.282
+     ],
+     "x_quantity": "Time (µs)",
+     "y_quantity": "Free Surface Velocity (mm/µs)",
+     "page": 5,
+     "bbox_pt": [
+      288.7088604736328,
+      46.03465734863281,
+      476.22080078125003,
+      235.72919366455076
+     ],
+     "name": "Paper20_fig4b"
+    },
+    {
+     "figure": 5,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.068,
+      0.472,
+      0.462,
+      0.747
+     ],
+     "x_quantity": "Particle Velocity (mm/µs)",
+     "y_quantity": "Shock Velocity (mm/µs)",
+     "page": 5,
+     "bbox_pt": [
+      28.573248046875,
+      362.72135186767576,
+      286.92303247070316,
+      604.8001534423828
+     ],
+     "name": "Paper20_fig5"
+    }
+   ]
+  },
+  "Paper21": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper21_text_formulas_figures.json",
+   "source_sha256": "bdd8229e59663cdc8b681dec8c52d9bc85185dd5d2033bd6c495af064c79ff8e",
+   "figures": [
+    {
+     "figure": 1,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.522,
+      0.178,
+      0.928,
+      0.478
+     ],
+     "x_quantity": "2θ (degree)",
+     "y_quantity": "Intensity (a.u.)",
+     "page": 2,
+     "bbox_pt": [
+      298.82855249023436,
+      129.3732611694336,
+      564.3216489257812,
+      391.2945874633789
+     ],
+     "name": "Paper21_fig1"
+    },
+    {
+     "figure": 4,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.215,
+      0.565,
+      0.49,
+      0.735
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free surface velocity (m/s)",
+     "page": 3,
+     "bbox_pt": [
+      116.0788201904297,
+      436.5355438232421,
+      303.5907604980469,
+      595.2757415771484
+     ],
+     "name": "Paper21_fig4a"
+    },
+    {
+     "figure": 4,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.515,
+      0.565,
+      0.79,
+      0.735
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free surface velocity (m/s)",
+     "page": 3,
+     "bbox_pt": [
+      294.66162048339845,
+      436.5355438232421,
+      482.17356079101563,
+      595.2757415771484
+     ],
+     "name": "Paper21_fig4b"
+    },
+    {
+     "figure": 5,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.485,
+      0.072,
+      0.94,
+      0.36
+     ],
+     "x_quantity": "Particle velocity (km/s)",
+     "y_quantity": "Shock velocity (km/s)",
+     "page": 4,
+     "bbox_pt": [
+      276.80334045410154,
+      45.240956359863276,
+      571.4649609375,
+      297.6378707885742
+     ],
+     "name": "Paper21_fig5"
+    },
+    {
+     "figure": 6,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.062,
+      0.068,
+      0.333,
+      0.24
+     ],
+     "x_quantity": "2θ (degree)",
+     "y_quantity": "Intensity (a.u.)",
+     "page": 5,
+     "bbox_pt": [
+      25.001592041015623,
+      42.06615240478516,
+      210.13242834472658,
+      202.39375213623046
+     ],
+     "name": "Paper21_fig6a"
+    },
+    {
+     "figure": 6,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.335,
+      0.068,
+      0.404,
+      0.24
+     ],
+     "x_quantity": "2θ (degree)",
+     "y_quantity": "Intensity (a.u.)",
+     "page": 5,
+     "bbox_pt": [
+      187.51194030761718,
+      42.06615240478516,
+      252.3970244140625,
+      202.39375213623046
+     ],
+     "name": "Paper21_fig6a"
+    },
+    {
+     "figure": 6,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.062,
+      0.247,
+      0.333,
+      0.413
+     ],
+     "x_quantity": "2θ (degree)",
+     "y_quantity": "Intensity (a.u.)",
+     "page": 5,
+     "bbox_pt": [
+      25.001592041015623,
+      184.13862939453125,
+      210.13242834472658,
+      339.7040231933594
+     ],
+     "name": "Paper21_fig6b"
+    },
+    {
+     "figure": 6,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.335,
+      0.247,
+      0.404,
+      0.413
+     ],
+     "x_quantity": "2θ (degree)",
+     "y_quantity": "Intensity (a.u.)",
+     "page": 5,
+     "bbox_pt": [
+      187.51194030761718,
+      184.13862939453125,
+      252.3970244140625,
+      339.7040231933594
+     ],
+     "name": "Paper21_fig6b"
+    },
+    {
+     "figure": 7,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.062,
+      0.668,
+      0.404,
+      0.912
+     ],
+     "x_quantity": "Pressure (GPa)",
+     "y_quantity": "Spall strength (GPa)",
+     "page": 5,
+     "bbox_pt": [
+      25.001592041015623,
+      518.286745666504,
+      252.3970244140625,
+      735.7608165893555
+     ],
+     "name": "Paper21_fig7"
+    }
+   ]
+  },
+  "Paper22": {
+   "source": "hc-work/spall/figdev/Paper22_located.json",
+   "source_sha256": "e1c6ce4d34e51e98e394f8abb65486b11378e5ae1f6c874f4375fda2c873a188",
+   "figures": [
+    {
+     "figure": 2,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.558,
+      0.044,
+      0.872,
+      0.252
+     ],
+     "x_quantity": "Time (10^-6 sec)",
+     "y_quantity": "Free Surface Velocity (m/sec)",
+     "page": 3,
+     "bbox_pt": [
+      329.25600000000003,
+      22.968,
+      545.904,
+      211.464
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper22_fig2.png",
+     "name": "Paper22_fig2"
+    },
+    {
+     "figure": 3,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.565,
+      0.04,
+      0.87,
+      0.245
+     ],
+     "x_quantity": "Initial Temperature, °C",
+     "y_quantity": "Spall strength, GPa",
+     "page": 4,
+     "bbox_pt": [
+      333.53999999999996,
+      19.8,
+      544.6800000000001,
+      205.92000000000002
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper22_fig3.png",
+     "name": "Paper22_fig3"
+    },
+    {
+     "figure": 4,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.56,
+      0.665,
+      0.875,
+      0.905
+     ],
+     "x_quantity": "Time (10^-6 s)",
+     "y_quantity": "Free surface velocity (m/s)",
+     "page": 4,
+     "bbox_pt": [
+      330.48,
+      514.8000000000001,
+      547.74,
+      728.64
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper22_fig4.png",
+     "name": "Paper22_fig4"
+    },
+    {
+     "figure": 5,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.135,
+      0.712,
+      0.47,
+      0.865
+     ],
+     "x_quantity": "Strain rate (s^-1)",
+     "y_quantity": "Spall Strength (GPa)",
+     "page": 5,
+     "bbox_pt": [
+      70.38000000000001,
+      552.024,
+      299.88,
+      696.96
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper22_fig5.png",
+     "name": "Paper22_fig5"
+    },
+    {
+     "figure": 6,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.565,
+      0.712,
+      0.9,
+      0.865
+     ],
+     "x_quantity": "Strain rate (s^-1)",
+     "y_quantity": "Spall strength (GPa)",
+     "page": 5,
+     "bbox_pt": [
+      333.53999999999996,
+      552.024,
+      563.0400000000001,
+      696.96
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper22_fig6.png",
+     "name": "Paper22_fig6"
+    },
+    {
+     "figure": 7,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.125,
+      0.038,
+      0.45,
+      0.252
+     ],
+     "x_quantity": "Time (10^-6 s)",
+     "y_quantity": "Free surface velocity (m/s)",
+     "page": 6,
+     "bbox_pt": [
+      64.25999999999999,
+      18.216,
+      287.64000000000004,
+      211.464
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper22_fig7.png",
+     "name": "Paper22_fig7"
+    },
+    {
+     "figure": 8,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.555,
+      0.672,
+      0.865,
+      0.898
+     ],
+     "x_quantity": "Initial Temperature, °C",
+     "y_quantity": "Spall Strength, GPa",
+     "page": 6,
+     "bbox_pt": [
+      327.42,
+      520.344,
+      541.62,
+      723.096
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper22_fig8.png",
+     "name": "Paper22_fig8"
+    },
+    {
+     "figure": 9,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.068,
+      0.705,
+      0.41,
+      0.88
+     ],
+     "x_quantity": "Strain rate (s^-1)",
+     "y_quantity": "Spall Strength (GPa)",
+     "page": 7,
+     "bbox_pt": [
+      29.376,
+      546.4799999999999,
+      263.15999999999997,
+      708.84
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper22_fig9.png",
+     "name": "Paper22_fig9"
+    }
+   ]
+  },
+  "Paper23": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper23_text_formulas_figures.json",
+   "source_sha256": "93f6a90e68afaee61117cdb4e5a498f8222c08541f4fa26b21ae9ee479dd415c",
+   "figures": [
+    {
+     "figure": 2,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.104,
+      0.338,
+      0.422,
+      0.62
+     ],
+     "x_quantity": "t (μs)",
+     "y_quantity": "Freesurface velocity (m/s)",
+     "page": 3,
+     "bbox_pt": [
+      50.00318408203125,
+      256.3654193725586,
+      263.1119924316406,
+      504.0001278686523
+     ],
+     "name": "Paper23_fig2a"
+    },
+    {
+     "figure": 2,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.418,
+      0.338,
+      0.668,
+      0.6
+     ],
+     "x_quantity": "t (μs)",
+     "y_quantity": "Freesurface velocity (m/s)",
+     "page": 3,
+     "bbox_pt": [
+      236.91984838867185,
+      256.3654193725586,
+      409.549888671875,
+      488.12610809326173
+     ],
+     "name": "Paper23_fig2b"
+    },
+    {
+     "figure": 2,
+     "panel": "c",
+     "kind": "velocity_trace",
+     "box": [
+      0.664,
+      0.338,
+      0.915,
+      0.6
+     ],
+     "x_quantity": "t (μs)",
+     "y_quantity": "Freesurface velocity (m/s)",
+     "page": 3,
+     "bbox_pt": [
+      383.35774462890623,
+      256.3654193725586,
+      556.583060913086,
+      488.12610809326173
+     ],
+     "name": "Paper23_fig2c"
+    },
+    {
+     "figure": 3,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.095,
+      0.073,
+      0.31,
+      0.335
+     ],
+     "x_quantity": "strain rate (s^-1)",
+     "y_quantity": "σt (GPa)",
+     "page": 4,
+     "bbox_pt": [
+      44.64570007324219,
+      46.03465734863281,
+      196.44108032226563,
+      277.79534606933595
+     ],
+     "name": "Paper23_fig3a"
+    },
+    {
+     "figure": 3,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.355,
+      0.073,
+      0.615,
+      0.335
+     ],
+     "x_quantity": "strain rate (s^-1)",
+     "y_quantity": "σsp (GPa)",
+     "page": 4,
+     "bbox_pt": [
+      199.4174603271484,
+      46.03465734863281,
+      378.0002606201172,
+      277.79534606933595
+     ],
+     "name": "Paper23_fig3b"
+    },
+    {
+     "figure": 3,
+     "panel": "c",
+     "kind": "data_plot",
+     "box": [
+      0.635,
+      0.073,
+      0.875,
+      0.335
+     ],
+     "x_quantity": "strain rate (s^-1)",
+     "y_quantity": "ara (ms^-2)",
+     "page": 4,
+     "bbox_pt": [
+      366.0947406005859,
+      46.03465734863281,
+      532.7720208740235,
+      277.79534606933595
+     ],
+     "name": "Paper23_fig3c"
+    },
+    {
+     "figure": 3,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.49,
+      0.19,
+      0.605,
+      0.29
+     ],
+     "x_quantity": "σH (GPa)",
+     "y_quantity": "σsp (GPa)",
+     "page": 4,
+     "bbox_pt": [
+      279.77972045898434,
+      138.89767303466795,
+      372.04750061035156,
+      242.07880157470703
+     ],
+     "name": "Paper23_fig3"
+    },
+    {
+     "figure": 5,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.125,
+      0.068,
+      0.525,
+      0.355
+     ],
+     "x_quantity": "σH (GPa)",
+     "y_quantity": "Damage",
+     "page": 6,
+     "bbox_pt": [
+      62.50398010253906,
+      42.06615240478516,
+      324.4254205322266,
+      293.66936584472654
+     ],
+     "name": "Paper23_fig5a"
+    },
+    {
+     "figure": 5,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.535,
+      0.068,
+      0.85,
+      0.355
+     ],
+     "x_quantity": "τ (μs)",
+     "y_quantity": "Damage",
+     "page": 6,
+     "bbox_pt": [
+      306.5671405029297,
+      42.06615240478516,
+      517.8901208496094,
+      293.66936584472654
+     ],
+     "name": "Paper23_fig5b"
+    }
+   ]
+  },
+  "Paper24": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper24_text_formulas_figures.json",
+   "source_sha256": "a9917f5f4daaa2d72652da5d3d3647f58bd3410aab75bd825c327d03d64b30fa",
+   "figures": [
+    {
+     "figure": 3,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.08,
+      0.075,
+      0.475,
+      0.385
+     ],
+     "x_quantity": "t (µs)",
+     "y_quantity": "Free surface velocity (m/s)",
+     "page": 4,
+     "bbox_pt": [
+      35.71656005859375,
+      47.62205932617187,
+      294.66162048339845,
+      317.48039550781255
+     ],
+     "name": "Paper24_fig3"
+    },
+    {
+     "figure": 4,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.115,
+      0.095,
+      0.505,
+      0.425
+     ],
+     "x_quantity": "t (μs)",
+     "y_quantity": "Free surface velocity (m/s)",
+     "page": 5,
+     "bbox_pt": [
+      56.55122009277344,
+      63.4960791015625,
+      312.5199005126953,
+      349.22843505859373
+     ],
+     "name": "Paper24_fig4a"
+    },
+    {
+     "figure": 4,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.51,
+      0.095,
+      0.885,
+      0.425
+     ],
+     "x_quantity": "t (μs)",
+     "y_quantity": "Free surface velocity (m/s)",
+     "page": 5,
+     "bbox_pt": [
+      291.6852404785156,
+      63.4960791015625,
+      538.7247808837891,
+      349.22843505859373
+     ],
+     "name": "Paper24_fig4b"
+    },
+    {
+     "figure": 5,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.08,
+      0.49,
+      0.47,
+      0.77
+     ],
+     "x_quantity": "σH (GPa)",
+     "y_quantity": "σsp (GPa)",
+     "page": 5,
+     "bbox_pt": [
+      35.71656005859375,
+      377.0079696655273,
+      291.6852404785156,
+      623.055276184082
+     ],
+     "name": "Paper24_fig5"
+    },
+    {
+     "figure": 6,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.115,
+      0.068,
+      0.51,
+      0.405
+     ],
+     "x_quantity": "t (μs)",
+     "y_quantity": "Free surface velocity (m/s)",
+     "page": 6,
+     "bbox_pt": [
+      56.55122009277344,
+      42.06615240478516,
+      315.49628051757816,
+      333.35441528320314
+     ],
+     "name": "Paper24_fig6a"
+    },
+    {
+     "figure": 6,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.51,
+      0.068,
+      0.88,
+      0.405
+     ],
+     "x_quantity": "strain rate ε̇ (s^-1)",
+     "y_quantity": "σsp (GPa)",
+     "page": 6,
+     "bbox_pt": [
+      291.6852404785156,
+      42.06615240478516,
+      535.7484008789063,
+      333.35441528320314
+     ],
+     "name": "Paper24_fig6b"
+    },
+    {
+     "figure": 10,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.105,
+      0.567,
+      0.468,
+      0.762
+     ],
+     "x_quantity": "Twin density (mm^-2)",
+     "y_quantity": "Δσ_tw (GPa)",
+     "page": 8,
+     "bbox_pt": [
+      50.59846008300781,
+      438.1229458007812,
+      290.49468847656254,
+      616.7056682739258
+     ],
+     "name": "Paper24_fig10"
+    }
+   ]
+  },
+  "Paper25": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper25_text_formulas_figures.json",
+   "source_sha256": "ce2d9278c05532d3074b195f075e0c34cea0a22cd9f243d1ea418c2b007d0b35",
+   "figures": [
+    {
+     "figure": 1,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.522,
+      0.085,
+      0.905,
+      0.405
+     ],
+     "x_quantity": "2θ (Degrees)",
+     "y_quantity": "Intensity (Counts)",
+     "page": 2,
+     "bbox_pt": [
+      298.82855249023436,
+      55.55906921386719,
+      550.6303009033203,
+      333.35441528320314
+     ],
+     "name": "Paper25_fig1a"
+    },
+    {
+     "figure": 2,
+     "panel": "c",
+     "kind": "data_plot",
+     "box": [
+      0.632,
+      0.087,
+      0.885,
+      0.227
+     ],
+     "x_quantity": "Grain size (μm)",
+     "y_quantity": "Percentage (%)",
+     "page": 3,
+     "bbox_pt": [
+      364.3089125976562,
+      57.14647119140625,
+      538.7247808837891,
+      192.07563928222655
+     ],
+     "name": "Paper25_fig2c"
+    },
+    {
+     "figure": 2,
+     "panel": "f",
+     "kind": "data_plot",
+     "box": [
+      0.632,
+      0.239,
+      0.885,
+      0.378
+     ],
+     "x_quantity": "Grain size (μm)",
+     "y_quantity": "Percentage (%)",
+     "page": 3,
+     "bbox_pt": [
+      364.3089125976562,
+      177.78902148437498,
+      538.7247808837891,
+      311.9244885864258
+     ],
+     "name": "Paper25_fig2f"
+    },
+    {
+     "figure": 2,
+     "panel": "i",
+     "kind": "data_plot",
+     "box": [
+      0.632,
+      0.391,
+      0.885,
+      0.531
+     ],
+     "x_quantity": "Grain size (μm)",
+     "y_quantity": "Percentage (%)",
+     "page": 3,
+     "bbox_pt": [
+      364.3089125976562,
+      298.4315717773438,
+      538.7247808837891,
+      433.3607398681641
+     ],
+     "name": "Paper25_fig2i"
+    },
+    {
+     "figure": 3,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.083,
+      0.345,
+      0.468,
+      0.557
+     ],
+     "x_quantity": "Distance (μm)",
+     "y_quantity": "Counts",
+     "page": 4,
+     "bbox_pt": [
+      37.50238806152344,
+      261.9213262939453,
+      290.49468847656254,
+      453.99696557617193
+     ],
+     "name": "Paper25_fig3b"
+    },
+    {
+     "figure": 6,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.065,
+      0.075,
+      0.475,
+      0.305
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free surface velocity (m/s)",
+     "page": 5,
+     "bbox_pt": [
+      26.78742004394531,
+      47.62205932617187,
+      294.66162048339845,
+      253.98431640625
+     ],
+     "name": "Paper25_fig6"
+    },
+    {
+     "figure": 8,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.06,
+      0.075,
+      0.405,
+      0.31
+     ],
+     "x_quantity": "σH (GPa)",
+     "y_quantity": "σsp (GPa); a_re (10^9 ms^-2)",
+     "page": 6,
+     "bbox_pt": [
+      23.811040039062497,
+      47.62205932617187,
+      252.9923004150391,
+      257.9528213500977
+     ],
+     "name": "Paper25_fig8"
+    },
+    {
+     "figure": 10,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.065,
+      0.075,
+      0.4,
+      0.31
+     ],
+     "x_quantity": "σH (GPa)",
+     "y_quantity": "Damage degree",
+     "page": 7,
+     "bbox_pt": [
+      26.78742004394531,
+      47.62205932617187,
+      250.01592041015627,
+      257.9528213500977
+     ],
+     "name": "Paper25_fig10"
+    }
+   ]
+  },
+  "Paper26": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper26_text_formulas_figures.json",
+   "source_sha256": "db63a2862df6113ad229ddf00bb128abf3dc683052ff691161bfbcc54eacbde4",
+   "figures": [
+    {
+     "figure": 3,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.04,
+      0.285,
+      0.42,
+      0.565
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Longitudinal Stress (GPa)",
+     "page": 7,
+     "bbox_pt": [
+      11.87944091796875,
+      213.83999999999997,
+      261.3477001953125,
+      459.35999999999996
+     ],
+     "name": "Paper26_fig3"
+    },
+    {
+     "figure": 5,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.49,
+      0.265,
+      0.86,
+      0.565
+     ],
+     "x_quantity": "Particle Velocity (mm μs^-1)",
+     "y_quantity": "Stress (GPa)",
+     "page": 7,
+     "bbox_pt": [
+      279.1668615722656,
+      198.0,
+      522.695400390625,
+      459.35999999999996
+     ],
+     "name": "Paper26_fig5"
+    },
+    {
+     "figure": 4,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.04,
+      0.625,
+      0.42,
+      0.885
+     ],
+     "x_quantity": "Particle Velocity (mm μs^-1)",
+     "y_quantity": "Shock Velocity (mm μs^-1)",
+     "page": 7,
+     "bbox_pt": [
+      11.87944091796875,
+      483.12,
+      261.3477001953125,
+      712.8000000000001
+     ],
+     "name": "Paper26_fig4"
+    },
+    {
+     "figure": 6,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.118,
+      0.058,
+      0.505,
+      0.388
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Longitudinal Stress in PMMA (GPa)",
+     "page": 8,
+     "bbox_pt": [
+      58.209260498046866,
+      34.056000000000004,
+      311.8353240966797,
+      319.17600000000004
+     ],
+     "name": "Paper26_fig6a"
+    },
+    {
+     "figure": 6,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.535,
+      0.055,
+      0.93,
+      0.388
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Longitudinal Stress in PMMA (GPa)",
+     "page": 8,
+     "bbox_pt": [
+      305.89560363769533,
+      31.68,
+      564.2734436035157,
+      319.17600000000004
+     ],
+     "name": "Paper26_fig6b"
+    },
+    {
+     "figure": 7,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.118,
+      0.468,
+      0.505,
+      0.807
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Lateral Stress (GPa)",
+     "page": 8,
+     "bbox_pt": [
+      58.209260498046866,
+      358.776,
+      311.8353240966797,
+      651.024
+     ],
+     "name": "Paper26_fig7"
+    },
+    {
+     "figure": 8,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.535,
+      0.468,
+      0.93,
+      0.81
+     ],
+     "x_quantity": "Specimen Thickness (mm)",
+     "y_quantity": "Pull Back Stress (GPa)",
+     "page": 8,
+     "bbox_pt": [
+      305.89560363769533,
+      358.776,
+      564.2734436035157,
+      653.4000000000001
+     ],
+     "name": "Paper26_fig8"
+    },
+    {
+     "figure": 9,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.045,
+      0.045,
+      0.415,
+      0.285
+     ],
+     "x_quantity": "Longitudinal Stress (GPa)",
+     "y_quantity": "Pull Back Stress (GPa)",
+     "page": 9,
+     "bbox_pt": [
+      14.849301147460936,
+      23.759999999999998,
+      258.3778399658203,
+      237.6
+     ],
+     "name": "Paper26_fig9"
+    },
+    {
+     "figure": 10,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.045,
+      0.345,
+      0.465,
+      0.585
+     ],
+     "x_quantity": "Longitudinal Stress (GPa)",
+     "y_quantity": "2 Tau (GPa)",
+     "page": 9,
+     "bbox_pt": [
+      14.849301147460936,
+      261.35999999999996,
+      288.0764422607422,
+      475.2
+     ],
+     "name": "Paper26_fig10"
+    },
+    {
+     "figure": 11,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.045,
+      0.645,
+      0.445,
+      0.885
+     ],
+     "x_quantity": "Longitudinal Stress (GPa)",
+     "y_quantity": "Δσy/Δt (GPa µs^-1)",
+     "page": 9,
+     "bbox_pt": [
+      14.849301147460936,
+      498.96,
+      276.19700134277343,
+      712.8000000000001
+     ],
+     "name": "Paper26_fig11"
+    }
+   ]
+  },
+  "Paper27": {
+   "source": "hc-work/spall/figdev/Paper27_located.json",
+   "source_sha256": "2706b8931d867f722745b1bfa057950036df405884034a0d070a971c4ff104c6",
+   "figures": [
+    {
+     "figure": 4,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.31,
+      0.345,
+      0.915,
+      0.618
+     ],
+     "x_quantity": "time after impact [μsec]",
+     "y_quantity": "free surface velocity [km/s]",
+     "page": 5,
+     "bbox_pt": [
+      172.6300402832031,
+      260.9857891845703,
+      556.583060913086,
+      500.6181956176758
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper27_fig4.png",
+     "name": "Paper27_fig4"
+    },
+    {
+     "figure": 5,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.31,
+      0.645,
+      0.925,
+      0.905
+     ],
+     "x_quantity": "time after impact [μsec]",
+     "y_quantity": "free surface velocity [km/s]",
+     "page": 5,
+     "bbox_pt": [
+      172.6300402832031,
+      498.2455975341797,
+      562.5358209228516,
+      727.5967456054688
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper27_fig5.png",
+     "name": "Paper27_fig5"
+    },
+    {
+     "figure": 6,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.088,
+      0.333,
+      0.488,
+      0.506
+     ],
+     "x_quantity": "time after impact [µsec]",
+     "y_quantity": "free surface velocity [km/s]",
+     "page": 7,
+     "bbox_pt": [
+      40.478768066406246,
+      251.49539685058593,
+      302.40020849609374,
+      412.0412005004883
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper27_fig6.png",
+     "name": "Paper27_fig6"
+    },
+    {
+     "figure": 7,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.137,
+      0.611,
+      0.873,
+      0.862
+     ],
+     "x_quantity": "uP (km/s)",
+     "y_quantity": "US (km/s)",
+     "page": 7,
+     "bbox_pt": [
+      69.64729211425782,
+      471.3561525878906,
+      531.5814688720703,
+      693.5895064086914
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper27_fig7.png",
+     "name": "Paper27_fig7"
+    },
+    {
+     "figure": 8,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.31,
+      0.632,
+      0.915,
+      0.903
+     ],
+     "x_quantity": "time after impact [µsec]",
+     "y_quantity": "free surface velocity [km/s]",
+     "page": 8,
+     "bbox_pt": [
+      172.6300402832031,
+      487.9643391723633,
+      556.583060913086,
+      726.0150135498047
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper27_fig8.png",
+     "name": "Paper27_fig8"
+    },
+    {
+     "figure": 9,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.135,
+      0.512,
+      0.86,
+      0.835
+     ],
+     "x_quantity": "uP (km/s)",
+     "y_quantity": "US (km/s)",
+     "page": 9,
+     "bbox_pt": [
+      68.45674011230469,
+      393.06041583251954,
+      523.842880859375,
+      672.2361236572266
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper27_fig9.png",
+     "name": "Paper27_fig9"
+    },
+    {
+     "figure": 10,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.09,
+      0.583,
+      0.485,
+      0.84
+     ],
+     "x_quantity": "time after impact [µsec]",
+     "y_quantity": "free surface velocity [km/s]",
+     "page": 10,
+     "bbox_pt": [
+      41.66932006835937,
+      449.2119038085937,
+      300.61438049316405,
+      676.1904537963867
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper27_fig10a.png",
+     "name": "Paper27_fig10a"
+    },
+    {
+     "figure": 10,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.505,
+      0.583,
+      0.915,
+      0.84
+     ],
+     "x_quantity": "x/t [mm/us]",
+     "y_quantity": "normalized vel [ ]",
+     "page": 10,
+     "bbox_pt": [
+      288.7088604736328,
+      449.2119038085937,
+      556.583060913086,
+      676.1904537963867
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper27_fig10b.png",
+     "name": "Paper27_fig10b"
+    },
+    {
+     "figure": 11,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.312,
+      0.07,
+      0.915,
+      0.335
+     ],
+     "x_quantity": "time after impact [µsec]",
+     "y_quantity": "free surface velocity [km/s]",
+     "page": 13,
+     "bbox_pt": [
+      173.82059228515624,
+      43.49763153076172,
+      556.583060913086,
+      276.80310974121096
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper27_fig11.png",
+     "name": "Paper27_fig11"
+    },
+    {
+     "figure": 12,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.522,
+      0.373,
+      0.915,
+      0.522
+     ],
+     "x_quantity": "Yield Strength [GPa]",
+     "y_quantity": "spall strength [GPa]",
+     "page": 13,
+     "bbox_pt": [
+      298.82855249023436,
+      283.13003796386715,
+      556.583060913086,
+      424.6950569458008
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper27_fig12.png",
+     "name": "Paper27_fig12"
+    }
+   ]
+  },
+  "Paper28": {
+   "source": "hc-work/spall/figdev/Paper28_located.json",
+   "source_sha256": "f4eb8d535c8f6b7043e32d462563256764f7df787210f9004abd609d1f6538a2",
+   "figures": [
+    {
+     "figure": 3,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.278,
+      0.115,
+      0.772,
+      0.43
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free surface velocity (m/s)",
+     "page": 5,
+     "bbox_pt": [
+      153.58120825195314,
+      84.18900146484376,
+      471.45859277343754,
+      374.6410565185547
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper28_fig3.png",
+     "name": "Paper28_fig3"
+    },
+    {
+     "figure": 4,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.213,
+      0.118,
+      0.787,
+      0.425
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free surface velocity (m/s)",
+     "page": 6,
+     "bbox_pt": [
+      114.88826818847656,
+      86.71467150878905,
+      480.38773278808594,
+      370.4316064453125
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper28_fig4a.png",
+     "name": "Paper28_fig4a"
+    },
+    {
+     "figure": 4,
+     "panel": "b",
+     "kind": "velocity_trace",
+     "box": [
+      0.112,
+      0.445,
+      0.487,
+      0.627
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free surface velocity (m/s)",
+     "page": 6,
+     "bbox_pt": [
+      54.76539208984375,
+      362.0127062988281,
+      301.8049324951172,
+      540.4933894042969
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper28_fig4b.png",
+     "name": "Paper28_fig4b"
+    },
+    {
+     "figure": 4,
+     "panel": "c",
+     "kind": "velocity_trace",
+     "box": [
+      0.512,
+      0.445,
+      0.83,
+      0.627
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Free surface velocity (m/s)",
+     "page": 6,
+     "bbox_pt": [
+      292.87579248046876,
+      362.0127062988281,
+      505.98460083007814,
+      540.4933894042969
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper28_fig4c.png",
+     "name": "Paper28_fig4c"
+    },
+    {
+     "figure": 5,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.282,
+      0.292,
+      0.73,
+      0.548
+     ],
+     "x_quantity": "Peak stress (GPa)",
+     "y_quantity": "HEL (GPa)",
+     "page": 7,
+     "bbox_pt": [
+      155.96231225585936,
+      233.20353405761716,
+      446.4570007324219,
+      473.9840782470704
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper28_fig5.png",
+     "name": "Paper28_fig5"
+    },
+    {
+     "figure": 6,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.285,
+      0.115,
+      0.745,
+      0.365
+     ],
+     "x_quantity": "Peak stress (GPa)",
+     "y_quantity": "Spall strength (GPa); Strain rate (×10^3/s)",
+     "page": 8,
+     "bbox_pt": [
+      157.74814025878905,
+      84.18900146484376,
+      455.3861407470703,
+      319.91820556640624
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper28_fig6.png",
+     "name": "Paper28_fig6"
+    },
+    {
+     "figure": 7,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.28,
+      0.113,
+      0.7,
+      0.355
+     ],
+     "x_quantity": "Particle velocity (m/s)",
+     "y_quantity": "Shock velocity (m/s)",
+     "page": 9,
+     "bbox_pt": [
+      154.77176025390625,
+      82.50522143554687,
+      428.59872070312497,
+      311.4993054199219
+     ],
+     "png": "/home/codespace/hc-work/spall/figdev/Paper28_fig7.png",
+     "name": "Paper28_fig7"
+    }
+   ]
+  },
+  "Paper29": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper29_text_formulas_figures.json",
+   "source_sha256": "24457a3f9e338f7c5422a7f0a46832b9c6c1064618d4e3688f1949a349d5994f",
+   "figures": [
+    {
+     "figure": 3,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.212,
+      0.083,
+      0.488,
+      0.243
+     ],
+     "x_quantity": "Temperature/K",
+     "y_quantity": "Specific heat/(J·gK⁻¹)",
+     "page": 3,
+     "bbox_pt": [
+      114.2929921875,
+      53.97166723632813,
+      302.40020849609374,
+      204.77485510253908
+     ],
+     "name": "Paper29_fig3a"
+    },
+    {
+     "figure": 3,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.527,
+      0.083,
+      0.795,
+      0.243
+     ],
+     "x_quantity": "Temperature/K",
+     "y_quantity": "DSC/(mW·mg⁻¹)",
+     "page": 3,
+     "bbox_pt": [
+      301.8049324951172,
+      53.97166723632813,
+      485.1499407958985,
+      204.77485510253908
+     ],
+     "name": "Paper29_fig3b"
+    },
+    {
+     "figure": 12,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.214,
+      0.578,
+      0.49,
+      0.745
+     ],
+     "x_quantity": "Equivalent plastic strain",
+     "y_quantity": "Equivalent stress/MPa",
+     "page": 7,
+     "bbox_pt": [
+      115.48354418945313,
+      446.853656677246,
+      303.5907604980469,
+      603.2127514648438
+     ],
+     "name": "Paper29_fig12a"
+    },
+    {
+     "figure": 12,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.514,
+      0.578,
+      0.785,
+      0.745
+     ],
+     "x_quantity": "Equivalent plastic strain",
+     "y_quantity": "Equivalent stress/MPa",
+     "page": 7,
+     "bbox_pt": [
+      294.06634448242187,
+      446.853656677246,
+      479.19718078613283,
+      603.2127514648438
+     ],
+     "name": "Paper29_fig12b"
+    },
+    {
+     "figure": 12,
+     "panel": "c",
+     "kind": "data_plot",
+     "box": [
+      0.214,
+      0.745,
+      0.49,
+      0.912
+     ],
+     "x_quantity": "Equivalent plastic strain",
+     "y_quantity": "Equivalent stress/MPa",
+     "page": 7,
+     "bbox_pt": [
+      115.48354418945313,
+      579.4017218017578,
+      303.5907604980469,
+      735.7608165893555
+     ],
+     "name": "Paper29_fig12c"
+    },
+    {
+     "figure": 12,
+     "panel": "d",
+     "kind": "data_plot",
+     "box": [
+      0.514,
+      0.745,
+      0.785,
+      0.912
+     ],
+     "x_quantity": "Equivalent plastic strain",
+     "y_quantity": "Equivalent stress/MPa",
+     "page": 7,
+     "bbox_pt": [
+      294.06634448242187,
+      579.4017218017578,
+      479.19718078613283,
+      735.7608165893555
+     ],
+     "name": "Paper29_fig12d"
+    },
+    {
+     "figure": 13,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.21,
+      0.083,
+      0.49,
+      0.248
+     ],
+     "x_quantity": "Equivalent plastic strain",
+     "y_quantity": "Equivalent stress/MPa",
+     "page": 8,
+     "bbox_pt": [
+      113.10244018554688,
+      53.97166723632813,
+      303.5907604980469,
+      208.74336004638673
+     ],
+     "name": "Paper29_fig13a"
+    },
+    {
+     "figure": 13,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.51,
+      0.083,
+      0.79,
+      0.248
+     ],
+     "x_quantity": "Equivalent plastic strain",
+     "y_quantity": "Equivalent stress/MPa",
+     "page": 8,
+     "bbox_pt": [
+      291.6852404785156,
+      53.97166723632813,
+      482.17356079101563,
+      208.74336004638673
+     ],
+     "name": "Paper29_fig13b"
+    },
+    {
+     "figure": 13,
+     "panel": "c",
+     "kind": "data_plot",
+     "box": [
+      0.21,
+      0.257,
+      0.49,
+      0.428
+     ],
+     "x_quantity": "Equivalent plastic strain",
+     "y_quantity": "Equivalent stress/MPa",
+     "page": 8,
+     "bbox_pt": [
+      113.10244018554688,
+      192.07563928222655,
+      303.5907604980469,
+      351.60953802490235
+     ],
+     "name": "Paper29_fig13c"
+    },
+    {
+     "figure": 13,
+     "panel": "d",
+     "kind": "data_plot",
+     "box": [
+      0.51,
+      0.257,
+      0.79,
+      0.428
+     ],
+     "x_quantity": "Equivalent plastic strain",
+     "y_quantity": "Equivalent stress/MPa",
+     "page": 8,
+     "bbox_pt": [
+      291.6852404785156,
+      192.07563928222655,
+      482.17356079101563,
+      351.60953802490235
+     ],
+     "name": "Paper29_fig13d"
+    },
+    {
+     "figure": 15,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.21,
+      0.747,
+      0.49,
+      0.92
+     ],
+     "x_quantity": "Equivalent plastic strain",
+     "y_quantity": "Equivalent stress/MPa",
+     "page": 8,
+     "bbox_pt": [
+      113.10244018554688,
+      580.9891237792968,
+      303.5907604980469,
+      742.1104244995117
+     ],
+     "name": "Paper29_fig15a"
+    },
+    {
+     "figure": 15,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.51,
+      0.747,
+      0.79,
+      0.92
+     ],
+     "x_quantity": "Equivalent plastic strain",
+     "y_quantity": "Equivalent stress/MPa",
+     "page": 8,
+     "bbox_pt": [
+      291.6852404785156,
+      580.9891237792968,
+      482.17356079101563,
+      742.1104244995117
+     ],
+     "name": "Paper29_fig15b"
+    },
+    {
+     "figure": 16,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.21,
+      0.083,
+      0.485,
+      0.245
+     ],
+     "x_quantity": "ln(ε̇·s⁻¹)",
+     "y_quantity": "Yield stress/MPa",
+     "page": 9,
+     "bbox_pt": [
+      113.10244018554688,
+      53.97166723632813,
+      300.61438049316405,
+      206.36225708007814
+     ],
+     "name": "Paper29_fig16a"
+    },
+    {
+     "figure": 16,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.515,
+      0.088,
+      0.785,
+      0.245
+     ],
+     "x_quantity": "ln(ε̇·s⁻¹)",
+     "y_quantity": "Yield stress/MPa",
+     "page": 9,
+     "bbox_pt": [
+      294.66162048339845,
+      57.94017218017578,
+      479.19718078613283,
+      206.36225708007814
+     ],
+     "name": "Paper29_fig16b"
+    },
+    {
+     "figure": 17,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.21,
+      0.297,
+      0.49,
+      0.465
+     ],
+     "x_quantity": "Temperature/K",
+     "y_quantity": "Yield stress/MPa",
+     "page": 9,
+     "bbox_pt": [
+      113.10244018554688,
+      223.8236788330078,
+      303.5907604980469,
+      380.97647460937503
+     ],
+     "name": "Paper29_fig17a"
+    },
+    {
+     "figure": 17,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.505,
+      0.297,
+      0.785,
+      0.465
+     ],
+     "x_quantity": "ε̇/10³s⁻¹",
+     "y_quantity": "Thermal softening rate",
+     "page": 9,
+     "bbox_pt": [
+      288.7088604736328,
+      223.8236788330078,
+      479.19718078613283,
+      380.97647460937503
+     ],
+     "name": "Paper29_fig17b"
+    },
+    {
+     "figure": 18,
+     "panel": "a",
+     "kind": "data_plot",
+     "box": [
+      0.535,
+      0.083,
+      0.93,
+      0.322
+     ],
+     "x_quantity": "ln ε_p",
+     "y_quantity": "ln(σ−A)",
+     "page": 10,
+     "bbox_pt": [
+      306.5671405029297,
+      53.97166723632813,
+      565.5122009277344,
+      267.47723321533203
+     ],
+     "name": "Paper29_fig18a"
+    },
+    {
+     "figure": 18,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.522,
+      0.335,
+      0.93,
+      0.568
+     ],
+     "x_quantity": "ln ε̇*",
+     "y_quantity": "σ_y/MPa",
+     "page": 10,
+     "bbox_pt": [
+      298.82855249023436,
+      253.98431640625,
+      565.5122009277344,
+      462.7276764526367
+     ],
+     "name": "Paper29_fig18b"
+    },
+    {
+     "figure": 18,
+     "panel": "c",
+     "kind": "data_plot",
+     "box": [
+      0.522,
+      0.597,
+      0.93,
+      0.825
+     ],
+     "x_quantity": "T*",
+     "y_quantity": "σ_y/MPa",
+     "page": 10,
+     "bbox_pt": [
+      298.82855249023436,
+      461.93397546386717,
+      565.5122009277344,
+      666.7088305664063
+     ],
+     "name": "Paper29_fig18c"
+    },
+    {
+     "figure": 19,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.065,
+      0.083,
+      0.48,
+      0.325
+     ],
+     "x_quantity": "Equivalent plastic strain",
+     "y_quantity": "Equivalent stress/MPa",
+     "page": 11,
+     "bbox_pt": [
+      26.78742004394531,
+      53.97166723632813,
+      297.63800048828125,
+      269.85833618164065
+     ],
+     "name": "Paper29_fig19"
+    },
+    {
+     "figure": 23,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.064,
+      0.448,
+      0.487,
+      0.692
+     ],
+     "x_quantity": "Time/μs",
+     "y_quantity": "Particle velocity/(m·s⁻¹)",
+     "page": 12,
+     "bbox_pt": [
+      26.19214404296875,
+      343.67252813720705,
+      301.8049324951172,
+      561.1465990600585
+     ],
+     "name": "Paper29_fig23"
+    },
+    {
+     "figure": 25,
+     "panel": "a",
+     "kind": "velocity_trace",
+     "box": [
+      0.205,
+      0.685,
+      0.49,
+      0.895
+     ],
+     "x_quantity": "Time/μs",
+     "y_quantity": "Particle velocity/(m·s⁻¹)",
+     "page": 13,
+     "bbox_pt": [
+      110.12606018066406,
+      531.779662475586,
+      303.5907604980469,
+      722.2678997802734
+     ],
+     "name": "Paper29_fig25a"
+    },
+    {
+     "figure": 25,
+     "panel": "b",
+     "kind": "data_plot",
+     "box": [
+      0.52,
+      0.685,
+      0.785,
+      0.895
+     ],
+     "x_quantity": "Impact pressure/GPa",
+     "y_quantity": "Spall strength/MPa",
+     "page": 13,
+     "bbox_pt": [
+      297.63800048828125,
+      531.779662475586,
+      479.19718078613283,
+      722.2678997802734
+     ],
+     "name": "Paper29_fig25b"
+    },
+    {
+     "figure": 26,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.063,
+      0.083,
+      0.49,
+      0.348
+     ],
+     "x_quantity": "u/(m·s⁻¹)",
+     "y_quantity": "D/(m·s⁻¹)",
+     "page": 14,
+     "bbox_pt": [
+      25.596868041992185,
+      53.97166723632813,
+      303.5907604980469,
+      288.11345892333986
+     ],
+     "name": "Paper29_fig26"
+    }
+   ]
+  },
+  "Paper30": {
+   "source": "hc-work/spall/reads/c_pass_test/Paper30_text_formulas_figures.json",
+   "source_sha256": "3d42f9e60a2a0703869c03148e661a1be7fb33e5506712b15957ad29a7de497c",
+   "figures": [
+    {
+     "figure": 2,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.52,
+      0.525,
+      0.915,
+      0.89
+     ],
+     "x_quantity": "X: Eulerian (mm)",
+     "y_quantity": "Time (μs)",
+     "page": 2,
+     "bbox_pt": [
+      306.0,
+      413.08571228027347,
+      572.22,
+      733.0246463012695
+     ],
+     "name": "Paper30_fig2"
+    },
+    {
+     "figure": 4,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.523,
+      0.077,
+      0.905,
+      0.367
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Velocity (m/s)",
+     "page": 3,
+     "bbox_pt": [
+      307.836,
+      50.21826306152344,
+      566.1,
+      309.4092982177734
+     ],
+     "name": "Paper30_fig4"
+    },
+    {
+     "figure": 3,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.092,
+      0.703,
+      0.477,
+      0.913
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Projectile Velocity (m/s)",
+     "page": 3,
+     "bbox_pt": [
+      44.064,
+      557.2607255859375,
+      304.164,
+      751.6540019531251
+     ],
+     "name": "Paper30_fig3"
+    },
+    {
+     "figure": 5,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.523,
+      0.698,
+      0.905,
+      0.913
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Velocity (m/s)",
+     "page": 3,
+     "bbox_pt": [
+      307.836,
+      553.210865661621,
+      566.1,
+      751.6540019531251
+     ],
+     "name": "Paper30_fig5"
+    },
+    {
+     "figure": 6,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.09,
+      0.075,
+      0.475,
+      0.31
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Velocity (m/s)",
+     "page": 4,
+     "bbox_pt": [
+      42.839999999999996,
+      48.598319091796874,
+      302.94,
+      263.2408950805664
+     ],
+     "name": "Paper30_fig6"
+    },
+    {
+     "figure": 7,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.09,
+      0.665,
+      0.475,
+      0.89
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Velocity (m/s)",
+     "page": 4,
+     "bbox_pt": [
+      42.839999999999996,
+      526.4817901611328,
+      302.94,
+      733.0246463012695
+     ],
+     "name": "Paper30_fig7"
+    },
+    {
+     "figure": 8,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.525,
+      0.695,
+      0.905,
+      0.91
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Velocity (m/s)",
+     "page": 4,
+     "bbox_pt": [
+      309.06,
+      550.7809497070313,
+      566.1,
+      749.2240859985352
+     ],
+     "name": "Paper30_fig8"
+    },
+    {
+     "figure": 10,
+     "panel": null,
+     "kind": "velocity_trace",
+     "box": [
+      0.525,
+      0.083,
+      0.905,
+      0.355
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Velocity (m/s)",
+     "page": 7,
+     "bbox_pt": [
+      309.06,
+      55.07809497070313,
+      566.1,
+      299.68963439941405
+     ],
+     "name": "Paper30_fig10"
+    },
+    {
+     "figure": 10,
+     "panel": "inset",
+     "kind": "velocity_trace",
+     "box": [
+      0.58,
+      0.085,
+      0.75,
+      0.198
+     ],
+     "x_quantity": "Time (μs)",
+     "y_quantity": "Velocity (m/s)",
+     "page": 7,
+     "bbox_pt": [
+      342.71999999999997,
+      56.69803894042969,
+      471.24,
+      172.52403277587894
+     ],
+     "name": "Paper30_fig10inset"
+    },
+    {
+     "figure": 11,
+     "panel": null,
+     "kind": "data_plot",
+     "box": [
+      0.09,
+      0.075,
+      0.475,
+      0.335
+     ],
+     "x_quantity": "Particle Velocity, u_p (km/s)",
+     "y_quantity": "Shock Velocity, U_s (km/s)",
+     "page": 8,
+     "bbox_pt": [
+      42.839999999999996,
+      48.598319091796874,
+      302.94,
+      283.4901947021485
+     ],
+     "name": "Paper30_fig11"
+    }
+   ]
+  }
+ }
+}

@@ -17,6 +17,9 @@ from sqlalchemy import text
 from hypocurate import profiles as P
 from hypocurate.offline import plan as PL
 from hypocurate.projects import bundle as B
+from hypocurate.db import migrate as _migrate
+
+HEAD = _migrate.head_revision()   # a bundle records the schema of the database it is loaded into (merge 2: 0012)
 
 PROFILE = "spall_strength_v2_1"
 PAPER = "data/papers/spall/Paper1.pdf"
@@ -55,7 +58,7 @@ def example(slug="spall-test", version=1, reason=None, **change):
     return e
 
 
-def bundle(*examples, schema="0011"):
+def bundle(*examples, schema=HEAD):
     content = B.make(list(examples), schema)
     return content, B.sha256(content)
 
@@ -167,7 +170,7 @@ def test_the_stored_records_csv_equals_a_fresh_build_and_a_change_is_found(db):
     assert [(r["slug"], r["stored"], r["equal"], r["equal_after_first_line"]) for r in report] == \
            [("spall-test", True, True, True)]
     with db.begin() as conn:                  # this test's own database: a later change to the records under it
-        conn.execute(text("ALTER TABLE reader_record DISABLE TRIGGER hc_reader_record_append_only"))
+        conn.execute(text("ALTER TABLE reader_record DISABLE TRIGGER hc_reader_record_no_update"))   # 0012: the update trigger
         conn.execute(text("UPDATE reader_record SET label = 'changed'"))
     assert [r["equal"] for r in B.check_stored_files(db)] == [False]
 

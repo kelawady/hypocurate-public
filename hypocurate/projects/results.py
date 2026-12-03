@@ -113,6 +113,7 @@ def _spall_records(engine: Engine, project_id: int):
         rows = c.execute(text(
             "SELECT pp.label AS paper, r.paper_info, rr.id AS rid, rr.position, rr.label, rr.possible_duplicate, "
             "v.position AS vpos, v.used, v.raw FROM project_paper pp JOIN reading r ON r.project_paper_id = pp.id "
+            "AND r.kind = 'imported' "
             "JOIN reader_record rr ON rr.reading_id = r.id JOIN reader_value v ON v.record_id = rr.id "
             "WHERE pp.project_id = :p ORDER BY pp.position, rr.position, v.position"), dict(p=project_id)).all()
     papers: dict[str, dict] = {}

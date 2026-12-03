@@ -44,7 +44,9 @@ def test_the_papers_step_shows_title_first_author_journal_year_and_a_doi_link(ow
     text = plain(page)
     assert ("Paper 1 Plastic flow in shock-loaded silver First author E. B. Zaretsky; Journal of Applied Physics, 2011. "
             "doi:10.1063/1.3642989") in text
-    assert "Re-reading a paper and adding papers come in a later version" in text
+    # Stage B merge 2 (step 4): re-reading exists now; the screen says what a re-read does (the earlier sentence said
+    # it came later)
+    assert "A re-read sends one paper through the agent again" in text and ">Re-read</button>" in page
     assert "Plastic flow in shock-loaded silver" in plain(c.get("/projects/spall-test/reading").text)
 
 

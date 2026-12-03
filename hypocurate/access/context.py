@@ -22,3 +22,12 @@ class AccessContext:
     source_version_id: int | None = None
     invocation_id: int | None = None
     document_parse_id: int | None = None
+    reading_job_id: int | None = None   # Stage B merge 2: a reading context (no run, stage 'reading')
+
+    def __post_init__(self):
+        # Safeguard 2 review, point 7: a reading context names its reading job and no other identifier (no run, no
+        # invocation, no source, no agent setting, no parsed document).
+        if self.reading_job_id is not None and any(
+                v is not None for v in (self.run_id, self.source_key, self.agent_setting_id, self.source_version_id,
+                                        self.invocation_id, self.document_parse_id)):
+            raise ValueError("a reading context names only its reading job")

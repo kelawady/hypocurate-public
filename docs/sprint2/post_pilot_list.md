@@ -10,7 +10,7 @@ Items deferred from the pilot, each with its source. None of them blocks the mer
 
 ## Carried from earlier decisions
 
-4. **Error reason on failed provider calls** (owner, 2026-10-23, approved as a safeguard change): store the HTTP status, the provider's error type and at most 200 characters of its message on the model_call row, with a test that a planted prompt string never appears there.
+4. **Error reason on failed provider calls** (owner, 2026-10-23, approved as a safeguard change): store the HTTP status, the provider's error type and at most 200 characters of its message on the model_call row, with a test that a planted prompt string never appears there. *Narrowed by the owner on 2026-12-01 (safeguard 1, round 2): the test shows that a planted string inside quotes never appears. An unquoted echo of request content can remain in the message; a second test shows it is kept within the 200 characters, with only the three fields stored.*
    - It needs a column on `model_call`. 0010 adds no column to an existing table, because the six reference dumps read every column. So it is a later migration.
 5. **The survivor default should flip when the paper states the number and the compilation's value is a digitization** (owner, 2026-10-23; design open point in `pilot_rereport_survivor`).
 6. **The full second-model review of the whole branch** (owner's condition (d) for the merge).
@@ -107,3 +107,25 @@ Stage A test numbers (`docs/reviews/stageA_a9_diagnosis.md` gives the causes).
     pre-deploy migrates before the new code serves. It is the same case as packet section 7.2 (a downgrade first leaves
     Home answering 500 until main is deployed). The CI smoke step that runs on a database never migrated now checks
     `/queries` instead of `/` (`aa1184c`, owner-approved).
+
+## Stage B list (owner, 2026-11-30, with the merge 2 plan)
+
+29. **Revisit the reader fixes after merge 2 (items 16, 21, 22, 23, 24, 25, 26),** as the next merge or a reader
+    version 3 with its own freeze and held-out check. Items 19 and 20 are already inside version 2: two readings
+    combined (19), and version 2's own number parser (20). Merge 2 runs version 2 exactly as frozen (owner's decision
+    B, 2026-11-30).
+30. **Count an analysis run's refused request as a reading's is counted** (owner, 2026-12-01, at stop 3 of merge 2):
+    a request the provider refused with an error status before any of the answer arrived was not billed. Live
+    readings count it at zero (register `reading_spending_path`); analysis runs still count every failed call at its
+    largest possible cost (register `request_failure_policy`), so the month counts the two ways. That only overstates
+    the month. Align the runs in a later merge, with the owner's approval (a safeguard change).
+31. **End a reading left queued too long** (owner, 2026-12-03, at step 14 of merge 2): a reading that has waited in
+    the queue longer than a set time is ended "stopped: expired" instead of being read later with nobody watching.
+    It matters after a rollback of merge 2: merge 1's worker never claims a reading, so one left queued would be read
+    when merge 2 is deployed again (merge 2 packet, section 7.3a). Until this is built, the owner's reading check
+    before a deploy, a change of settings or a rollback runs in this order: pause, and wait 10 minutes after its
+    deploy is live, so that the old unpaused web instance has gone (Render's shutdown sequence; packet section 7.3b);
+    stop every reading listed; reload until "None", then twice more a minute apart; make the change; run its checks;
+    unpause. What prevents a new submission is the pause switch
+    (HYPOCURATE_READINGS_PAUSED), set first and kept through the change and its checks; the caps card's "None" only
+    shows that the queue is empty at that moment (the second model's review, paste 3). Not in merge 2.

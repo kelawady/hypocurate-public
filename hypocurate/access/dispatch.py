@@ -40,7 +40,7 @@ from hypocurate.access.context import AccessContext
 from hypocurate.access.errors import AccessDenied, AccessFailed
 from hypocurate.access.layer import (_AUDIT, _TRUSTED, ACCESS_LOCK_TIMEOUT_MS, DENIALS, Access, _detail, _row,
                                      bounded_source, document_stage, keep_in_process_log, log_failure,
-                                     registration_stage)
+                                     registration_stage, ALL_ROLES, bounded, reading_stage)
 from hypocurate.access.stage import actual_stage
 from hypocurate.db.retry import run_transaction, sqlstate
 
@@ -136,6 +136,45 @@ def bind_invocation(engine: Engine, invocation_id: int, lock_timeout_ms: int = A
     code = run_transaction(engine, transaction)
     if code is not None:
         raise AccessDenied(ctx.role, ctx.stage, "bind", code, DENIALS[code])
+    return Access(engine, ctx, lock_timeout_ms=lock_timeout_ms, _trusted=_TRUSTED)
+
+
+READING_ROLES = ("reader", "figure_reader")
+
+
+def bind_reading(engine: Engine, reading_job_id: int, role: str, lock_timeout_ms: int = ACCESS_LOCK_TIMEOUT_MS) -> Access:
+    """An access object for one live reading (Stage B merge 2, owner 2026-11-30, safeguard 2): the reader or the Figure
+    Reader of the reading job `reading_job_id`, at the stage 'reading' (the job running, no stop asked), with no run.
+    Or AccessDenied / AccessFailed (logged). The role and the job are all it is bound to."""
+    if not isinstance(reading_job_id, int) or isinstance(reading_job_id, bool):
+        raise TypeError("bind_reading takes an integer reading job id")
+    ctx = AccessContext(None, role, "reading", reading_job_id=reading_job_id)
+    if role not in READING_ROLES:
+        log_failure(engine, AccessContext(None, role if isinstance(role, str) else "invalid", "reading",
+                                          reading_job_id=reading_job_id), "bind", "not_a_reader_role")
+        raise AccessDenied(bounded(role, ALL_ROLES), "reading", "bind", "not_a_reader_role",
+                           DENIALS["not_a_reader_role"])
+
+    def transaction(conn: Connection):
+        stage = reading_stage(conn, ctx)
+        if stage is None:
+            return "unknown"
+        code = None if stage == "reading" else "stage_mismatch"
+        conn.execute(_AUDIT, _row(ctx, None, "bind", code is None,
+                                  _detail(ctx, "denied" if code else "allowed", code, stage)))
+        return code
+
+    try:
+        code = run_transaction(engine, transaction)
+    except DBAPIError as error:
+        keep_in_process_log(ctx, "bind", "database_error", error)
+        log_failure(engine, ctx, "bind", "database_error")
+        raise AccessFailed(role, "reading", "bind", "database_error") from None
+    if code == "unknown":
+        log_failure(engine, ctx, "bind", "unknown_invocation")
+        raise AccessFailed(role, "reading", "bind", "unknown_invocation")
+    if code is not None:
+        raise AccessDenied(role, "reading", "bind", code, DENIALS[code])
     return Access(engine, ctx, lock_timeout_ms=lock_timeout_ms, _trusted=_TRUSTED)
 
 

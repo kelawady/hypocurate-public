@@ -95,6 +95,9 @@ DENIALS = {
     "no_document": "the Extractor reads one named parsed document; none was bound",
     "no_draft": "there is no extraction draft for this parsed document",
     "spec_not_named": "the Extractor's setting names no evidence specification",
+    "paper_not_found": "the reading job's paper is not there (a removed upload)",
+    "not_a_reader_role": "a reading is bound only for the reader or the Figure Reader",
+    "not_bound": "a reading's request is sent only through an access object bound to its job and role",
 }
 FAILURES = ("unknown_run", "unknown_invocation", "lock_timeout", "reader_error", "database_error", "file_guard")
 FUNCTIONS = frozenset(FIELDS) | {"role_input", "bind", "guarded_run"}
@@ -130,6 +133,8 @@ def _detail(ctx: AccessContext, result: str, code: str | None, actual: str | Non
         d["invocation"] = int(ctx.invocation_id)
     if ctx.document_parse_id is not None:
         d["document_parse"] = int(ctx.document_parse_id)
+    if ctx.reading_job_id is not None:
+        d["reading_job"] = int(ctx.reading_job_id)
     for name, raw, valid in (("role", ctx.role, ALL_ROLES), ("stage", ctx.stage, STAGES)):
         if bounded(raw, valid) == "invalid" and raw != "invalid":
             d[f"given_{name}_length"] = len(raw) if isinstance(raw, str) else -1
@@ -183,7 +188,9 @@ class Access:
             raise TypeError("an access object is created only by hypocurate.access.dispatch.bind")
         if not isinstance(context, AccessContext) or not (
                 isinstance(context.run_id, int) or context.run_id is None and isinstance(context.invocation_id, int)
-                and (isinstance(context.source_version_id, int) or isinstance(context.document_parse_id, int))):
+                and (isinstance(context.source_version_id, int) or isinstance(context.document_parse_id, int))
+                or context.run_id is None and context.invocation_id is None
+                and isinstance(context.reading_job_id, int) and not isinstance(context.reading_job_id, bool)):
             raise TypeError("an access object needs an AccessContext with an integer run id, or (registration) "
                             "an integer source version and invocation, or (document) an integer parsed document and "
                             "invocation")
@@ -244,7 +251,11 @@ class Access:
 
     def _transaction(self, conn: Connection, ctx: AccessContext, function: str, fields: tuple) -> tuple:
         conn.execute(text(f"SET LOCAL lock_timeout = {self._lock_timeout_ms}"))
-        if ctx.run_id is None:  # a registration or document read: no run, no lock; the invocation decides
+        if ctx.run_id is None and ctx.reading_job_id is not None:   # a reading: the job decides (merge 2)
+            actual = reading_stage(conn, ctx)
+            if actual is None:
+                return ("unknown_invocation",)
+        elif ctx.run_id is None:  # a registration or document read: no run, no lock; the invocation decides
             actual = document_stage(conn, ctx) if ctx.document_parse_id is not None else registration_stage(conn, ctx)
             if actual is None:
                 return ("unknown_invocation",)
@@ -295,6 +306,16 @@ def registration_stage(conn: Connection, ctx: AccessContext) -> str | None:
     ok = (row.scope == "registration" and row.role == ctx.role and row.source_version_id == ctx.source_version_id
           and row.sealed)
     return "registration" if ok else "none"
+
+
+def reading_stage(conn: Connection, ctx: AccessContext) -> str | None:
+    """'reading' while the context's reading job is running with no stop asked (Stage B merge 2); 'none' otherwise;
+    None when there is no such job. The job's row is locked for the read, so a stop or an end waits for it."""
+    row = conn.execute(text("SELECT status, stop_requested_at FROM reading_job WHERE id = :j FOR SHARE"),
+                       dict(j=ctx.reading_job_id)).one_or_none()
+    if row is None:
+        return None
+    return "reading" if row.status == "running" and row.stop_requested_at is None else "none"
 
 
 def document_stage(conn: Connection, ctx: AccessContext) -> str | None:

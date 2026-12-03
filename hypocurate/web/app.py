@@ -19,11 +19,12 @@ to a query sends the version it showed and its fingerprint, which the pipeline c
 from __future__ import annotations
 
 import asyncio
+import logging
 from decimal import Decimal, InvalidOperation
 import re
 from pathlib import Path
 
-from fastapi import FastAPI, Form, HTTPException, Query, Request
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -68,6 +69,9 @@ STATIC_PREFIX = "/static/"
 # What the run page says after an action: fixed words, chosen by a fixed key (never text from the address).
 DONE = {"confirmed": "Confirmed under your name. The run waits for a worker to take it up; this page updates by itself.",
         "cancelled": "Cancelled under your name."}
+# Stage B list item 28: what Home and the projects list say on a database without the project table (status 503).
+NOT_READY = "The database is not ready: it has not been brought up to this version of the site."
+UNDEFINED_TABLE = "42P01"        # PostgreSQL's code for a relation that does not exist
 ALREADY_SIGNED_IN = "You are signed in as {name}. To act under another name, sign out first, then sign in again."
 
 templates = Jinja2Templates(directory=HERE / "templates")
@@ -93,7 +97,36 @@ def _term(key: str) -> Markup:
 # of statistical significance has one).
 STATEMENT_TERMS = ("sig_estimate", "sig_test", "sig_validity", "sig_data", "sig_suff", "sig_source", "sig_other", "cal")
 templates.env.globals.update(info=_info, dial=dial.svg, term=_term, statement_terms=STATEMENT_TERMS)
+
+
+def _minutes(seconds):
+    from hypocurate.projects.live import minutes_seconds
+    return minutes_seconds(seconds)
+
+
+def _frozen() -> str:
+    from hypocurate.reading.freeze import V2_FROZEN
+    return V2_FROZEN
+
+
+templates.env.globals.update(minutes=_minutes, frozen=_frozen())   # Stage B merge 2: the Reading screen
 templates.env.filters.update(units=textfmt.units, model_text=textfmt.model_text)
+
+
+def record_caps(app: FastAPI) -> bool:
+    """The cap values the web service holds, recorded when they changed (owner, 2026-11-29, decision 5). Called once
+    when the service starts (`web/main.py`), never when a page is built or read: an open page writes nothing. A
+    database that cannot take it (not migrated, or away) does not stop the site; the next start records them."""
+    from hypocurate.reading import caps as reading_caps
+    try:
+        reading_caps.record_seen(app.state.engine, "web")
+        reading_caps.record_paused(app.state.engine, "web")     # the pause switch (owner, 2026-12-03)
+        return True
+    except reading_caps.CapSettingError:       # review point 9: a bad setting is never swallowed
+        raise
+    except Exception as error:  # noqa: BLE001
+        logging.getLogger("hypocurate.web").warning("cap values not recorded: %s", type(error).__name__)
+        return False
 
 
 def create_app(
@@ -111,8 +144,14 @@ def create_app(
     else:
         assumptions.validate(register)
     glossary.entries()  # likewise the glossary
+    # Stage B merge 2 (step 6): an unusable cap setting stops the service starting, rather than running uncapped.
+    from hypocurate.reading import caps as reading_caps
+    reading_caps.values()
+    reading_caps.paused()                 # likewise the pause switch (owner, 2026-12-03)
+    app_engine = engine
 
     app = FastAPI(title="HypoCurate", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.engine = app_engine
 
     @app.middleware("http")
     async def require_login(request: Request, call_next):
@@ -158,17 +197,27 @@ def create_app(
         """The kinds a visitor may read: every kind signed in (None), OPEN_PROJECT_KINDS otherwise."""
         return None if request.session.get("signed_in") else OPEN_PROJECT_KINDS
 
+    def not_ready(request: Request, error: Exception) -> Response:
+        """Stage B list item 28 (owner, 2026-11-30): a database that was never migrated, or is below 0011, has no
+        `project` table; Home and the projects list say so with 503 instead of failing with 500. Any other error is
+        raised as before."""
+        if getattr(getattr(error, "orig", None), "sqlstate", None) != UNDEFINED_TABLE:
+            raise error
+        return templates.TemplateResponse(request, "not_ready.html", {"words": NOT_READY}, status_code=503)
+
     def closed() -> RedirectResponse:
         """The answer to a visitor who has not signed in, for a project that is not open: the middleware's own."""
         return RedirectResponse("/login", status_code=303)
 
-    def project_cards(request: Request) -> list[dict]:
+    def project_cards(request: Request, examples_only: bool = False) -> list[dict]:
         """Home's and the projects list's cards: each project's latest version, with its sources in words. Without
         signing in, only the published slugs (OPEN_PROJECT_SLUGS) whose every version is of an open kind."""
         from hypocurate.projects import view as pv
         cards = []
         kinds = open_kinds(request)
         rows = pv.latest(engine)
+        if examples_only:        # Home (merge 2, step 10): the examples' cards only; uploads are on the projects list
+            rows = [r for r in rows if all(k == "example" for k in r["kinds"])]
         if kinds is not None:
             rows = [r for r in rows if r["slug"] in OPEN_PROJECT_SLUGS and all(k in kinds for k in r["kinds"])]
         for row in rows:
@@ -185,11 +234,27 @@ def create_app(
     def home(request: Request):
         # Stage B merge 1 (owner, 2026-11-29): the two finished examples first.
         from hypocurate.projects import view as pv
-        return page(request, "home.html", {"examples": project_cards(request), "steps": pv.STEPS}, spending=False)
+        from sqlalchemy.exc import ProgrammingError
+        from hypocurate.projects import live as lv
+        try:
+            examples = project_cards(request, examples_only=True)
+        except ProgrammingError as error:
+            return not_ready(request, error)
+        # Step 11 (the estimate's Home): one card saying what a signed-in visitor can do, read a paper of their own,
+        # pointing to the upload card on the example that takes uploads.
+        upload_to = next((x["p"]["slug"] for x in examples if lv.can_reread(x["p"])), None)
+        return page(request, "home.html", {"examples": examples, "steps": pv.STEPS, "upload_to": upload_to},
+                    spending=False)
 
     @app.get("/projects", response_class=HTMLResponse)
     def projects_page(request: Request):
-        return page(request, "projects.html", {"projects": project_cards(request)})
+        from sqlalchemy.exc import ProgrammingError
+        try:
+            cards = project_cards(request)
+        except ProgrammingError as error:
+            return not_ready(request, error)
+        return page(request, "projects.html", {"projects": [x for x in cards if x["p"]["kind"] == "example"],
+                                               "others": [x for x in cards if x["p"]["kind"] != "example"]})
 
     @app.get("/projects/{slug}")
     def project_start(request: Request, slug: str):
@@ -200,8 +265,84 @@ def create_app(
             return closed()
         except pv.NoSuchProject as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
+        if p["upload"]:      # an upload opens on its reading (merge 2, step 10); a deleted one on its stub
+            u = p["upload"]
+            where = "papers" if u["removed"] or not u["job_id"] else f"reading?job={u['job_id']}"
+            return RedirectResponse(f"/projects/{slug}/{where}", status_code=303)
         # A finished example opens on its result; any other project on its first step.
         return RedirectResponse(f"/projects/{slug}/{'result' if p['stored'] else 'claim'}", status_code=303)
+
+    # --- the light upload (Stage B merge 2, step 10; owner, 2026-11-29). Signed in only: none of these addresses is
+    # open (OPEN_PROJECT_PATH), and an upload's own pages are closed by the open rule's kinds. -----------------------
+
+    @app.post("/projects/{slug}/upload")
+    async def project_upload(request: Request, slug: str, csrf_token: str = Form(""),
+                             file: UploadFile | None = File(None)):
+        """One PDF from the spall example's Papers screen: a project of its own, and its first reading queued under
+        the same caps as a re-read. A refusal goes back to the card with fixed words; nothing is stored."""
+        import secrets
+        from hypocurate.db import models as M
+        from hypocurate.projects import live as lv
+        from hypocurate.projects import uploads
+        from hypocurate.projects import view as pv
+        security.check_csrf(request, csrf_token)
+        name = security.signed_in_name(request)
+        try:
+            p = await run_in_threadpool(pv.project, engine, slug)
+        except pv.NoSuchProject as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        if not lv.can_reread(p):
+            raise HTTPException(status_code=404, detail="papers are uploaded from the spall example's Papers screen")
+        back = RedirectResponse(f"/projects/{slug}/papers#upload", status_code=303)
+        try:
+            if file is None:
+                raise uploads.UploadRefused("No file was chosen.")
+            data = await file.read(M.UPLOAD_MAX_BYTES + 1)      # never more than the limit and one byte in memory
+            visit = request.session.get("visit")
+            if not isinstance(visit, str) or len(visit) != 32:
+                visit = request.session["visit"] = secrets.token_hex(16)   # one visit: one sign-in
+            made, job = await run_in_threadpool(uploads.queue, engine, data, file.filename, name, visit)
+        except uploads.UploadRefused as refused:
+            request.session["upload_refused"] = str(refused)
+            return back
+        except lv.CapReached as error:
+            request.session["upload_refused"] = uploads.cap_words(error)
+            return back
+        finally:
+            if file is not None:
+                await file.close()
+        return RedirectResponse(f"/projects/{made}/reading?job={job}", status_code=303)
+
+    def upload_project(request: Request, slug: str):
+        from hypocurate.projects import view as pv
+        try:
+            p = pv.project(engine, slug)
+        except pv.NoSuchProject as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        if not p["upload"]:
+            raise HTTPException(status_code=404, detail="only an uploaded paper can be deleted")
+        return p
+
+    @app.get("/projects/{slug}/remove", response_class=HTMLResponse)
+    def project_remove_form(request: Request, slug: str):
+        """Asks once before an upload is deleted."""
+        from hypocurate.projects import view as pv
+        p = upload_project(request, slug)
+        return page(request, "upload_remove.html", {"p": p, "u": p["upload"], "steps": pv.UPLOAD_STEPS,
+                                                    "latest_version": p["version"]})
+
+    @app.post("/projects/{slug}/remove")
+    def project_remove(request: Request, slug: str, csrf_token: str = Form("")):
+        """Deletes the upload's PDF and records; the project stays as the stub (the one exception to append-only)."""
+        from hypocurate.projects import uploads
+        security.check_csrf(request, csrf_token)
+        name = security.signed_in_name(request)
+        p = upload_project(request, slug)
+        try:
+            uploads.remove(engine, p["id"], name)
+        except uploads.NotRemoved as error:
+            raise HTTPException(status_code=409, detail=str(error)) from None
+        return RedirectResponse(f"/projects/{slug}", status_code=303)
 
     @app.post("/projects/{slug}/rerun")
     def project_rerun(request: Request, slug: str, csrf_token: str = Form("")):
@@ -219,6 +360,75 @@ def create_app(
         request.session["rerun_finished"] = slug          # the next Result page says "Re-run finished" (owner)
         return RedirectResponse(f"/projects/{slug}/result#rerun-result", status_code=303)
 
+    @app.post("/projects/{slug}/papers/{position}/reread")
+    def project_reread(request: Request, slug: str, position: int, csrf_token: str = Form("")):
+        """Re-read a paper (Stage B merge 2, step 4): queues a reading job for the worker; the stored records are never
+        changed. Signed in only (the middleware), with the form's token."""
+        import secrets
+        from hypocurate.projects import live as lv
+        from hypocurate.projects import view as pv
+        security.check_csrf(request, csrf_token)
+        name = security.signed_in_name(request)
+        try:
+            p = pv.project(engine, slug)
+        except pv.NoSuchProject as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        visit = request.session.get("visit")
+        if not isinstance(visit, str) or len(visit) != 32:
+            visit = request.session["visit"] = secrets.token_hex(16)   # one visit: one sign-in (merge 2 plan, 5.2)
+        try:
+            job = lv.queue_reread(engine, p, position, by=name, visit=visit)
+        except lv.CannotReread as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        except lv.CapReached as error:        # step 11 turns the button off and says why; this is the backstop
+            raise HTTPException(status_code=409, detail=str(error)) from None
+        return RedirectResponse(f"/projects/{slug}/reading?job={job}", status_code=303)
+
+    @app.post("/projects/{slug}/readings/{job_id}/stop")
+    def project_reading_stop(request: Request, slug: str, job_id: int, csrf_token: str = Form("")):
+        """Stop this reading: a queued one ends at once; a running one sends no further request."""
+        from hypocurate.projects import live as lv
+        from hypocurate.projects import view as pv
+        security.check_csrf(request, csrf_token)
+        name = security.signed_in_name(request)
+        try:
+            p = pv.project(engine, slug)
+        except pv.NoSuchProject as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        if lv.stop(engine, p["id"], job_id, by=name) is None:
+            raise HTTPException(status_code=404, detail=f"no reading {job_id}")
+        return RedirectResponse(f"/projects/{slug}/reading?job={job_id}", status_code=303)
+
+    @app.get("/projects/{slug}/readings/{job_id}/state", response_class=HTMLResponse)
+    def project_reading_state(request: Request, slug: str, job_id: int):
+        """The live reading's state, for the page's polling script (signed in only: not an open address)."""
+        from hypocurate.projects import live as lv
+        from hypocurate.projects import view as pv
+        try:
+            p = pv.project(engine, slug)
+        except pv.NoSuchProject as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        shown = lv.screen(engine, p["id"], job_id)
+        if shown is None:
+            raise HTTPException(status_code=404, detail=f"no reading {job_id}")
+        return templates.TemplateResponse(request, "_reading_state.html", {
+            "p": p, "job": shown, "csrf_token": security.csrf_token(request), "csrf_field": security.CSRF_FIELD})
+
+    @app.get("/projects/{slug}/figures/{value_id}.png")
+    def project_figure_crop(request: Request, slug: str, value_id: int):
+        """The figure a value was read from, cut from the paper's PDF (Stage B merge 2, step 5). Signed-in visitors only
+        (owner, 2026-12-01): not an open address. Never sent to a model."""
+        from hypocurate.projects import crops
+        from hypocurate.projects import view as pv
+        try:
+            p = pv.project(engine, slug)
+        except pv.NoSuchProject as error:
+            raise HTTPException(status_code=404, detail=str(error)) from None
+        png = crops.crop(engine, p["id"], value_id)
+        if png is None:
+            raise HTTPException(status_code=404, detail="no figure crop for this value")
+        return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=300"})
+
     @app.get("/projects/{slug}/export/records.csv")
     def project_records_csv(request: Request, slug: str):
         """A project version's records CSV (Stage B merge 1, step 8): the bytes stored when the version was loaded,
@@ -233,6 +443,14 @@ def create_app(
             return closed()
         except pv.NoSuchProject as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
+        if p["upload"]:     # an upload's CSV, built from its own reading when asked for (signed in only: the open rule)
+            from hypocurate.projects import steps as ps
+            if p["upload"]["removed"] or not p["upload"]["reading_id"]:
+                raise HTTPException(status_code=404, detail=f"no records for {slug}")
+            body = ps.spall_records_csv(engine, p["id"], p["upload"]["reading_id"])
+            return Response(body.encode(), media_type="text/csv; charset=utf-8",
+                            headers={"Content-Disposition": f'attachment; filename="hypocurate-{slug}-records.csv"',
+                                     "Cache-Control": "no-store"})
         data = pb.stored_file(engine, p["id"], "records.csv")
         if data is None:
             if open_kinds(request) is not None:
@@ -245,33 +463,69 @@ def create_app(
     @app.get("/projects/{slug}/{step}", response_class=HTMLResponse)
     def project_step(request: Request, slug: str, step: str, version: int | None = Query(None),
                      paper: int | None = Query(None), value: int | None = Query(None),
-                     duplicates: int = Query(0)):
+                     duplicates: int = Query(0), job: str | None = Query(None)):
         from hypocurate.projects import view as pv
         if step not in pv.STEP_KEYS:
             raise HTTPException(status_code=404, detail=f"no step {step}")
+        # Safeguard 2 review, point 6: `job` is read only for a signed-in visitor, so a page shown without signing in
+        # is the same whatever `job` holds (a real job, an unknown one, or something that is not a number).
+        job_id = None
+        if job is not None and open_kinds(request) is None:
+            if not re.fullmatch(r"[0-9]{1,18}", job):
+                raise HTTPException(status_code=404, detail="no such reading")
+            job_id = int(job)
         try:
             p = pv.project(engine, slug, version, open_kinds=open_kinds(request))
         except pv.NotOpen:
             return closed()
         except pv.NoSuchProject as error:
             raise HTTPException(status_code=404, detail=str(error)) from None
+        steps = pv.steps_for(p)
+        if step not in dict(steps):
+            raise HTTPException(status_code=404, detail=f"no step {step} for {slug}")
         extra = {}
+        upload = p["upload"]
+        if upload:
+            from hypocurate.projects import uploads
+            extra["fixed_line"] = uploads.FIXED_LINE
+            if step == "reading" and upload["job_id"] and not upload["removed"]:
+                from hypocurate.projects import live as lv
+                wanted = job_id or upload["job_id"]
+                shown = lv.screen(engine, p["id"], wanted)
+                if shown is None:
+                    raise HTTPException(status_code=404, detail=f"no reading {wanted}")
+                extra["live"] = {"job": shown, "recent": [], "busy": {}}
         if step == "result":
             from hypocurate.projects import results as pr
             extra["res"] = pr.result_screen(engine, p)
             extra["rerun_finished"] = request.session.pop("rerun_finished", None) == slug
         if step == "records":
             from hypocurate.projects import records as rc
+            # Stage B merge 2 (step 5): a finished re-read's own records, for signed-in visitors (`job`); without
+            # signing in `job` is ignored and the stored records are shown, as before.
+            live_rid, live_shown = None, None
+            if upload:
+                live_rid = upload["reading_id"]
+            elif job_id and open_kinds(request) is None and p["run"] is None:
+                from hypocurate.projects import live as lv
+                live_shown = lv.screen(engine, p["id"], job_id)
+                if live_shown is None or live_shown["reading_id"] is None:
+                    raise HTTPException(status_code=404, detail=f"no finished reading {job_id}")
+                live_rid = live_shown["reading_id"]
             if p["run"] is not None:
                 extra["rec"] = {"grain": rc.grain_records(engine, p["run_id"])}
+            elif upload and (not live_rid or upload["removed"]):
+                extra["rec"] = {"unread": True}
             else:
-                papers = rc.spall_papers(engine, p["id"])
+                papers = rc.spall_papers(engine, p["id"], live_rid)
                 chosen = paper or (papers[0]["position"] if papers else None)
                 if paper is not None and all(x["position"] != paper for x in papers):
                     raise HTTPException(status_code=404, detail=f"no paper {paper}")
                 extra["rec"] = {"papers": papers, "chosen": chosen, "duplicates": bool(duplicates),
-                                "table": rc.spall_paper(engine, p["id"], chosen, bool(duplicates)) if chosen else None,
-                                "value": rc.spall_value(engine, p["id"], value) if value else None,
+                                "table": rc.spall_paper(engine, p["id"], chosen, bool(duplicates), live_rid)
+                                if chosen else None,
+                                "value": rc.spall_value(engine, p["id"], value, live_rid) if value else None,
+                                "live": live_shown, "job_q": f"&job={job_id}" if live_shown else "",
                                 "fields": rc.TABLE_FIELDS, "tag_words": rc.TAG_WORDS,
                                 "estimate_words": rc.ESTIMATE_WORDS, "shown_as": rc.known_issues()["shown_as"]}
         if step in ("plan", "dataset", "claim"):
@@ -285,9 +539,30 @@ def create_app(
                                  "written_after": (plan.get("drafted") or {}).get("written_after"),
                                  "after_data_words": ps.after_data_words(p["plan_key"]),
                                  "record_rules": plan.get("record_rules") or {}}
-        back, forward = pv.neighbours(step)
+        from hypocurate.projects import live as lv_
+        if step == "papers" and open_kinds(request) is None and lv_.can_reread(p):
+            from hypocurate.projects import uploads
+            extra["caps"] = lv_.cap_state(engine, request.session.get("visit"))
+            extra["uploads"] = {"listed": uploads.listed(engine), "disk": uploads.disk(engine),
+                                "refused": request.session.pop("upload_refused", None),
+                                "limit_words": uploads.size_words(uploads.M.UPLOAD_MAX_BYTES)}
+        if step in ("papers", "reading") and not upload:
+            # Stage B merge 2 (step 4): live re-reads, for signed-in visitors only (owner, 2026-11-30); a visitor who
+            # has not signed in sees the papers and readings exactly as loaded, whatever the address asks for.
+            extra["live"] = None
+            if open_kinds(request) is None:
+                from hypocurate.projects import live as lv
+                if lv.can_reread(p):
+                    recent = lv.recent(engine, p["id"])
+                    shown = lv.screen(engine, p["id"], job_id) if job_id else None
+                    if job_id and shown is None:
+                        raise HTTPException(status_code=404, detail=f"no reading {job_id}")
+                    extra["live"] = {"job": shown, "recent": recent,
+                                     "busy": {x["position"]: x["id"] for x in reversed(recent)
+                                              if x["status"] in ("queued", "running")}}
+        back, forward = pv.neighbours(step, steps)
         return page(request, "project_step.html", {
-            "p": p, "step": step, "step_name": dict(pv.STEPS)[step], "steps": pv.STEPS, "back": back,
+            "p": p, "step": step, "step_name": dict(steps)[step], "steps": steps, "back": back,
             "forward": forward, "latest_version": max(p["versions"]), "headline": pv.headline(p, step), **extra})
 
     @app.get("/login", response_class=HTMLResponse)

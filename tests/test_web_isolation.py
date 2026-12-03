@@ -29,6 +29,9 @@ from hypocurate.db.engine import make_engine
 
 FORBIDDEN = ("dspy", "litellm", "hypocurate.pipeline.queue", "hypocurate.worker", "hypocurate.pipeline.orchestrator",
              "hypocurate.pipeline.recovery", "hypocurate.access.guarded", "hypocurate.pipeline.agents.interface")
+# Libraries the web service never loads, as whole packages. Stage B merge 2, step 8: the reader's SDK and the helper
+# interpreter's pymupdf (and its old name fitz) join the model libraries now that they are in the runtime image.
+WEB_NEVER = ("dspy", "litellm", "anthropic", "pymupdf", "fitz")
 
 PROBE = textwrap.dedent("""
     import json, re, sys
@@ -78,7 +81,7 @@ def test_opening_every_run_page_loads_no_model_library_and_no_pipeline_runner(en
     assert result["codes"] == [200, 200, 200, 200, 200, 200]
     loaded = set(result["loaded"])
     assert "hypocurate.web.app" in loaded and "hypocurate.pipeline.run_view" in loaded  # the probe did load the pages
-    assert not [m for m in loaded if m in FORBIDDEN or m.split(".")[0] in ("dspy", "litellm")], loaded
+    assert not [m for m in loaded if m in FORBIDDEN or m.split(".")[0] in WEB_NEVER], loaded
 
 
 PROBE_10B = textwrap.dedent("""
@@ -179,4 +182,4 @@ def test_every_10b_page_and_write_loads_no_model_library_and_no_pipeline_runner(
     loaded = set(result["loaded"])
     assert {"hypocurate.pipeline.plot", "hypocurate.pipeline.workbook", "hypocurate.pipeline.queries",
             "hypocurate.sources.versions"} <= loaded  # the probe did load the 10b pages and writes
-    assert not [m for m in loaded if m in FORBIDDEN or m.split(".")[0] in ("dspy", "litellm")], loaded
+    assert not [m for m in loaded if m in FORBIDDEN or m.split(".")[0] in WEB_NEVER], loaded

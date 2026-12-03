@@ -78,6 +78,19 @@ def expected_triggers() -> set[tuple[str, str]]:
     names |= {(t, trigger) for t, _, trigger, _ in m10.CHECKED} | set(m10.CONSTRAINT_TRIGGERS)
     m11 = ScriptDirectory(str(migrate.MIGRATIONS)).get_revision("0011").module  # Stage B merge 1
     names |= {(t, f"hc_{t}_append_only") for t in m11.APPEND_ONLY} | {(t, f"hc_{t}_no_truncate") for t in m11.APPEND_ONLY}
+    m12 = ScriptDirectory(str(migrate.MIGRATIONS)).get_revision("0012").module  # Stage B merge 2
+    # the upload rows: 0011's update-or-delete trigger becomes an update trigger and a delete guard
+    names -= {(t, f"hc_{t}_append_only") for t in m12.UPLOAD_ROW_TABLES_0011}
+    names |= {(t, f"hc_{t}_no_update") for t in m12.UPLOAD_ROW_TABLES}
+    names |= {(t, f"hc_{t}_delete_guard") for t in m12.UPLOAD_ROW_TABLES}
+    names |= {("uploaded_pdf", "hc_uploaded_pdf_no_truncate")}
+    names |= {(t, f"hc_{t}_append_only") for t in m12.NEW_APPEND_ONLY}
+    names |= {(t, f"hc_{t}_no_truncate") for t in m12.NEW_APPEND_ONLY}
+    names |= {("reading_job", "hc_reading_job_insert"), ("reading_job", "hc_reading_job_update"),
+              ("reading_job", "hc_reading_job_no_delete"), ("reading_job", "hc_reading_job_no_truncate"),
+              ("reading", "hc_reading_insert"), ("reading_event", "hc_reading_event_insert"),
+              ("uploaded_pdf", "hc_uploaded_pdf_insert"), ("upload_removal", "hc_upload_removal_insert"),
+              ("cap_value_seen", "hc_cap_value_seen_insert")}
     return names
 
 

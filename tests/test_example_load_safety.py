@@ -22,6 +22,9 @@ from hypocurate.db.engine import make_engine
 from hypocurate.projects import bundle as B
 from hypocurate.projects import cli as PC
 from test_example_bundle import bundle, example
+from hypocurate.db import migrate as _migrate
+
+HEAD = _migrate.head_revision()   # a bundle records the schema of the database it is loaded into (merge 2: 0012)
 
 
 def every_table(url) -> dict:
@@ -232,7 +235,7 @@ def test_with_two_completed_runs_of_the_freeze_the_earliest_is_used_and_named(tw
 
 def _preview(engine, e):
     with engine.connect() as c:
-        return B.preview(c, {"schema_revision": "0011"}, [e])
+        return B.preview(c, {"schema_revision": HEAD}, [e])
 
 
 # --- what the command shows before it writes, and the confirmation -------------------------------------------------
@@ -258,7 +261,7 @@ def test_the_load_shows_where_and_what_before_writing_and_writes_only_on_yes(db,
     u = make_url(migrated_database)
     shown = out.split("\n{")[0]                      # what was printed before the load's report
     assert f"host {u.host}, port {u.port or 5432}, database {u.database}" in shown
-    assert "schema revision 0011 (the bundle's: 0011)" in shown
+    assert f"schema revision {HEAD} (the bundle's: {HEAD})" in shown
     assert f"The bundle {sha}:" in shown
     for line in B.contents_lines(B.read(content, sha)[1]):
         assert line in shown
@@ -503,13 +506,13 @@ def test_an_unexpected_run_is_refused_before_the_confirmation_and_the_expected_o
 def test_two_builds_of_the_same_examples_have_the_same_manifest_hash_and_the_confirmation_shows_it(db, monkeypatch):
     import zipfile as Z
     e = example(slug="spall-manifest")
-    first = B.make([e], "0011")
+    first = B.make([e], HEAD)
     monkeypatch.setattr(Z.time, "time", lambda: 1924992000.0)    # a build at another time (2031)
-    second = B.make([e], "0011")
+    second = B.make([e], HEAD)
     monkeypatch.undo()
     assert B.sha256(first) != B.sha256(second)
     assert B.manifest_sha256(first) == B.manifest_sha256(second)
-    other = B.make([example(slug="spall-manifest-other")], "0011")
+    other = B.make([example(slug="spall-manifest-other")], HEAD)
     assert B.manifest_sha256(other) != B.manifest_sha256(first)
     manifest, examples = B.read(first, B.sha256(first))
     shown = PC.describe(db, B.sha256(first), examples, _preview(db, e), B.manifest_sha256(first))
