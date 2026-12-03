@@ -533,9 +533,12 @@ Each step names what to look at, and what to do if it is not so. Nothing here is
   - **If you are not sure the key still works:** that is found at step L6, at a cost of nothing if it fails (a failed
     request is recorded with its reason, item 4).
 - **L2 (before the merge): the three caps.**
-  1. In Render, create an environment group `hypocurate-caps` with `HYPOCURATE_CAP_PER_PAPER_USD`,
-     `HYPOCURATE_CAP_PER_VISIT` and `HYPOCURATE_CAP_TOTAL_USD`, set to the values you chose at stop 6.
-  2. Link it to the web service and to the worker.
+  1. In Render, open the web service, then Environment, and add `HYPOCURATE_CAP_PER_PAPER_USD`,
+     `HYPOCURATE_CAP_PER_VISIT` and `HYPOCURATE_CAP_TOTAL_USD` at the values you chose.
+  2. Do the same on the worker service.
+  - Corrected 2026-12-03 (owner): the caps are variables set directly on each service, not an environment group
+    `hypocurate-caps` as first written here. Render's documentation says a Blueprint sync keeps variables set on a
+    service, and does not say whether it keeps a group linked. The values are in the merge 2 packet, L2.
   - Do this before the merge: today's code does not read these settings, so the restart they cause changes nothing.
     It also means no reading is running when they are set.
 - **L3: the merge.**
@@ -592,12 +595,40 @@ If any of these blocks a step, I stop and say so before doing anything about it.
 - **The rollback after this merge:** it is made again on the new main, with the same proofs as before (the trees, the
   whole suite, the image, the loaded-database check).
 - **What a rollback of merge 2 looks like on top of merge 1:**
+  - **Corrected 2026-12-03** (step 13 rehearsal): this paragraph first said merge 1's screens read only imported
+    readings and example projects. The rehearsal showed they did not, so the rollback is patched (below). The
+    second model approved the patch at round 2 on `d7988c1`, for the rehearsed scope.
   - **The code:** a commit that reverts merge 2's code and keeps migration 0012, its models and their tests, the way
-    merge 1's rollback keeps 0011. The deployed code is then merge 1's, on a database at 0012.
-  - **What stays in place, unused:** re-reads, uploads, events, spending rows and cap records. Merge 1's screens read
-    only `kind = 'imported'` readings and `kind = 'example'` projects, which the rehearsal checks.
-  - **The checks:** the loaded-database check signed out and signed in, on a copy of the step-13 rehearsal database
-    after its paid reading and upload.
+    merge 1's rollback keeps 0011. It also carries these changes, which merge 1 needs on a database at 0012:
+    - **The kind filters:** two named settings in `hypocurate/projects/view.py`, `SHOWN_PROJECT_KINDS = ("example",)`
+      and `SHOWN_READING_KINDS = ("imported",)`, applied to every query of merge 1's that merge 2's rows could reach:
+      of its 18 application reads of the project tables, 13 were changed and five were retained (step 13 review,
+      section 3, round 2). The command-line `status` and `check-files` hide a slug whole, as the website
+      does (`HIDDEN_SLUGS`), and the loader refuses a bundle whose slug holds a project of another kind. Merge 1
+      itself did not filter by kind; the step 13 rehearsal showed its pages counting a re-read into the spall example and listing an upload.
+    - **Two test helpers** that build on a database at 0012: merge 2's version of `tests/test_web_projects.py`, and
+      the constraint lines of `make_kind` in `tests/test_web_open_pages.py`.
+    - **Four signed-in test lines** in `tests/test_web_open_pages.py`, changed by the owner's decision of 2026-12-02:
+      after a rollback, a signed-in visitor sees nothing of a project of another kind.
+    - **The new test** `tests/test_rollback_m2_kinds.py`.
+
+    The deployed code is then merge 1's, with these filters, on a database at 0012.
+  - **What stays in place, unused:** re-reads, uploads (kept and deleted), events, spending rows and cap records.
+    Nothing in them is shown:
+    - **Signed out:** every page is byte for byte merge 1's on the same data without merge 2's rows.
+    - **Signed in:** the same, except the month's spending line, which still counts the readings' calls, as the
+      monthly cap does. An upload is not listed, and its addresses answer "no project".
+    - **Re-runs and exports:** both examples' re-runs, and their CSVs, use the imported readings only.
+  - **The checks** (step 13, stage `rollback2`, 17 of 17 passed). On a copy of the rehearsal database after its paid
+    re-read and upload, plus a stopped re-read, the deleted upload and a kept upload:
+    - **The reference:** merge 1's own image on a copy with merge 2's rows taken out.
+    - **Signed-out and signed-in pages:** compared byte for byte with the reference.
+    - **Uploads:** every address checked.
+    - **Rows:** every table hashed before and after reading every page.
+    - **Re-runs and files:** both examples' re-runs, and `check-files`.
+    - **Scope:** the rehearsal ran on the image of `d66bdf2`. Round 2's changes (the command-line tools and the
+      loader's refusal) are covered by the whole suite. The rollback is made again on the real main after the merge,
+      with every check repeated on its own image, before it is called ready (merge 2 packet, owner's step L10).
   - **Not a downgrade:** 0012's downgrade refuses once a live reading, an upload or a cap record exists.
 - **Every value that names live data is read from the live system before it is used,** never carried from a
   rehearsal. Examples:
