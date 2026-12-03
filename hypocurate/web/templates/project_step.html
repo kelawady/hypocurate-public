@@ -120,7 +120,7 @@
       <label>A PDF of one paper <input type="file" name="file" accept=".pdf,application/pdf" required></label>
       <p>Property: Spall strength, the only property with a reader profile today.</p>
       <button type="submit">Read this paper</button></form>{% endif %}
-    <p class="muted small">PDF only, up to {{ uploads.limit_words }}. A damaged PDF is accepted and its reading then fails. It becomes a small project of its own and is read once by
+    <p class="muted small">PDF only, up to {{ uploads.limit_words }}. A file can pass the upload checks and still be unreadable. If the reader cannot open it or finds no pages, the reading fails before any model request. It becomes a small project of its own and is read once by
       reader version 2 as frozen; the reading counts against the same caps as a re-read. An uploaded paper is visible to
       everyone who signs in with the site's password, until someone deletes it.</p>
     <h3>Uploaded papers</h3>

@@ -59,7 +59,9 @@ def paused(environ=None) -> tuple[bool, bool]:
 
 def record_paused(engine, service: str = "web", environ=None) -> bool:
     """At the web service's start: the pause switch's value, recorded in the audit log when it differs from the last
-    one recorded (owner, 2026-12-03). Never when a page is built or read. True if a row was written."""
+    one recorded (owner, 2026-12-03). Never when a page is built or read. True if a row was written. Two instances
+    starting at once could record the same change twice; that affects the audit history only, not admission (the
+    second model's review, 2026-12-03; not serialized)."""
     import json
     from sqlalchemy import text
     now, default = paused(environ)

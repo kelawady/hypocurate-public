@@ -73,6 +73,10 @@ def test_the_upload_card_is_on_the_spall_example_s_papers_screen_for_signed_in_v
     assert 'type="file"' in card and 'accept=".pdf,application/pdf"' in card and 'type="checkbox"' not in card
     s = plain(card)
     assert "Add your own paper" in s and "PDF only, up to 50 MB" in s
+    # the acceptance claim in the second model's words (packet review, its reply to the answer paste, 2026-12-03)
+    assert ("PDF only, up to 50 MB. A file can pass the upload checks and still be unreadable. If the reader cannot "
+            "open it or finds no pages, the reading fails before any model request.") in s
+    assert "A damaged PDF is accepted" not in s
     assert "Spall strength, the only property with a reader profile today" in s
     assert "visible to everyone who signs in with the site's password, until someone deletes it" in s
     assert "upload-card" not in make_client(engine, url).get(f"/projects/{SLUG}/papers").text
