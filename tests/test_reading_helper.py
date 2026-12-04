@@ -58,6 +58,13 @@ def fresh_tmp(tmp_path, monkeypatch):
     return path
 
 
+def _make_folders(path: Path):
+    """hc-parse, venv and bin as real folders, owned by this user, writable by no one else (as ensure() makes them)."""
+    for d in (path.parents[2], path.parents[1], path.parent):
+        d.mkdir(exist_ok=True)
+        d.chmod(0o755)
+
+
 def _events(w, j):
     from sqlalchemy import text
     with w.e.connect() as c:
@@ -92,7 +99,7 @@ def test_from_an_empty_tmp_a_whole_reading_makes_the_helper_and_runs_through_the
 
 
 def test_a_helper_already_there_that_works_is_left_as_it_is(w, fresh_tmp):
-    fresh_tmp.parent.mkdir(parents=True)
+    _make_folders(fresh_tmp)
     os.symlink(H.TARGET, fresh_tmp)
     before = os.lstat(fresh_tmp)
     assert H.ensure() == "present"
@@ -118,7 +125,7 @@ def test_a_reading_that_loses_the_race_to_make_the_link_carries_on(fresh_tmp, mo
 
 def test_a_link_pointing_nowhere_is_replaced_in_one_step_and_the_path_is_never_removed(fresh_tmp, monkeypatch):
     """Two readings at once must never find the path missing: the dead link is replaced by a rename, never removed."""
-    fresh_tmp.parent.mkdir(parents=True)
+    _make_folders(fresh_tmp)
     os.symlink(str(fresh_tmp.parent / "gone"), fresh_tmp)
     real_unlink, real_replace, seen = os.unlink, os.replace, []
 
@@ -145,8 +152,9 @@ def test_eight_readings_starting_at_once_all_get_the_helper(tmp_path, monkeypatc
     monkeypatch.setattr(H, "TARGET", target)
     for n in range(20):
         path = tmp_path / f"round-{n}" / "hc-parse" / "venv" / "bin" / "python"
+        (tmp_path / f"round-{n}").mkdir()                     # this round's fresh /tmp (on a real machine it exists)
         if n % 2:
-            path.parent.mkdir(parents=True)
+            _make_folders(path)
             os.symlink(str(path.parent / "gone"), path)
         monkeypatch.setattr(H, "HELPER", str(path))
         start, out = threading.Barrier(8), []
@@ -184,35 +192,84 @@ def test_the_check_runs_the_helper_with_the_frozen_reader_s_isolation_flag(fresh
 
 
 def test_a_link_left_pointing_nowhere_is_made_again(fresh_tmp):
-    fresh_tmp.parent.mkdir(parents=True)
+    _make_folders(fresh_tmp)
     os.symlink(str(fresh_tmp.parent / "gone"), fresh_tmp)
     assert H.ensure() == "made"
     assert os.readlink(fresh_tmp) == H.TARGET
 
 
-def _broken_helper(path: Path):
-    path.parent.mkdir(parents=True)
-    path.write_text("#!/bin/sh\nexit 1\n")
-    path.chmod(0o755)
+def _marker(path: Path) -> Path:
+    return path.parents[3] / "STARTED"                         # beside the fresh /tmp: written only if started
 
 
-def _locked_parent(path: Path):
+def _program(path: Path, at: Path):
+    at.write_text(f"#!/bin/sh\ntouch {_marker(path)}\nexit 0\n")
+    at.chmod(0o755)
+
+
+def _cannot_import(path: Path, monkeypatch):
+    """The intended link, but the helper lacks what it needs."""
+    _make_folders(path)
+    os.symlink(H.TARGET, path)
+    monkeypatch.setattr(H, "NEEDS", H.NEEDS + ("no_such_module_for_the_helper",))
+
+
+def _regular_program(path: Path, monkeypatch):
+    """An unexpected program at the path itself (not a link)."""
+    _make_folders(path)
+    _program(path, path)
+
+
+def _link_to_another_program(path: Path, monkeypatch):
+    _make_folders(path)
+    other = path.parents[3] / "other-program"
+    _program(path, other)
+    os.symlink(str(other), path)
+
+
+def _folder_is_a_link(path: Path, monkeypatch):
+    real = path.parents[3] / "elsewhere"
+    (real / "venv" / "bin").mkdir(parents=True)
+    os.symlink(str(real), path.parents[2])                     # /tmp/hc-parse is a link
+
+
+def _folder_writable_by_others(path: Path, monkeypatch):
+    _make_folders(path)
+    path.parent.chmod(0o777)                                   # bin writable by everyone
+    os.symlink(H.TARGET, path)
+
+
+def _conflicting_setting(path: Path, monkeypatch):
+    other = path.parents[3] / "other-python"
+    _program(path, other)
+    monkeypatch.setenv("HYPOCURATE_PARSE_PYTHON", str(other))
+
+
+def _locked_parent(path: Path, monkeypatch):
     path.parent.parent.mkdir(parents=True)
     path.parent.parent.chmod(stat.S_IRUSR | stat.S_IXUSR)       # the link's folder cannot be made
 
 
-@pytest.mark.parametrize("make", [_broken_helper, _locked_parent],
-                         ids=["a helper that cannot import what it needs", "a link that cannot be made"])
+CASES = [_cannot_import, _regular_program, _link_to_another_program, _folder_is_a_link, _folder_writable_by_others,
+         _conflicting_setting, _locked_parent]
+CASE_IDS = ["a helper that cannot import what it needs", "an unexpected program at the path",
+            "a link to another program", "a folder on the way that is a link", "a folder writable by others",
+            "HYPOCURATE_PARSE_PYTHON set to another program", "a link that cannot be made"]
+
+
+@pytest.mark.parametrize("make", CASES, ids=CASE_IDS)
 def test_a_helper_that_cannot_be_used_fails_the_reading_before_any_request_in_plain_words(w, tmp_path, monkeypatch,
                                                                                           fresh_tmp, make):
-    make(fresh_tmp)
+    make(fresh_tmp, monkeypatch)
     try:
         _, j = planted_world(w)
         sdk = Responder()
         status, _ = _do_job(w, j, tmp_path / "work", monkeypatch, sdk=sdk)
     finally:
-        fresh_tmp.parent.parent.chmod(0o755)
+        if fresh_tmp.parent.parent.is_dir():
+            fresh_tmp.parent.parent.chmod(0o755)
     assert status == "failed"
+    assert not _marker(fresh_tmp).exists()                     # nothing unexpected was started
     assert (sdk.sent, sdk.counted) == ([], [])                 # no request and no token count reached the provider
     assert _one(w, "SELECT count(*) FROM model_call WHERE reading_job_id = :j", j=j) == 0
     assert _one(w, "SELECT end_reason FROM reading_job WHERE id = :j", j=j) == "error"
@@ -224,8 +281,26 @@ def test_a_helper_that_cannot_be_used_fails_the_reading_before_any_request_in_pl
     assert not (tmp_path / "work" / "reading").exists()        # the paper was not opened
 
 
-def test_a_helper_that_cannot_be_used_is_refused_by_ensure_with_the_plain_words(fresh_tmp):
-    _broken_helper(fresh_tmp)
-    with pytest.raises(H.HelperUnavailable) as e:
-        H.ensure()
+@pytest.mark.parametrize("make", CASES[:-1], ids=CASE_IDS[:-1])
+def test_ensure_refuses_without_starting_anything_unexpected_and_logs_the_detail(fresh_tmp, monkeypatch, caplog, make):
+    make(fresh_tmp, monkeypatch)
+    with caplog.at_level("WARNING", logger="hypocurate.reading.helper"):
+        with pytest.raises(H.HelperUnavailable) as e:
+            H.ensure()
     assert str(e.value) == H.UNAVAILABLE
+    assert not _marker(fresh_tmp).exists()                     # never started
+    assert "reading helper refused:" in caplog.text            # the detail goes to the server's log
+
+
+def test_a_parse_python_setting_that_is_the_running_python_is_allowed(fresh_tmp, monkeypatch):
+    monkeypatch.setenv("HYPOCURATE_PARSE_PYTHON", H.TARGET)
+    assert H.ensure() == "made"
+
+
+def test_a_rename_that_fails_leaves_no_name_of_its_own_behind(fresh_tmp, monkeypatch):
+    def fails(src, dst):
+        raise OSError(5, "Input/output error")
+    monkeypatch.setattr(H.os, "replace", fails)
+    with pytest.raises(H.HelperUnavailable):
+        H.ensure()
+    assert sorted(p.name for p in fresh_tmp.parent.iterdir()) == []
