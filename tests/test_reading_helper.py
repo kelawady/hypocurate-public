@@ -252,6 +252,8 @@ def _locked_parent(path: Path, monkeypatch):
 
 CASES = [_cannot_import, _regular_program, _link_to_another_program, _folder_is_a_link, _folder_writable_by_others,
          _conflicting_setting, _locked_parent]
+REASONS = ["could not import", "is not a link", "leads to", "is not a real folder", "writable by group or others",
+           "HYPOCURATE_PARSE_PYTHON is set to"]                # each case's own rule, as the log names it
 CASE_IDS = ["a helper that cannot import what it needs", "an unexpected program at the path",
             "a link to another program", "a folder on the way that is a link", "a folder writable by others",
             "HYPOCURATE_PARSE_PYTHON set to another program", "a link that cannot be made"]
@@ -281,8 +283,9 @@ def test_a_helper_that_cannot_be_used_fails_the_reading_before_any_request_in_pl
     assert not (tmp_path / "work" / "reading").exists()        # the paper was not opened
 
 
-@pytest.mark.parametrize("make", CASES[:-1], ids=CASE_IDS[:-1])
-def test_ensure_refuses_without_starting_anything_unexpected_and_logs_the_detail(fresh_tmp, monkeypatch, caplog, make):
+@pytest.mark.parametrize("make, reason", list(zip(CASES[:-1], REASONS)), ids=CASE_IDS[:-1])
+def test_ensure_refuses_without_starting_anything_unexpected_and_logs_the_detail(fresh_tmp, monkeypatch, caplog, make,
+                                                                                 reason):
     make(fresh_tmp, monkeypatch)
     with caplog.at_level("WARNING", logger="hypocurate.reading.helper"):
         with pytest.raises(H.HelperUnavailable) as e:
@@ -290,6 +293,7 @@ def test_ensure_refuses_without_starting_anything_unexpected_and_logs_the_detail
     assert str(e.value) == H.UNAVAILABLE
     assert not _marker(fresh_tmp).exists()                     # never started
     assert "reading helper refused:" in caplog.text            # the detail goes to the server's log
+    assert reason in caplog.text                               # refused by this case's own rule
 
 
 def test_a_parse_python_setting_that_is_the_running_python_is_allowed(fresh_tmp, monkeypatch):
