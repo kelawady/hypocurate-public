@@ -198,6 +198,12 @@ def do_job(engine: Engine, job_id: int, client_factory=client_for) -> str:
                  f"fingerprint {job.reader_fingerprint}, but the site's reader reads with profile {FZ.PROFILE} and "
                  f"fingerprint {fingerprint}.")
         return "failed"
+    from hypocurate.reading import helper as HP
+    try:                    # the frozen reader's helper, before the paper is opened and before any request (owner,
+        HP.ensure()         # 2026-12-03: on Render the worker's /tmp starts empty, so the image's link is not there)
+    except HP.HelperUnavailable as e:
+        jobs.end(engine, job_id, "failed", "error", str(e))
+        return "failed"
     work = Path(tempfile.mkdtemp(prefix=f"hc-reading-{job_id}-"))
     try:
         from hypocurate.access.dispatch import READING_ROLES, bind_reading

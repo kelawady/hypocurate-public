@@ -17001,6 +17001,92 @@
     ]
   },
   {
+    "key": "reading_helper_link",
+    "name": "The reader's helper program is made at the start of every reading, at the frozen reader's fixed path",
+    "state": "in_force",
+    "statement": "The frozen reader starts its helper Python at /tmp/hc-parse/venv/bin/python (reader/read.py and reader/figures/plots.py, both inside reader version 2's fingerprint, unchanged). At the start of every live reading, after the fingerprint checks and before the paper is opened, any binding or any request, the reading process makes that path itself, and never starts anything there before it is shown to be the intended interpreter: HYPOCURATE_PARSE_PYTHON must be unset, or exactly the helper's path (reader/read.py reads it at each call and would start it instead); it is never compared by real file and never started; the link's target is the Python the reading process runs on (TARGET, fixed in code as sys.executable; in the image /usr/local/bin/python); the three folders on the way (hc-parse, venv, bin) are walked in order, and each, found or just made, must be a real folder, not a link, owned by the reading's user or by root, and not writable by group or others, before anything is made inside it; if nothing is there, or a link pointing nowhere, a link to TARGET is made under a name of its own and renamed over the path in one step (the path is never removed; a failed rename removes that name); whatever is there must then be a link whose real file is TARGET's (an existing one is kept); only then is it started, with -I as the frozen reader starts it, and it must import pymupdf, PIL and numpy. Otherwise the reading fails before any request, with: \"The reader's helper program could not be started, so the paper was not read. No request was sent and nothing was spent.\" The detail goes to the server's log. The Dockerfile's own link is kept; on Render the worker's /tmp starts empty, so it is not relied on.",
+    "value": {
+      "text": "/tmp/hc-parse/venv/bin/python, a link to the reading process's own Python, made at each reading's start",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "Whether a live reading can open its paper and cut its figure crops; what a reading's failure says when the helper cannot be used.",
+    "reason": "Owner, 2026-12-03, after the first live re-read on Render (job 1, 20:56 UTC) failed before any request with FileNotFoundError: the helper link the Dockerfile makes under /tmp was not there at run time, because the worker's /tmp started empty. The local rehearsals ran on the image's own /tmp and did not show it.",
+    "evidence": [
+      "the owner's live steps record of merge 2, L6 (2026-12-03)",
+      "tests/test_reading_helper.py"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-12-03"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reading.helper:HELPER",
+          "equals": "/tmp/hc-parse/venv/bin/python"
+        },
+        {
+          "ref": "python:hypocurate.reading.helper:NEEDS",
+          "equals": [
+            "pymupdf",
+            "PIL",
+            "numpy"
+          ]
+        },
+        {
+          "ref": "python:hypocurate.reading.helper:UNAVAILABLE",
+          "equals": "The reader's helper program could not be started, so the paper was not read. No request was sent and nothing was spent."
+        },
+        {
+          "ref": "python:hypocurate.reading.helper:ensure"
+        },
+        {
+          "ref": "python:hypocurate.reading.helper:PARSE_PYTHON_SETTING",
+          "equals": "HYPOCURATE_PARSE_PYTHON"
+        },
+        {
+          "ref": "python:hypocurate.reading.helper:FOLDERS",
+          "equals": 3
+        }
+      ],
+      "note": "hypocurate.reading.helper.ensure, called by hypocurate.reading.child.do_job after the fingerprint checks and before the paper is opened; TARGET is sys.executable."
+    },
+    "history": [
+      {
+        "value": "The frozen reader starts its helper Python at /tmp/hc-parse/venv/bin/python (reader/read.py and reader/figures/plots.py, both inside reader version 2's fingerprint, unchanged). At the start of every live reading, after the fingerprint checks and before the paper is opened, any binding or any request, the reading process makes that path itself: if nothing is there, or a link pointing nowhere, it makes a link to the Python it runs on (in the image /usr/local/bin/python, which has pymupdf, Pillow and numpy from requirements.lock). Whatever is there must then start and import pymupdf, PIL and numpy; a helper already there that does is left as it is. Otherwise the reading fails before any request, with: \"The reader's helper program could not be started, so the paper was not read. No request was sent and nothing was spent.\" The Dockerfile's own link is kept; on Render the worker's /tmp starts empty, so it is not relied on. HYPOCURATE_PARSE_PYTHON is not the fix: plots.py has no such setting.",
+        "from": "2026-12-03",
+        "to": "2026-12-03",
+        "note": "Before the second model's review of f613566 (round 1): anything already at the path was started to check it; HYPOCURATE_PARSE_PYTHON was not checked; the folders were not checked; a failed rename could leave its name."
+      },
+      {
+        "value": "The frozen reader starts its helper Python at /tmp/hc-parse/venv/bin/python (reader/read.py and reader/figures/plots.py, both inside reader version 2's fingerprint, unchanged). At the start of every live reading, after the fingerprint checks and before the paper is opened, any binding or any request, the reading process makes that path itself, and never starts anything there before it is shown to be the intended interpreter: HYPOCURATE_PARSE_PYTHON, if set, must resolve to the same real file as the Python the reading process runs on (TARGET, fixed in code as sys.executable; in the image /usr/local/bin/python); the three folders on the way (hc-parse, venv, bin) must be real folders, not links, owned by the reading's user or by root, and not writable by group or others; if nothing is there, or a link pointing nowhere, a link to TARGET is made under a name of its own and renamed over the path in one step (the path is never removed; a failed rename removes that name); whatever is there must then be a link whose real file is TARGET's (an existing one is kept); only then is it started, with -I as the frozen reader starts it, and it must import pymupdf, PIL and numpy. Otherwise the reading fails before any request, with: \"The reader's helper program could not be started, so the paper was not read. No request was sent and nothing was spent.\" The detail goes to the server's log. The Dockerfile's own link is kept; on Render the worker's /tmp starts empty, so it is not relied on.",
+        "from": "2026-12-03",
+        "to": "2026-12-03",
+        "note": "Before the second model's review of 7751f96 (round 2): an override was accepted when its real file was TARGET's (another environment can share that binary); the folders were checked only after all three were made."
+      }
+    ],
+    "notes": [],
+    "tests": [
+      "tests/test_reading_helper.py::test_the_helper_s_path_is_the_one_the_frozen_reader_starts_and_its_target_is_the_running_python",
+      "tests/test_reading_helper.py::test_from_an_empty_tmp_a_whole_reading_makes_the_helper_and_runs_through_the_figures",
+      "tests/test_reading_helper.py::test_a_helper_already_there_that_works_is_left_as_it_is",
+      "tests/test_reading_helper.py::test_a_helper_that_cannot_be_used_fails_the_reading_before_any_request_in_plain_words",
+      "tests/test_reading_helper.py::test_ensure_refuses_without_starting_anything_unexpected_and_logs_the_detail",
+      "tests/test_reading_helper.py::test_a_rename_that_fails_leaves_no_name_of_its_own_behind",
+      "tests/test_reading_helper.py::test_an_override_to_another_environment_on_the_same_python_is_refused_and_never_started",
+      "tests/test_reading_helper.py::test_an_override_that_is_exactly_the_helper_s_path_is_allowed",
+      "tests/test_reading_helper.py::test_each_folder_is_checked_before_anything_is_made_inside_it"
+    ]
+  },
+  {
     "key": "reading_spending_path",
     "name": "Each request of a live reading is reserved against the caps before it is sent",
     "state": "in_force",
