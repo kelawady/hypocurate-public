@@ -17001,6 +17001,66 @@
     ]
   },
   {
+    "key": "reading_helper_link",
+    "name": "The reader's helper program is made at the start of every reading, at the frozen reader's fixed path",
+    "state": "in_force",
+    "statement": "The frozen reader starts its helper Python at /tmp/hc-parse/venv/bin/python (reader/read.py and reader/figures/plots.py, both inside reader version 2's fingerprint, unchanged). At the start of every live reading, after the fingerprint checks and before the paper is opened, any binding or any request, the reading process makes that path itself: if nothing is there, or a link pointing nowhere, it makes a link to the Python it runs on (in the image /usr/local/bin/python, which has pymupdf, Pillow and numpy from requirements.lock). Whatever is there must then start and import pymupdf, PIL and numpy; a helper already there that does is left as it is. Otherwise the reading fails before any request, with: \"The reader's helper program could not be started, so the paper was not read. No request was sent and nothing was spent.\" The Dockerfile's own link is kept; on Render the worker's /tmp starts empty, so it is not relied on. HYPOCURATE_PARSE_PYTHON is not the fix: plots.py has no such setting.",
+    "value": {
+      "text": "/tmp/hc-parse/venv/bin/python, a link to the reading process's own Python, made at each reading's start",
+      "unit": null
+    },
+    "category": "operational",
+    "affects": "Whether a live reading can open its paper and cut its figure crops; what a reading's failure says when the helper cannot be used.",
+    "reason": "Owner, 2026-12-03, after the first live re-read on Render (job 1, 20:56 UTC) failed before any request with FileNotFoundError: the helper link the Dockerfile makes under /tmp was not there at run time, because the worker's /tmp started empty. The local rehearsals ran on the image's own /tmp and did not show it.",
+    "evidence": [
+      "the owner's live steps record of merge 2, L6 (2026-12-03)",
+      "tests/test_reading_helper.py"
+    ],
+    "decided": {
+      "by": "owner (Khalid El-Awady)",
+      "date": "2026-12-03"
+    },
+    "expert_review": {
+      "status": "not_reviewed",
+      "name": null,
+      "date": null
+    },
+    "sensitivity": null,
+    "applied": {
+      "status": "yes",
+      "settings": [
+        {
+          "ref": "python:hypocurate.reading.helper:HELPER",
+          "equals": "/tmp/hc-parse/venv/bin/python"
+        },
+        {
+          "ref": "python:hypocurate.reading.helper:NEEDS",
+          "equals": [
+            "pymupdf",
+            "PIL",
+            "numpy"
+          ]
+        },
+        {
+          "ref": "python:hypocurate.reading.helper:UNAVAILABLE",
+          "equals": "The reader's helper program could not be started, so the paper was not read. No request was sent and nothing was spent."
+        },
+        {
+          "ref": "python:hypocurate.reading.helper:ensure"
+        }
+      ],
+      "note": "hypocurate.reading.helper.ensure, called by hypocurate.reading.child.do_job after the fingerprint checks and before the paper is opened; TARGET is sys.executable."
+    },
+    "history": [],
+    "notes": [],
+    "tests": [
+      "tests/test_reading_helper.py::test_the_helper_s_path_is_the_one_the_frozen_reader_starts_and_its_target_is_the_running_python",
+      "tests/test_reading_helper.py::test_from_an_empty_tmp_a_whole_reading_makes_the_helper_and_runs_through_the_figures",
+      "tests/test_reading_helper.py::test_a_helper_already_there_that_works_is_left_as_it_is",
+      "tests/test_reading_helper.py::test_a_helper_that_cannot_be_used_fails_the_reading_before_any_request_in_plain_words"
+    ]
+  },
+  {
     "key": "reading_spending_path",
     "name": "Each request of a live reading is reserved against the caps before it is sent",
     "state": "in_force",
