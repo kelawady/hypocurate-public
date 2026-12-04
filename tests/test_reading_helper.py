@@ -296,9 +296,60 @@ def test_ensure_refuses_without_starting_anything_unexpected_and_logs_the_detail
     assert reason in caplog.text                               # refused by this case's own rule
 
 
-def test_a_parse_python_setting_that_is_the_running_python_is_allowed(fresh_tmp, monkeypatch):
-    monkeypatch.setenv("HYPOCURATE_PARSE_PYTHON", H.TARGET)
+def _venv(at: Path, marker: Path | None = None) -> Path:
+    """A separate environment on the same Python binary (no pip): its own packages, and, if asked, a start-up file
+    (.pth) that writes the marker the moment its Python starts."""
+    import subprocess
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(at)], check=True, capture_output=True)
+    if marker is not None:
+        site = next(at.glob("lib/python*/site-packages"))
+        (site / "zz_marker.pth").write_text(f"import pathlib; pathlib.Path({str(marker)!r}).touch()\n")
+    return at / "bin" / "python"
+
+
+def test_an_override_to_another_environment_on_the_same_python_is_refused_and_never_started(fresh_tmp, monkeypatch,
+                                                                                             caplog):
+    import subprocess
+    marker = fresh_tmp.parents[3] / "STARTED"
+    other = _venv(fresh_tmp.parents[3] / "other-venv", marker)
+    assert os.path.realpath(other) == os.path.realpath(sys.executable)    # the same binary underneath
+    subprocess.run([str(other), "-c", "pass"], check=True)              # the trap works: started, it writes the marker
+    assert marker.exists()
+    marker.unlink()
+    monkeypatch.setenv("HYPOCURATE_PARSE_PYTHON", str(other))
+    with caplog.at_level("WARNING", logger="hypocurate.reading.helper"):
+        with pytest.raises(H.HelperUnavailable):
+            H.ensure()
+    assert not marker.exists()                                           # never started
+    assert "HYPOCURATE_PARSE_PYTHON is set to" in caplog.text
+    assert not os.path.lexists(fresh_tmp)                                # refused before anything was made
+
+
+def test_an_override_to_an_environment_without_the_helper_s_packages_is_refused(fresh_tmp, monkeypatch):
+    other = _venv(fresh_tmp.parents[3] / "bare-venv")
+    monkeypatch.setenv("HYPOCURATE_PARSE_PYTHON", str(other))
+    with pytest.raises(H.HelperUnavailable):
+        H.ensure()
+
+
+def test_an_override_that_is_exactly_the_helper_s_path_is_allowed(fresh_tmp, monkeypatch):
+    monkeypatch.setenv("HYPOCURATE_PARSE_PYTHON", H.HELPER)
     assert H.ensure() == "made"
+
+
+def test_with_no_override_the_helper_is_made(fresh_tmp, monkeypatch):
+    monkeypatch.delenv("HYPOCURATE_PARSE_PYTHON", raising=False)
+    assert H.ensure() == "made"
+
+
+def test_each_folder_is_checked_before_anything_is_made_inside_it(fresh_tmp):
+    """hc-parse is a link to an empty folder elsewhere: refused, and nothing is made inside that folder."""
+    elsewhere = fresh_tmp.parents[3] / "elsewhere"
+    elsewhere.mkdir()
+    os.symlink(str(elsewhere), fresh_tmp.parents[2])
+    with pytest.raises(H.HelperUnavailable):
+        H.ensure()
+    assert list(elsewhere.iterdir()) == []
 
 
 def test_a_rename_that_fails_leaves_no_name_of_its_own_behind(fresh_tmp, monkeypatch):

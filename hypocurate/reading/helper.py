@@ -9,9 +9,12 @@ opened and before any request.
 
 Nothing at the path is ever started before it is shown to be the intended interpreter (the second model's review of
 f613566, round 1):
-- HYPOCURATE_PARSE_PYTHON, if set, must resolve to the same real file as TARGET (`reader/read.py` would start it);
-- the three folders on the way (hc-parse, venv, bin) must be real folders, not links, owned by the user the reading
-  runs as (or by root, as in an image built by the Dockerfile), and not writable by group or others;
+- HYPOCURATE_PARSE_PYTHON must be unset, or exactly the string HELPER: `reader/read.py` reads it at each call and
+  would start it instead of the helper. It is never compared by real file and never started (the second model's
+  review of 7751f96: another environment can share the same binary with its own packages and start-up code);
+- the three folders on the way (hc-parse, venv, bin) are walked in order, and each, whether found or just made, must
+  be a real folder, not a link, owned by the user the reading runs as (or by root, as in an image built by the
+  Dockerfile), and not writable by group or others, before anything is made inside it;
 - if nothing is at the path, or a link pointing nowhere, a link to TARGET is made under a name of its own and renamed
   over the path in one step (so the path is never removed and two readings at once cannot find it missing); if the
   rename fails, that name is removed;
@@ -61,31 +64,35 @@ def _folders(path: str) -> list[str]:
 
 def _check_folders(path: str) -> None:
     for d in _folders(path):
-        st = os.lstat(d)
-        if not stat.S_ISDIR(st.st_mode):
-            _refuse(f"{d} is not a real folder")
-        if st.st_uid not in (os.geteuid(), 0):
-            _refuse(f"{d} is owned by uid {st.st_uid}")
-        if st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
-            _refuse(f"{d} is writable by group or others (mode {stat.S_IMODE(st.st_mode):o})")
+        _check_folder(d)
+
+
+def _check_folder(d: str) -> None:
+    st = os.lstat(d)
+    if not stat.S_ISDIR(st.st_mode):
+        _refuse(f"{d} is not a real folder")
+    if st.st_uid not in (os.geteuid(), 0):
+        _refuse(f"{d} is owned by uid {st.st_uid}")
+    if st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        _refuse(f"{d} is writable by group or others (mode {stat.S_IMODE(st.st_mode):o})")
 
 
 def ensure() -> str:
     """'present' (the intended helper was already there) or 'made'; HelperUnavailable otherwise."""
     path, target = HELPER, os.path.realpath(TARGET)
     setting = os.environ.get(PARSE_PYTHON_SETTING)
-    if setting and os.path.realpath(setting) != target:
-        _refuse(f"{PARSE_PYTHON_SETTING} is set to {setting}, which is not {target}")
+    if setting is not None and setting != HELPER:
+        _refuse(f"{PARSE_PYTHON_SETTING} is set to {setting!r}, which is not the helper's path {HELPER}")
     made = False
     try:
         if not os.path.exists(path):                          # nothing there, or a link pointing nowhere
-            for d in _folders(path):
-                if not os.path.lexists(d):
+            for d in _folders(path):                          # hc-parse, then venv, then bin: each checked
+                if not os.path.lexists(d):                    # before anything is made inside it
                     try:
                         os.mkdir(d, 0o755)
-                    except FileExistsError:                   # made meanwhile by another reading; checked below
+                    except FileExistsError:                   # made meanwhile by another reading; checked next
                         pass
-            _check_folders(path)
+                _check_folder(d)
             new = f"{path}.{os.getpid()}.{threading.get_ident()}.new"
             if os.path.lexists(new):
                 os.unlink(new)
