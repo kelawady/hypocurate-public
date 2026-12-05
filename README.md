@@ -58,6 +58,9 @@ no API key is needed: none of these steps calls a language model.
    docker compose run --rm test pytest -q tests/test_reference_numbers.py
    ```
 
+   The first time, Compose may print "pull access denied for hypocurate, repository does not exist" for the test
+   image. That is expected: the image is built here, not downloaded, and the tests then run.
+
    These tests run the fixed reference plan on the two sealed sources through the real pipeline and check the pooled
    result (97 records, 22 alloys, k = 424.9 ± 64.4, p ≈ 1.3e-6), each source alone (MPEA 424.1 ± 62.2; Texas A&M
    about 1173, one group, no uncertainty and no verdict) and the sensitivity sets, against the approved numbers and
@@ -87,8 +90,10 @@ are not expected to match.
 
 ## Optional: one re-read with your own key
 
-This calls Anthropic's API with your key and costs about $0.50. A re-read sends one of the 30 papers through the
-paper reader again (reader version 2, exactly as frozen) and compares the new values with the stored ones; it never
+This calls Anthropic's API with your key. A re-read of Paper 8 spends about $0.50, but it needs $2.00 of headroom
+under the caps, because before each request the site reserves that request's largest possible cost (for Paper 8 the
+reservations reached $1.48 on top of what was already spent). A re-read sends one of the 30 papers through the paper
+reader again (reader version 2, exactly as frozen) and compares the new values with the stored ones; it never
 changes the stored records or the result.
 
 1. Add your key and three caps to `.env` (recommended values shown):
@@ -96,7 +101,7 @@ changes the stored records or the result.
    ```sh
    cat >> .env <<'END'
    ANTHROPIC_API_KEY=your-key-here
-   HYPOCURATE_CAP_PER_PAPER_USD=1.00
+   HYPOCURATE_CAP_PER_PAPER_USD=2.00
    HYPOCURATE_CAP_PER_VISIT=1
    HYPOCURATE_CAP_TOTAL_USD=2.00
    END
@@ -112,10 +117,12 @@ changes the stored records or the result.
 
 3. Signed in, open the spall example's **Papers** step. The **Live readings** card shows the three caps. Press
    **Re-read** on Paper 8. The **Reading** screen shows the five stages as they run (about 3 to 5 minutes), then how
-   many values agree with the stored reading within 2% and the values that differ, side by side.
+   many values agree with the stored reading within 2% and the values that differ, side by side. Other papers cost up
+   to about $3 and need more headroom; under these caps they may stop by themselves before they finish, having spent
+   only what their finished requests cost.
 
 **What protects your money.** Before each request to the API, the site reserves the request's largest possible cost
-and refuses the request if that would take the reading past its per-paper cap (here $1.00), or all readings together
+and refuses the request if that would take the reading past its per-paper cap (here $2.00), or all readings together
 past the total (here $2.00); each sign-in may start at most the per-visit number of readings (here 1); and a fixed cap
 of $50 a month applies to everything. A refused request is not sent, and the reading ends. Every request is recorded
 with its tokens and cost. Only a token count, which is not billed, may reach the API before a refusal. If you leave
