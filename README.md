@@ -2,70 +2,148 @@
 
 HypoCurate tests a scientific hypothesis against evidence collected from papers and databases. A scientist states a
 hypothesis in words. A language-model agent drafts an evidence plan: which records count, under which test
-conditions, and which statistical test decides the answer. The plan is fixed before any data are gathered. An agent
-extracts candidate records from papers. Code then applies the plan to every record, keeps or excludes each one with a
-reason, and runs the fixed test.
+conditions, and which statistical test decides the answer. The plan is fixed before any data are gathered. Agents
+extract candidate records from papers. Code then applies the plan to every record, keeps or excludes each one with a
+reason, and runs the fixed test. Every number in a result can be traced to its source.
 
-The proof of concept tests grain-size strengthening in high-entropy alloys, the well-established claim that yield
-strength rises as grain size falls. It uses the MPEA database (Borg et al. 2020) and records the agent extracted from
-10 papers cited by that database. Every run stores its plan, its model calls, its records and the reason each record
-was kept or excluded, so any number in a result can be traced to its source.
+There are two finished examples:
 
-This guide is for trying the system on the hosted site. Nothing needs to be installed and no API key is needed.
+- **Grain-size strengthening in high-entropy alloys** (run 11): yield strength against grain size, from the MPEA
+  database (Borg et al. 2020) and records an agent extracted from 10 papers.
+- **Spall strength and strain rate in metals**: 30 papers read by the paper reader (reader version 2), tested under a
+  plan locked before the papers were read.
 
-## Access
+## Quick-start: reproduce the results on your own computer (no API key)
 
-- Site: https://hypocurate-web.onrender.com
-- Sign in with **Your name** (any name, recorded with what you do on the site) and the shared **Password**:
-  `<PASSWORD — supplied separately>` (see the Assets section of the midway report). The password is not in this
-  repository.
-- Each run calls language models and costs a few cents (re-running the main result costs about $0.08). The site
-  enforces spending caps of **$2 per run** and **$50 per month**. They are shown in the Spending panel on most pages.
-  When the monthly cap is reached, new runs are refused until the next month.
-- Live readings of papers (below) have caps of their own, shown on the spall example's Papers screen, and count
-  toward the $50 a month too.
-- Everything you do is stored in the live database and is visible to the next visitor.
+About 15 minutes, most of it building the image. You need **git** and **Docker with Compose v2** (Docker Desktop on
+macOS or Windows; Docker Engine on Linux), about 6 GB of free disk and 8 GB of memory. Nothing else is installed and
+no API key is needed: none of these steps calls a language model.
 
-## Reproduce the main result
+1. Get the code and make your local settings:
 
-The main result of the midway report is run 11, query **Q-0010**. It tests the hypothesis against the augmented pool:
-the MPEA database plus the records the agent extracted.
+   ```sh
+   git clone https://github.com/kelawady/hypocurate-public.git
+   cd hypocurate-public
+   ./demo/make_env.sh
+   ```
 
-1. Sign in, then choose **Queries** in the menu and open **Q-0010**.
-2. The page heading is the stored claim: "validation V5 (H1, augmented pool: MPEA + extracted): In single-phase FCC
-   high-entropy alloys tested in tension at room temperature, yield strength increases with decreasing grain size."
-   The part in front of the colon is a label we added during the pilot. The hypothesis itself is the sentence after
-   the colon.
-3. Press **Dispatch again (a new run)**. You are taken to the new run's page, which updates by itself. This query uses
-   the fixed reference plan, so the run needs no confirmation and goes from queued to running to completed. Run 11 took
-   about 2 minutes, plus any time waiting in the queue.
-4. While another run of Q-0010 is still open (someone else may have just pressed the button), the button is not shown,
-   or is refused if you press it at the same moment. Wait a few minutes and reload the page.
+   `make_env.sh` writes `.env` with new random secrets and prints your **local sign-in password**. Keep it for step 5.
 
-**What you should see** in the Results statement of the new run, as in run 11 (open **Runs** and choose run 11 to
-compare):
+2. Build and start the database, the website and the worker (the database is set up on the way):
 
-| Item | Expected |
+   ```sh
+   docker compose up -d --build
+   ```
+
+3. Load the spall example. The bundle `demo/spall_example_v1.zip` is the spall example exactly as loaded on the live
+   site; the command checks its SHA-256, shows what it is about to write, and asks you to type `yes`:
+
+   ```sh
+   docker compose run --rm -v "$PWD/demo:/demo:ro" web python -m hypocurate.cli examples load-bundle \
+     /demo/spall_example_v1.zip --sha256 075de6261a19fbbc3342ee14ec2899a7f1a4ef1baf72583975fb59ff25f3433e --by "your name"
+   ```
+
+4. Open http://localhost:8000. Home lists the spall example. Its eight steps (Claim, Plan, Papers, Reading, Records,
+   Dataset, Result, Export) open without signing in.
+
+5. Sign in (any name, and the password from step 1), open the example's **Result** and press **Re-run the test**. The
+   test runs again from the stored records under the locked plan. The page says the re-run gave **the same numbers
+   as stored**, and shows both sets of numbers side by side: k = −0.037 ± 0.122 (one cluster-robust standard
+   error), p ≈ 0.62, 178 records from 17 papers on 21 materials; not supported under the stated model, sufficient in
+   the sources searched.
+
+6. Reproduce the grain-size reference numbers (about 1 minute after the test image is built):
+
+   ```sh
+   docker compose run --rm test pytest -q tests/test_reference_numbers.py
+   ```
+
+   These tests run the fixed reference plan on the two sealed sources through the real pipeline and check the pooled
+   result (97 records, 22 alloys, k = 424.9 ± 64.4, p ≈ 1.3e-6), each source alone (MPEA 424.1 ± 62.2; Texas A&M
+   about 1173, one group, no uncertainty and no verdict) and the sensitivity sets, against the approved numbers and
+   against an independent implementation (statsmodels). The whole suite (`docker compose run --rm test`) takes about
+   an hour.
+
+To stop: `docker compose down` (add `-v` to delete the local database as well).
+
+**Why the grain-size example is not loaded locally.** It is run 11 itself, not a set of readings. Its stored result
+belongs to that run, and "Re-run the test" recomputes it from the run's stored records. A fresh database has no run,
+and making one needs the pilot's extracted evidence (kept as a database export, not in this repository) and a run of
+the query whose Critic and Analyst call a language model. So run 11 is shown on the live site (below), and the
+fixed-plan reference numbers are reproduced locally by step 6. The two grain-size results use different records and
+are not expected to match.
+
+## What reproduces what
+
+| Result | Reproduced by |
 |---|---|
-| Records, alloys, papers | 77 records on 13 alloys, from 20 informative groups (each group is a paper) |
-| Slope k | 419.7 MPa·µm^0.5, standard error 62.3 MPa·µm^0.5 (one cluster-robust standard error, grouped by paper) |
-| p-value | one-sided p ≈ 9.7e-7 |
-| Outcome and verdict | sufficient in the sources searched, verdict supported, evidence level 6 |
+| Spall: k = −0.037 ± 0.122, p ≈ 0.62, 178 records, 17 papers, 21 materials; not supported; sufficient in the sources searched | Quick-start steps 3 to 5: Result, **Re-run the test** ("the same numbers as stored") |
+| Spall: which records entered the test, and why each of the others did not | Quick-start: the spall example's **Dataset** step |
+| Grain size, result 1 of 2, the fixed-plan reference test: 97 records, 22 alloys, k = 424.9 ± 64.4, p ≈ 1.3e-6; MPEA alone 424.1 ± 62.2; Texas A&M alone about 1173, no verdict | Quick-start step 6 (`tests/test_reference_numbers.py`) |
+| Grain size, result 2 of 2, run 11 (the augmented pool): 77 records, 13 alloys, 20 groups, k = 419.7 ± 62.3, p ≈ 9.7e-7, supported. A different record set from result 1 | The live site, signed out: the grain-size example's **Result** (its stored result and its re-runs). Not recomputed locally (see above) |
+| Where each value came from (quote, figure, formula) | Locally or on the live site: **Records**, select a value; **Export** for the CSV (see Known issues) |
+| A live re-read agrees with the stored reading | The optional part below, with your own key |
+| The paper reader's accuracy against the JHU reference table | Not reproducible from this repository: the JHU reference table is not ours to publish. The method is described in the final report |
 
-The counts, the slope, the standard error, the p-value and the verdict must match exactly. The page rounds the slope
-and standard error. Run 11's full-precision values (419.73474127880974 and 62.309086460668425, with 63 residual
-degrees of freedom) are recorded in the [final report](docs/sprint2/final_report_2026-10-23.md). The run number, the
-time, the cost and the Analyst's written explanation will differ.
+## Optional: one re-read with your own key
 
-The numbers are the same because nothing in the result depends on a model or on chance. The new run reads the same
-sealed (fingerprinted) versions of the two sources, the plan is built by code from the same settings, and the
-statistics are computed by code from the frozen records. The only model calls in this run are the Critic, which labels
-flags but decides nothing, and the Analyst, which writes the explanation. The numbers would differ only if a new
-version of a source were loaded or the statistics code were changed.
+This calls Anthropic's API with your key and costs about $0.50. A re-read sends one of the 30 papers through the
+paper reader again (reader version 2, exactly as frozen) and compares the new values with the stored ones; it never
+changes the stored records or the result.
 
-## What the run page shows
+1. Add your key and three caps to `.env` (recommended values shown):
 
-From top to bottom, a completed run's page shows:
+   ```sh
+   cat >> .env <<'END'
+   ANTHROPIC_API_KEY=your-key-here
+   HYPOCURATE_CAP_PER_PAPER_USD=1.00
+   HYPOCURATE_CAP_PER_VISIT=1
+   HYPOCURATE_CAP_TOTAL_USD=2.00
+   END
+   ```
+
+   Then replace `your-key-here` in `.env` with your key (keep `.env` private; it is never committed).
+
+2. Restart the website and the worker with the key and the caps:
+
+   ```sh
+   docker compose -f docker-compose.yml -f demo/compose.key.yml up -d web worker
+   ```
+
+3. Signed in, open the spall example's **Papers** step. The **Live readings** card shows the three caps. Press
+   **Re-read** on Paper 8. The **Reading** screen shows the five stages as they run (about 3 to 5 minutes), then how
+   many values agree with the stored reading within 2% and the values that differ, side by side.
+
+**What protects your money.** Before each request to the API, the site reserves the request's largest possible cost
+and refuses the request if that would take the reading past its per-paper cap (here $1.00), or all readings together
+past the total (here $2.00); each sign-in may start at most the per-visit number of readings (here 1); and a fixed cap
+of $50 a month applies to everything. A refused request is not sent, and the reading ends. Every request is recorded
+with its tokens and cost. Only a token count, which is not billed, may reach the API before a refusal. If you leave
+the three caps out, the code's own defaults apply: $3.00 per paper, 3 readings per sign-in and $15.00 in total.
+
+## The live site
+
+https://hypocurate-web.onrender.com shows both examples. Without signing in you can open Home, Projects, all eight
+steps of each example, Records with where each value came from, each example's CSV, Help and Assumptions. The
+grain-size example's Result shows run 11's stored result and its re-runs. The site's sign-in is for the project team;
+nothing in this README needs it. The site runs on a free service and may take a minute to wake.
+
+## Known issues
+
+**Unit labels in the spall example's records CSV.** The reader stores each number converted to its field's unit
+(strain rate in s⁻¹, temperature in K, spall strength in GPa) and keeps the paper's own unit beside it. The CSV's
+"unit" columns show that printed unit next to the converted number. For example, a strain rate printed as
+0.0075 µs⁻¹ is exported as 7500.0 with the unit "µs^-1"; it is 7500 s⁻¹. 125 of the CSV's 1,107 numbers are
+affected: 88 strain rates (printed in 10⁵ s⁻¹, 10⁴ s⁻¹, 10³ s⁻¹ or µs⁻¹), 36 temperatures (printed in °C) and
+1 spall strength (printed in MPa). On the Records screen, the line "Stated once for a group of shots", and the list
+folded under it, can show the same mismatch. **The numbers themselves, the test and every result are unaffected**:
+they use the converted values, and the Records table's columns are labelled with the right units. A fix is built and
+under review, but not yet shipped. Shipping it also needs the example reloaded.
+
+## What a run page shows (the grain-size pilot's runs)
+
+Run pages (Queries and Runs) need the live site's sign-in, which is for the project team. From top to bottom, a
+completed run's page shows:
 
 - **Results statement (written by code)**: the outcome, the verdict, the estimate with its standard error and
   p-value, and the counts, with the evidence level dial beside it.
@@ -87,38 +165,6 @@ From top to bottom, a completed run's page shows:
   and fingerprinted), each with its time and fingerprint.
 - **Sources**, and **Tokens and cost** for every model call.
 - **Download data (workbook)** and **Records as CSV** at the top give every record used and not used, with its reason.
-
-## Try your own claim
-
-You can enter your own claim with **New query**, then **Submit for review**, then **Review and dispatch** and
-**Dispatch**. The Planner agent reads the claim and drafts the plan, and the run waits until you press **Review and
-confirm the question as tested** and then **Confirm the question as tested** on its page. Choose MPEA and/or Texas A&M
-as sources, not the extracted source, which only the fixed reference plan can use.
-
-In this version a claim is tested only against the records already loaded, with the one supported model (yield
-strength against grain size). There is no literature search, and a paper read live (below) is not used by any
-claim's test. A claim outside that scope
-ends as insufficient, is narrowed to a smaller question linked to the original, or is stopped before testing, and the
-page says why.
-
-## Live readings: re-read a paper, or read your own
-
-Signed in, open the example **Spall strength and strain rate in metals** at its **Papers** step:
-
-- **Re-read** one of its 30 papers. The paper reader (reader version 2, exactly as frozen; spall strength only) reads
-  it again while the **Reading** screen shows each of its five stages. When it finishes, the screen shows how many of
-  the matched records' shared values agree within 2%, the values that differ side by side, and the records that could
-  not be matched, listed by name. A re-read never changes the stored records or the result.
-- **Read your own paper.** Upload one PDF (up to 50 MB) on the same screen. It becomes a small project of its own
-  (Papers, Reading, Records, Export) with its labelled records, where in the paper each value came from, and a CSV.
-  There is no claim and no test. Everyone who signs in can see an upload and delete it. Before creating any database rows, the site requires a nonempty .pdf file within the size limit whose bytes start with %PDF-. An accepted file can still be unreadable. If it
-  cannot be opened, or has no pages, its reading fails before any request is sent.
-
-In the step 9 measurements, on a copy of the site, a reading cost $0.59 to $2.87 and took 4 to 17 minutes. Before each request the
-site reserves its largest possible cost; a reading stops if its next request could take it over its per-paper limit,
-each sign-in may start a set
-number of readings, and all live readings together have a total. The worker does one thing at a time, so a run started
-during a reading waits for it.
 
 ## Extraction results
 
