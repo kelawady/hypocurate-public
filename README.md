@@ -16,8 +16,9 @@ There are two finished examples:
 ## Quick-start: reproduce the results on your own computer (no API key)
 
 About 15 minutes, most of it building the image. You need **git** and **Docker with Compose v2** (Docker Desktop on
-macOS or Windows; Docker Engine on Linux), about 6 GB of free disk and 8 GB of memory. Nothing else is installed and
-no API key is needed: none of these steps calls a language model.
+macOS or Windows; Docker Engine on Linux) and about 6 GB of free disk: our images and the database take about 4 GB.
+We tested these steps on an Apple-chip Mac with Docker Desktop allotting about 8 GB of memory, and in a Linux
+container. Nothing else is installed and no API key is needed: none of these steps calls a language model.
 
 1. Get the code and make your local settings:
 
@@ -34,6 +35,12 @@ no API key is needed: none of these steps calls a language model.
    ```sh
    docker compose up -d --build
    ```
+
+   If this stops with "ports are not available ... 127.0.0.1:5432 ... address already in use", something else on your
+   computer is using port 5432: another PostgreSQL, or VS Code forwarding a Codespace's port 5432 (in VS Code's Ports
+   panel, right-click it and choose "Stop Forwarding Port"). Stop it and run the command again, or, to keep it, change
+   the line `"127.0.0.1:5432:5432"` in `docker-compose.yml` to `"127.0.0.1:5433:5432"` (the services inside Docker
+   still reach the database on 5432).
 
 3. Load the spall example. The bundle `demo/spall_example_v1.zip` is the spall example exactly as loaded on the live
    site; the command checks its SHA-256, shows what it is about to write, and asks you to type `yes`:
