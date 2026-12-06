@@ -83,25 +83,16 @@ the query whose Critic and Analyst call a language model. So run 11 is shown on 
 fixed-plan reference numbers are reproduced locally by step 6. The two grain-size results use different records and
 are not expected to match.
 
-## What reproduces what
+## Run the agent on one paper (your own Anthropic key)
 
-| Result | Reproduced by |
-|---|---|
-| Spall: k = −0.037 ± 0.122, p ≈ 0.62, 178 records, 17 papers, 21 materials; not supported; sufficient in the sources searched | Quick-start steps 3 to 5: Result, **Re-run the test** ("the same numbers as stored") |
-| Spall: which records entered the test, and why each of the others did not | Quick-start: the spall example's **Dataset** step |
-| Grain size, result 1 of 2, the fixed-plan reference test: 97 records, 22 alloys, k = 424.9 ± 64.4, p ≈ 1.3e-6; MPEA alone 424.1 ± 62.2; Texas A&M alone about 1173, no verdict | Quick-start step 6 (`tests/test_reference_numbers.py`) |
-| Grain size, result 2 of 2, run 11 (the augmented pool): 77 records, 13 alloys, 20 groups, k = 419.7 ± 62.3, p ≈ 9.7e-7, supported. A different record set from result 1 | The live site, signed out: the grain-size example's **Result** (its stored result and its re-runs). Not recomputed locally (see above) |
-| Where each value came from (quote, figure, formula) | Locally or on the live site: **Records**, select a value; **Export** for the CSV (see Known issues) |
-| A live re-read agrees with the stored reading | The optional part below, with your own key |
-| The paper reader's accuracy against the JHU reference table | Not reproducible from this repository: the JHU reference table is not ours to publish. The method is described in the final report |
+The quick-start calls no language model. This step does: you configure your own Anthropic API key and run the agent,
+the paper reader, on a single task, re-reading one paper. It sends Paper 8 of the spall example's 30 papers through the
+paper reader again (reader version 2, exactly as frozen) and compares the new values with the stored ones; it never
+changes the stored records or the result. It spends about $0.50 of your key's money. It needs $2.00 of headroom under
+the caps, because before each request the site reserves that request's largest possible cost (for Paper 8 the
+reservations reached $1.48 on top of what was already spent).
 
-## Optional: one re-read with your own key
-
-This calls Anthropic's API with your key. A re-read of Paper 8 spends about $0.50, but it needs $2.00 of headroom
-under the caps, because before each request the site reserves that request's largest possible cost (for Paper 8 the
-reservations reached $1.48 on top of what was already spent). A re-read sends one of the 30 papers through the paper
-reader again (reader version 2, exactly as frozen) and compares the new values with the stored ones; it never
-changes the stored records or the result.
+Do the quick-start first (steps 1 to 5): this step uses its database, the loaded spall example and your sign-in.
 
 1. Add your key and three caps to `.env` (recommended values shown):
 
@@ -134,6 +125,18 @@ past the total (here $2.00); each sign-in may start at most the per-visit number
 of $50 a month applies to everything. A refused request is not sent, and the reading ends. Every request is recorded
 with its tokens and cost. Only a token count, which is not billed, may reach the API before a refusal. If you leave
 the three caps out, the code's own defaults apply: $3.00 per paper, 3 readings per sign-in and $15.00 in total.
+
+## What reproduces what
+
+| Result | Reproduced by |
+|---|---|
+| Spall: k = −0.037 ± 0.122, p ≈ 0.62, 178 records, 17 papers, 21 materials; not supported; sufficient in the sources searched | Quick-start steps 3 to 5: Result, **Re-run the test** ("the same numbers as stored") |
+| Spall: which records entered the test, and why each of the others did not | Quick-start: the spall example's **Dataset** step |
+| Grain size, result 1 of 2, the fixed-plan reference test: 97 records, 22 alloys, k = 424.9 ± 64.4, p ≈ 1.3e-6; MPEA alone 424.1 ± 62.2; Texas A&M alone about 1173, no verdict | Quick-start step 6 (`tests/test_reference_numbers.py`) |
+| Grain size, result 2 of 2, run 11 (the augmented pool): 77 records, 13 alloys, 20 groups, k = 419.7 ± 62.3, p ≈ 9.7e-7, supported. A different record set from result 1 | The live site, signed out: the grain-size example's **Result** (its stored result and its re-runs). Not recomputed locally (see above) |
+| Where each value came from (quote, figure, formula) | Locally or on the live site: **Records**, select a value; **Export** for the CSV (see Known issues) |
+| A live re-read agrees with the stored reading | Run the agent on one paper (above), with your own key |
+| The paper reader's accuracy against the JHU reference table | Not reproducible from this repository: the JHU reference table is not ours to publish. The method is described in the final report |
 
 ## The live site
 
